@@ -15,14 +15,16 @@
     root.BedroomStage = factory();
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
-  function caffeineToIntensity(remMg, { unknownMg = false, overLimit = false } = {}) {
+  function caffeineToIntensity(remMg, { unknownMg = false, overLimit = false, peakMg = 150 } = {}) {
     if (unknownMg) return 0.48;
     const mg = typeof remMg === "number" && Number.isFinite(remMg) ? Math.max(0, remMg) : 0;
     if (mg < 25) {
       return overLimit ? 0.52 : 0.0;
     }
-    const u = Math.min(1, Math.max(0, (mg - 25) / 85));
-    return 0.24 + 0.76 * Math.pow(u, 0.78);
+    // Log-scale mapping matches exponential caffeine decay: each +1h step dims visibly even at 300~700mg+
+    const ceilMg = Math.min(900, Math.max(150, typeof peakMg === "number" && peakMg > 0 ? peakMg : 150));
+    const u = Math.min(1, Math.max(0, Math.log2(mg / 25) / Math.log2(ceilMg / 25)));
+    return 0.22 + 0.78 * Math.pow(u, 0.9);
   }
 
   function roundedRectPath(ctx, x, y, w, h, r) {
@@ -164,6 +166,7 @@
     function setState({
       status,
       remMg,
+      peakMg,
       unknownMg,
       overLimit,
       clockStr,
@@ -187,6 +190,7 @@
       targetIntensity = caffeineToIntensity(curRemMg, {
         unknownMg: curUnknownMg,
         overLimit: !!overLimit,
+        peakMg: typeof peakMg === "number" ? peakMg : 150,
       });
 
       if (Array.isArray(nightstandItems)) {

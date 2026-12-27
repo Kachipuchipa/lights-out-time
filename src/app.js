@@ -286,9 +286,9 @@
     const nowH = now.getHours();
     let dayNote = "오늘";
     if (nowH < 5) {
-      dayNote = dayOff >= 2 ? "내일" : dayOff === 1 ? "오늘 새벽" : "어제";
+      dayNote = dayOff >= 3 ? `${dayOff - 1}일 뒤` : dayOff === 2 ? "내일" : dayOff === 1 ? "오늘 새벽" : "어제";
     } else {
-      dayNote = dayOff <= 0 ? "오늘" : dayOff === 1 ? "내일" : "모레";
+      dayNote = dayOff <= 0 ? "오늘" : dayOff === 1 ? "내일" : dayOff === 2 ? "모레" : `${dayOff}일 뒤`;
     }
 
     const unknownOnly = ev.unknownMg && state.tray.length === 0;
@@ -297,12 +297,24 @@
       inspectRemExact = Calc.remainingAtBedtimeOffset(stageCalcItems, state.bedtimeMin, state.inspectOffsetMin, hl, now);
     }
     const inspectRem = Math.round(inspectRemExact * 10) / 10;
-    const inspectOverLimit = ev.overLimit && (state.inspectOffsetMin === 0 || inspectRemExact >= Calc.SAFE_MG);
+    const inspectOverLimit = ev.overLimit && state.inspectOffsetMin === 0;
     const inspectStatus = unknownOnly
       ? "dim"
       : inspectOverLimit
       ? "on"
       : Calc.lampStatus(inspectRemExact);
+
+    // Dynamic max clock offset: always extends past actual <25mg lights-out time (up to +48h)
+    let maxOffsetMin = 720;
+    if (!unknownOnly && ev.exactTotalRem >= Calc.SAFE_MG) {
+      const startAxisForCap = Calc.latestIntakeAxis(stageCalcItems, state.drinkTimeMin);
+      const clearForCap = Calc.actualClearTime(stageCalcItems, startAxisForCap, hl, Calc.SAFE_MG);
+      if (!clearForCap.alreadyClear) {
+        const clearAxis = startAxisForCap + Math.ceil(clearForCap.hoursFromRef * 60);
+        const neededMin = Math.ceil((clearAxis - state.bedtimeMin) / 60) * 60 + 60;
+        maxOffsetMin = Math.max(720, Math.min(2880, neededMin));
+      }
+    }
 
     return {
       drink,
@@ -318,6 +330,8 @@
       inspectRem,
       inspectOverLimit,
       inspectStatus,
+      peakMg: Math.max(150, ev.exactTotalRem || 0),
+      maxOffsetMin,
     };
   }
 
@@ -337,6 +351,7 @@
       inspectRem,
       inspectOverLimit,
       inspectStatus,
+      peakMg,
     } = s;
     const bedStr = Calc.formatTime24(state.bedtimeMin);
 
@@ -371,6 +386,7 @@
       stage.setState({
         status: inspectStatus,
         remMg: inspectRemExact,
+        peakMg,
         unknownMg: unknownOnly,
         overLimit: inspectOverLimit,
         clockStr,
@@ -457,13 +473,14 @@
     stopTimePlayback();
     const before = getStageSnapshot();
     if (!before) return;
+    const capMin = before.maxOffsetMin || 720;
 
     if (deltaMin > 0 && state.inspectOffsetMin > 0 && !before.unknownOnly && before.inspectStatus === "off") {
       state.inspectOffsetMin = 0;
-    } else if (deltaMin > 0 && state.inspectOffsetMin >= 720) {
+    } else if (deltaMin > 0 && state.inspectOffsetMin >= capMin) {
       state.inspectOffsetMin = 0;
     } else {
-      state.inspectOffsetMin = Math.max(-180, Math.min(720, state.inspectOffsetMin + deltaMin));
+      state.inspectOffsetMin = Math.max(-180, Math.min(capMin, state.inspectOffsetMin + deltaMin));
     }
 
     const after = getStageSnapshot();
@@ -497,11 +514,13 @@
 
     const startedOff = cur.inspectStatus === "off";
     const startOffset = state.inspectOffsetMin;
+    const capMin = cur.maxOffsetMin || 720;
+    const stepMin = capMin > 960 ? 30 : 15;
     timePlayActive = true;
     renderStageAndClock(false, false);
 
     timePlayTimer = setInterval(() => {
-      state.inspectOffsetMin += 15;
+      state.inspectOffsetMin += stepMin;
       const next = getStageSnapshot();
       if (!next) {
         stopTimePlayback();
@@ -509,7 +528,7 @@
       }
       const reachedOff = !startedOff && next.inspectStatus === "off";
       const finishedSweep = startedOff && state.inspectOffsetMin >= startOffset + 180;
-      const hitCap = state.inspectOffsetMin >= 720;
+      const hitCap = state.inspectOffsetMin >= capMin;
       if (reachedOff || finishedSweep || hitCap) {
         stopTimePlayback();
         if (reachedOff) {
@@ -517,7 +536,7 @@
         }
       }
       renderStageAndClock(false, false);
-    }, 110);
+    }, 105);
   }
 
   /* ===== Optional 1-Tap AI Recommendation Example inside Calculator ===== */
@@ -884,6 +903,7 @@
 
   function addDrinkToTray(drink) {
     if (!drink || drink.caffeine_mg === null || drink.caffeine_mg === undefined) return;
+    resetInspectTime();
     const now = new Date();
     const normMin = ((Math.round(state.drinkTimeMin) % 1440) + 1440) % 1440;
     const item = {

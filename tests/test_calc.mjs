@@ -136,4 +136,28 @@ test("remainingAtBedtimeOffset smoothly decays across midnight into next morning
   // 08:30 (+9h, 16.5h elapsed) -> ~23.96mg (< 25mg lights out!)
   const at830 = Calc.remainingAtBedtimeOffset(items, 23 * 60 + 30, 540, 5.0);
   assert.ok(at830 < 25 && at830 > 23.5, `expected ~23.96, got ${at830}`);
+
+  // 3 cups of Mega Coffee (708mg) at 22:00 -> needs ~24h (well past +12h!) to drop below 25mg
+  const threeCups = [
+    { mg: 236, timeMin: 22 * 60 },
+    { mg: 236, timeMin: 22 * 60 },
+    { mg: 236, timeMin: 22 * 60 },
+  ];
+  const at12h = Calc.remainingAtBedtimeOffset(threeCups, 23 * 60 + 30, 720, 5.0);
+  const at23h = Calc.remainingAtBedtimeOffset(threeCups, 23 * 60 + 30, 23 * 60, 5.0);
+  assert.ok(at12h > 100, `3 cups at +12h still high (~109mg), got ${at12h}`);
+  assert.ok(at23h < 25, `3 cups at +23h drops below 25mg, got ${at23h}`);
+});
+
+test("log-scale caffeineToIntensity dims visibly across 700mg -> 300mg -> 120mg -> 25mg -> 0", () => {
+  const Stage = require("../src/stage.js");
+  const i700 = Stage.caffeineToIntensity(700, { peakMg: 700 });
+  const i350 = Stage.caffeineToIntensity(350, { peakMg: 700 });
+  const i140 = Stage.caffeineToIntensity(140, { peakMg: 700 });
+  const i40 = Stage.caffeineToIntensity(40, { peakMg: 700 });
+  const i20 = Stage.caffeineToIntensity(20, { peakMg: 700 });
+  assert.ok(i700 > i350 + 0.12, `expected visible drop 700->350: ${i700} vs ${i350}`);
+  assert.ok(i350 > i140 + 0.15, `expected visible drop 350->140: ${i350} vs ${i140}`);
+  assert.ok(i140 > i40 + 0.2, `expected visible drop 140->40: ${i140} vs ${i40}`);
+  assert.equal(i20, 0);
 });
