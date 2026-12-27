@@ -13,10 +13,10 @@
       "default_half_life_hours": 5.0,
       "fast_half_life_hours": 3.5,
       "sensitive_half_life_hours": 6.5,
-      "pregnant_half_life_hours": 10.0,
+      "pregnant_half_life_hours": 10.5,
       "safe_bedtime_mg": 25,
       "caution_bedtime_mg": 50,
-      "reference_note": "성인 평균 카페인 반감기는 약 4~6시간(평균 5시간, 개인·연령·흡연 여부에 따라 3~7시간), 임신 중에는 대사가 느려져 10~15시간 이상으로 길어집니다. 취침 시점 25mg(박카스 1병 30mg 미만)과 50mg(레드불 1캔 62.5mg 미만) 구간은 일상 음료 체감을 돕기 위해 본 서비스가 설정한 자체 참고선이며, 의학적 수면 기준이 아닙니다. 수면 연구(Drake et al., 2013 등)는 취침 6시간 전 고카페인 섭취의 수면 방해를 보고했습니다."
+      "reference_note": "성인 평균 카페인 반감기는 약 5시간(통상 3~6시간, 개인차 큼)이며, 임신 후반에는 평균 10.5시간(PMID 6954898)까지 느려집니다. 25mg과 50mg은 이해를 돕기 위해 본 서비스가 정한 표시선이며 의학적 수면 기준이나 수면 보장이 아닙니다. 임산부·청소년은 성인 수면 표시선을 적용하지 않고 일일 권고량(식약처 기준)과 대사 지연을 함께 안내합니다."
     }
   },
   "questions": [
@@ -202,41 +202,41 @@
       "primary_slug": "cafes-transactional-general",
       "aliases": ["메가커피", "메가MGC", "메가엠지씨"],
       "search_aliases": ["메가커피", "메가", "메가MGC", "아아", "저가커피"],
-      "source_label": "메가MGC커피 공식 영양성분 (아이스 기본 2샷)",
-      "source_url": "https://www.mega-mgccoffee.com/menu/?menu_category1=1",
-      "source_note": "메가리카노(946mL)는 약 354mg으로 한 잔이 성인 일일 권고량(400mg)의 89%입니다."
+      "source_label": "메가MGC커피 공식 영양성분 (아이스 기본 236mg)",
+      "source_url": "https://www.mega-mgccoffee.com/menu/menu.php?menu_category1=1&menu_category2=1&category=&list_checkbox_all=all&page=6",
+      "source_note": "메가리카노(946mL)는 354mg으로 한 잔이 성인 일일 권고량(400mg)의 89%입니다."
     },
     {
       "id": "mammoth-americano",
       "brand": "매머드커피",
-      "menu": "아이스 아메리카노 (M 591mL)",
+      "menu": "아이스 아메리카노 (M 22oz)",
       "shelf": "low-cafe",
       "container": "cup-tall",
-      "volume_ml": 591,
+      "volume_ml": 650,
       "caffeine_mg": 243,
       "verify_tier": "official",
       "primary_slug": "cafes-best-general",
       "aliases": ["매머드"],
       "search_aliases": ["매머드", "매머드커피", "아아"],
-      "source_label": "매머드커피 공식 영양성분표 (M 아이스 243mg, 리뉴얼 기준 최대 311mg)",
-      "source_url": "https://mmthcoffee.com/sub/menu/list_coffee.php",
-      "source_note": "매장·원두 리뉴얼 표기에 따라 243~311mg 범위로 한 잔만으로 레드불 약 3.9~5캔 분량입니다."
+      "source_label": "매머드커피 공식 영양성분표 (M 아이스 243.26mg)",
+      "source_url": "https://mmthcoffee.com/sub/menu/list_coffee_view.php?menuSeq=137",
+      "source_note": "공식 표기 243.26mg(매머드 익스프레스 기준 265.9mg)으로 레드불 약 3.9캔 분량입니다."
     },
     {
       "id": "theventi-americano",
       "brand": "더벤티",
-      "menu": "아이스 아메리카노 (600mL)",
+      "menu": "아이스 아메리카노 시그니처 (600mL)",
       "shelf": "low-cafe",
       "container": "cup-tall",
       "volume_ml": 600,
-      "caffeine_mg": 192,
+      "caffeine_mg": 168,
       "verify_tier": "official",
       "primary_slug": "cafes-transactional-general",
       "aliases": ["더벤티"],
       "search_aliases": ["더벤티", "벤티", "아아"],
-      "source_label": "더벤티 공식 영양성분표 (아이스 아메리카노 600mL 192mg)",
-      "source_url": "https://www.theventi.co.kr/new2022/menu/all.html",
-      "source_note": "원두 선택(시그니처/다크)에 따라 달라지며, 점보(960mL)는 약 383mg까지 올라갑니다."
+      "source_label": "더벤티 공식 영양성분표 (시그니처 로스트 600mL 168mg)",
+      "source_url": "https://www.theventi.co.kr/new2022/menu/all-view.new.html?uid=364",
+      "source_note": "시그니처 로스트 168mg, 다크 로스트 선택 시 266mg입니다."
     },
     {
       "id": "compose-americano",
@@ -251,8 +251,8 @@
       "aliases": ["컴포즈"],
       "search_aliases": ["컴포즈", "컴포즈커피", "아아"],
       "source_label": "컴포즈커피 공식 영양성분표 (591mL 185.81mg)",
-      "source_url": "https://composecoffee.com/menu",
-      "source_note": "공식 표기 정확치는 185.81mg(20oz)이며, 빅포즈(946mL)는 약 312mg입니다."
+      "source_url": "https://composecoffee.com/index.php?mid=compose&act=dispCafemenuGalleryItem&category_srl=303364&item_srl=303753",
+      "source_note": "공식 표기 정확치는 185.81mg(20oz)이며, 빅포즈는 371.62mg입니다."
     },
     {
       "id": "ediya-americano",
@@ -262,11 +262,13 @@
       "container": "cup-cafe",
       "volume_ml": 520,
       "caffeine_mg": 202,
+      "verify_tier": "official",
       "primary_slug": "cafes-best-general",
       "aliases": ["이디야"],
-      "source_label": "이디야커피 공식 영양성분 (기본 라지 기준)",
+      "search_aliases": ["이디야", "이디야커피", "아아"],
+      "source_label": "이디야커피 공식 영양성분 (기본 라지 L 202mg)",
       "source_url": "https://www.ediya.com/contents/drink.html",
-      "source_note": "이디야 기본 사이즈 개편 이후 L 기준 202mg이며, 엑스트라 사이즈는 더 높습니다."
+      "source_note": "라지(L) 202mg, 엑스트라(EX)는 303mg입니다."
     },
     {
       "id": "twosome-americano",
@@ -276,11 +278,13 @@
       "container": "cup-cafe",
       "volume_ml": 355,
       "caffeine_mg": 177,
+      "verify_tier": "unverified",
       "primary_slug": "cafes-best-general",
       "aliases": ["투썸"],
-      "source_label": "투썸플레이스 공식 영양성분 (블랙그라운드 레귤러)",
-      "source_url": "https://www.twosome.co.kr/mn/menuInfoList.do",
-      "source_note": "아로마노트 원두를 고르면 약 220mg 수준으로 올라갑니다."
+      "search_aliases": ["투썸", "투썸플레이스", "아아"],
+      "source_label": "투썸플레이스 블랙그라운드 레귤러 참고값 (원두·개편에 따라 변동)",
+      "source_url": "https://www.twosome.co.kr/",
+      "source_note": "원두 선택과 리뉴얼에 따라 143~220mg 범위로 달라질 수 있어 매장 영양표 확인을 권합니다."
     },
     {
       "id": "paulbassett-americano",
@@ -290,11 +294,13 @@
       "container": "cup-cafe",
       "volume_ml": 360,
       "caffeine_mg": 160,
+      "verify_tier": "official",
       "primary_slug": "cafes-best-general-2",
       "aliases": ["폴바셋", "폴 바셋"],
-      "source_label": "폴바셋 공식 영양성분표 (스탠다드)",
+      "search_aliases": ["폴바셋", "아아"],
+      "source_label": "폴바셋 공식 영양성분표 (스탠다드 160mg)",
       "source_url": "https://www.baristapaulbassett.co.kr/menu/List.pb",
-      "source_note": "스페셜티 원두 26g 트리플 바스켓 추출 기준입니다."
+      "source_note": "스탠다드 360mL 공식 영양성분표 기준 160mg입니다."
     },
     {
       "id": "starbucks-americano",
@@ -308,7 +314,7 @@
       "primary_slug": "cafes-best-general-2",
       "aliases": ["스타벅스"],
       "search_aliases": ["스벅", "스타벅스", "아아", "아메리카노"],
-      "source_label": "스타벅스 코리아 공식 영양성분표 (Tall 2샷)",
+      "source_label": "스타벅스 코리아 공식 영양성분표 (Tall 150mg)",
       "source_url": "https://www.starbucks.co.kr/menu/drink_list.do",
       "source_note": "그란데(3샷) 225mg, 벤티(4샷) 300mg입니다."
     },
@@ -320,9 +326,11 @@
       "container": "cup-cafe",
       "volume_ml": 354,
       "caffeine_mg": 114,
+      "verify_tier": "official",
       "primary_slug": "cafes-best-general",
       "aliases": ["할리스"],
-      "source_label": "할리스 공식 영양성분표 (레귤러)",
+      "search_aliases": ["할리스", "할리스커피", "아아"],
+      "source_label": "할리스 공식 영양성분표 (레귤러 114mg)",
       "source_url": "https://www.hollys.co.kr/menu/espresso.do",
       "source_note": "그란데 171mg, 벤티 228mg입니다."
     },
@@ -392,11 +400,13 @@
       "container": "can-tall",
       "volume_ml": 355,
       "caffeine_mg": 100,
+      "verify_tier": "unverified",
       "primary_slug": "food-energy-drinks-best-stamina-fatigue",
       "aliases": ["몬스터"],
-      "source_label": "몬스터 에너지 코리아 국내 유통 표기 (355mL)",
+      "search_aliases": ["몬스터", "몬스터에너지", "에너지드링크"],
+      "source_label": "국내 유통 제품 표기 참고 (355mL 100mg)",
       "source_url": "https://www.monsterenergy.com/ko-kr/",
-      "source_note": "국내 유통 몬스터는 100mg으로, 메가커피·빽다방 아메리카노 1잔의 절반 미만입니다."
+      "source_note": "국내 유통 몬스터 100mg은 메가MGC커피 기본 아메리카노(236mg) 1잔의 절반 미만입니다."
     },
     {
       "id": "hot6-theking",
@@ -406,11 +416,13 @@
       "container": "can-tall",
       "volume_ml": 355,
       "caffeine_mg": 100,
+      "verify_tier": "unverified",
       "primary_slug": "food-energy-drinks-best-sugar-free",
       "aliases": ["핫식스", "HOT6"],
-      "source_label": "롯데칠성음료 제품 영양표기 (355mL 캔)",
+      "search_aliases": ["핫식스", "더킹", "에너지드링크"],
+      "source_label": "롯데칠성음료 유통 표기 참고 (355mL 캔 100mg)",
       "source_url": "https://company.lottechilsung.co.kr/",
-      "source_note": "250mL 오리지널 캔(60mg)보다 대용량 355mL 더킹 라인이 높습니다."
+      "source_note": "250mL 오리지널 캔(60mg)보다 대용량 355mL 더킹 라인이 높습니다. 구매 시 캔 뒷면 총 카페인 표기를 확인하세요."
     },
     {
       "id": "redbull-original",
@@ -420,11 +432,13 @@
       "container": "can",
       "volume_ml": 250,
       "caffeine_mg": 62.5,
+      "verify_tier": "official",
       "primary_slug": "food-energy-drinks-best-stamina-fatigue",
       "aliases": ["레드불", "Red Bull"],
-      "source_label": "동서·레드불 코리아 국내 정식 유통 표기 (250mL)",
-      "source_url": "https://www.redbull.com/kr-ko/",
-      "source_note": "국내 정발 기준 62.5mg으로 해외판(80mg)보다 낮습니다."
+      "search_aliases": ["레드불", "에너지드링크"],
+      "source_label": "레드불 코리아 공식 안내 (250mL 62.5mg)",
+      "source_url": "https://www.redbull.com/kr-ko/energydrink/questions/can-you-drink-too-much-red-bull-energy-drink",
+      "source_note": "국내 정식 유통 기준 62.5mg으로 해외판(80mg)보다 낮습니다."
     },
     {
       "id": "hot6-original",
@@ -503,12 +517,14 @@
       "shelf": "decaf-tea",
       "container": "cup-tall",
       "volume_ml": 600,
-      "caffeine_mg": 26,
+      "caffeine_mg": 9,
+      "verify_tier": "official",
       "primary_slug": "food-coffee-best-decaf-coffee",
       "aliases": ["더벤티"],
-      "source_label": "더벤티 공식 영양성분표 (디카페인 라지)",
-      "source_url": "https://www.theventi.co.kr/new2022/menu/all.html",
-      "source_note": "디카페인도 0mg이 아니라 약 26mg이 남아 있어 매우 민감하면 밤 10시 이후엔 주의합니다."
+      "search_aliases": ["더벤티", "디카페인"],
+      "source_label": "더벤티 공식 영양성분표 (디카페인 아메리카노 600mL 9mg)",
+      "source_url": "https://www.theventi.co.kr/new2022/menu/all-view.new.html?uid=267",
+      "source_note": "일반 시그니처 아메리카노(168mg) 대비 크게 낮지만 0mg은 아닙니다."
     },
     {
       "id": "osulloc-greentea",
@@ -517,12 +533,14 @@
       "shelf": "decaf-tea",
       "container": "mug",
       "volume_ml": 200,
-      "caffeine_mg": 20,
+      "caffeine_mg": 22,
+      "verify_tier": "lab",
       "primary_slug": "food-tea-best-green-tea",
       "aliases": ["오설록"],
-      "source_label": "녹차 티백 1.5~2g 1회 침출 기준 (약 15~25mg)",
-      "source_url": "https://www.osulloc.com/",
-      "source_note": "뜨거운 물에 오래 우리면 카페인이 늘어납니다."
+      "search_aliases": ["오설록", "녹차", "세작"],
+      "source_label": "식약처 일반 녹차 티백 1개 참고값 (약 22mg · 우리는 시간에 따라 변동)",
+      "source_url": "https://www.mfds.go.kr/brd/m_629/view.do?seq=28",
+      "source_note": "오설록 브랜드 고유 mg은 미공개이며, 식약처 녹차 티백 일반 참고값(22mg)을 적용했습니다."
     },
     {
       "id": "starbucks-decaf",
@@ -532,13 +550,13 @@
       "container": "cup-cafe",
       "volume_ml": 355,
       "caffeine_mg": 10,
-      "verify_tier": "official",
+      "verify_tier": "lab",
       "primary_slug": "food-coffee-best-decaf-coffee",
       "aliases": ["스타벅스"],
       "search_aliases": ["스벅", "스타벅스", "디카페인"],
-      "source_label": "스타벅스 코리아 공식 영양성분표 (디카페인 Tall)",
-      "source_url": "https://www.starbucks.co.kr/menu/drink_list.do",
-      "source_note": "일반 아메리카노(150mg)의 1/15 수준이라 저녁에도 부담이 적습니다."
+      "source_label": "식약처 웹진(S사 Tall 디카페인 10mg) 참고",
+      "source_url": "https://mfds.go.kr/webzine/202406/sub02.html",
+      "source_note": "일반 아메리카노(150mg)의 1/15 수준이지만 0mg은 아닙니다."
     },
     {
       "id": "compose-decaf",
@@ -548,11 +566,13 @@
       "container": "cup-tall",
       "volume_ml": 591,
       "caffeine_mg": 9,
+      "verify_tier": "official",
       "primary_slug": "food-coffee-best-decaf-coffee",
       "aliases": ["컴포즈"],
-      "source_label": "컴포즈커피 공식 영양성분표 (디카페인 약 9~12mg)",
-      "source_url": "https://composecoffee.com/menu",
-      "source_note": "저가 커피 매장에서 오후 늦게 고를 수 있는 가장 안전한 대안입니다."
+      "search_aliases": ["컴포즈", "디카페인"],
+      "source_label": "컴포즈커피 공식 영양성분표 (디카페인 9.16mg)",
+      "source_url": "https://composecoffee.com/index.php?mid=compose&act=dispCafemenuGalleryItem&category_srl=303364&item_srl=303844",
+      "source_note": "공식 표기 정확치는 9.16mg으로 일반 아메리카노(185.81mg) 대비 크게 낮습니다."
     },
     {
       "id": "nespresso-decaf",
@@ -576,37 +596,37 @@
       "container": "herbal-cup",
       "volume_ml": 200,
       "caffeine_mg": null,
-      "caffeine_display": "함유 (mg 미공개)",
+      "caffeine_display": "찻잎 함유 (mg 미공개)",
       "verify_tier": "ingredient_only",
       "night_tag": "hallucination",
-      "ai_claim_label": "Gemini “카페인이 없는 허브 블렌딩 티 라인인 ‘달빛걷기’나 ‘삼다연 제주영귤’”",
-      "actual_ingredient_label": "오설록·아모레몰 공식 원재료 1번: 후발효차(제주산 찻잎), 돌배, 별사탕 — 찻잎 기반이라 카페인 함유 (무카페인 배향 제품은 ‘루이보스 문라이트’)",
+      "ai_claim_label": "Gemini (gemini-3.5-flash-lite): “카페인이 없는 허브 블렌딩 티 라인인 ‘달빛걷기’나 ‘삼다연 제주영귤’”",
+      "actual_ingredient_label": "오설록 공식 상품 페이지 원재료 1번: 후발효차(제주산), 돌배, 별사탕 — 찻잎 원료가 들어 있으며, 같은 페이지가 무카페인 허브티 버전으로 별도 제품 ‘루이보스 문라이트’를 안내합니다.",
       "primary_slug": "tea-brands-relaxation-winding-down-ko",
       "aliases": ["달빛걷기"],
-      "search_aliases": ["오설록", "달빛걷기", "삼다연", "후발효차", "제미나이 오류", "무카페인"],
-      "source_label": "아모레몰·오설록 공식 원재료명 (제주산 후발효차 찻잎 · mg 수치 미공개)",
-      "source_url": "https://www.osulloc.com/",
-      "source_note": "Gemini가 '카페인이 없는 허브 블렌딩 티'라고 추천했으나 실제 원재료 1번은 찻잎(후발효차)이라 카페인이 들어 있습니다. 진짜 무카페인 배향 제품은 '루이보스 문라이트'입니다."
+      "search_aliases": ["오설록", "달빛걷기", "삼다연", "후발효차", "허브티", "무카페인"],
+      "source_label": "오설록 공식 상품 페이지 원재료명 (후발효차 · mg 미공개)",
+      "source_url": "https://www.osulloc.com/kr/ko/shop/item/teashop/17083",
+      "source_note": "Gemini(gemini-3.5-flash-lite)가 허브티로 분류했으나 공식 원재료는 후발효차(찻잎)입니다. 정확한 mg 수치는 공개되지 않았습니다."
     },
     {
       "id": "kusmi-boost",
-      "brand": "쿠스미티 부스트·디톡스",
+      "brand": "쿠스미티 부스트",
       "menu": "마테·녹차 블렌딩 티 (티백 1잔)",
       "shelf": "night-trap",
       "container": "herbal-cup",
       "volume_ml": 240,
       "caffeine_mg": null,
-      "caffeine_display": "함유 (mg 미공개)",
+      "caffeine_display": "마테·녹차 함유 (mg 미공개)",
       "verify_tier": "ingredient_only",
       "night_tag": "hallucination",
-      "ai_claim_label": "Gemini “디카페인 및 웰니스 라인인 ‘디톡스’·‘스위트 러브’, 혹은 카페인이 없는 ‘부스트’”",
-      "actual_ingredient_label": "쿠스미티 공식 원재료: ‘부스트’·‘디톡스’는 마테+녹차, ‘스위트 러브’는 홍차+과라나 씨앗 베이스의 각성 차입니다 (진짜 무카페인은 루이보스·아쿠아로사 라인)",
+      "ai_claim_label": "Gemini (gemini-3.5-flash-lite): “카페인이 없는 ‘부스트’”",
+      "actual_ingredient_label": "쿠스미티 공식 상품 페이지 원재료: 마테(Maté) 47%, 녹차 11%, 시나몬, 생강, 카다몬 — 카페인 원료인 마테와 녹차가 주원료입니다.",
       "primary_slug": "tea-brands-relaxation-winding-down-ko",
-      "aliases": ["부스트", "쿠스미티"],
-      "search_aliases": ["쿠스미티", "부스트", "디톡스", "스위트러브", "마테", "녹차", "과라나"],
-      "source_label": "쿠스미티 공식 원재료명 (마테·녹차·홍차·과라나 · mg 미공개)",
-      "source_url": "https://www.kusmitea.com/",
-      "source_note": "Gemini가 ‘카페인이 없는 부스트’라고 추천했으나, 이름 그대로 활력용 마테·녹차 베이스 각성 차입니다."
+      "aliases": ["부스트"],
+      "search_aliases": ["쿠스미티", "부스트", "마테", "녹차", "허브티"],
+      "source_label": "쿠스미티 공식 상품 페이지 원재료명 (마테 47%, 녹차 11% · mg 미공개)",
+      "source_url": "https://www.kusmitea.com/en/products/boost",
+      "source_note": "Gemini(gemini-3.5-flash-lite)가 카페인이 없는 차로 소개했으나 공식 원재료는 마테 47%·녹차 11%입니다."
     },
     {
       "id": "boseong-zero-icetea",
@@ -616,16 +636,16 @@
       "container": "soda-can",
       "volume_ml": 500,
       "caffeine_mg": 20,
-      "verify_tier": "official",
+      "verify_tier": "lab",
       "night_tag": "hallucination",
-      "ai_claim_label": "Gemini “카페인이나 탄산 없이 깔끔한 음료를 원하신다면 보성홍차 제로 아이스티를 추천”",
-      "actual_ingredient_label": "동원몰 공식 표기: 보성산 유기농 홍차엽 추출액 베이스 · 500mL 1병당 카페인 약 20mg 함유",
+      "ai_claim_label": "Gemini (gemini-3.5-flash-lite): “카페인이나 탄산 없이 깔끔한 음료를 원하신다면 보성홍차 제로 아이스티를 추천”",
+      "actual_ingredient_label": "판매처 원재료 표기(유기농 홍차엽 0.15%, 홍차추출분말) 및 동원몰 상품 문의 답변(복숭아맛 500mL당 20mg, 2025-09-08)",
       "primary_slug": "food-softdrinks-best-zero-soda",
       "aliases": ["보성홍차"],
       "search_aliases": ["보성홍차", "동원", "아이스티", "제로음료", "홍차"],
-      "source_label": "동원몰 공식 제품 안내 (500mL 1병 기준 카페인 약 20mg)",
-      "source_url": "https://www.dongwonmall.com/",
-      "source_note": "Gemini가 ‘카페인 없이 깔끔한 음료’로 추천했으나 홍차엽 베이스로 1병당 약 20mg의 카페인이 들어 있습니다."
+      "source_label": "동원몰 상품 문의 답변(복숭아맛 20mg/500mL) · 판매처 원재료 표기",
+      "source_url": "https://www.dongwonmall.com/product/detail.do?productId=001540415",
+      "source_note": "제품 라벨 공식 표기가 아닌 동원몰 상품 문의 답변(복숭아맛) 기준 20mg이며, 홍차엽 원료가 들어 있습니다."
     },
     {
       "id": "lipton-yellow-blacktea",
@@ -635,12 +655,14 @@
       "container": "mug",
       "volume_ml": 240,
       "caffeine_mg": 50,
+      "verify_tier": "unverified",
       "night_tag": "trap",
       "primary_slug": "tea-brands-relaxation-winding-down-ko",
       "aliases": ["립톤 옐로우 라벨"],
-      "source_label": "립톤 공식 영양 안내 및 식약처 홍차 침출 기준 (티백 1개 46~55mg)",
+      "search_aliases": ["립톤", "홍차", "휴식용차"],
+      "source_label": "홍차 티백 1잔 일반 침출 참고값 (브랜드 고유 표기 미확인, 약 40~55mg)",
       "source_url": "https://www.foodsafetykorea.go.kr/",
-      "source_note": "네이버 AI탭이 쇼핑 키워드('휴식용차') 때문에 휴식 차 1순위로 추천했으나 카페인 50mg 홍차입니다."
+      "source_note": "네이버 AI탭이 상품명에 ‘휴식용차’가 든 홍차 티백을 카페인 언급 없이 추천했습니다. 우리는 시간에 따라 카페인이 달라집니다."
     },
     {
       "id": "twinings-earlgrey",
@@ -650,12 +672,14 @@
       "container": "mug",
       "volume_ml": 240,
       "caffeine_mg": 45,
+      "verify_tier": "unverified",
       "night_tag": "trap",
       "primary_slug": "tea-brands-relaxation-winding-down-ko",
       "aliases": ["얼그레이"],
-      "source_label": "식품안전나라 홍차 티백 침출 기준 (티백 1개 40~50mg)",
+      "search_aliases": ["트와이닝", "얼그레이", "홍차"],
+      "source_label": "홍차 티백 1잔 일반 침출 참고값 (브랜드 고유 표기 미확인, 약 40~50mg)",
       "source_url": "https://www.foodsafetykorea.go.kr/",
-      "source_note": "같은 트와이닝 브랜드라도 저녁엔 얼그레이(홍차) 대신 퓨어 캐모마일(0mg)을 골라야 합니다."
+      "source_note": "네이버 AI탭이 상품명에 ‘휴식용차’가 든 얼그레이 홍차를 카페인 언급 없이 추천했습니다."
     },
     {
       "id": "pepsi-zero-lime",
@@ -665,12 +689,14 @@
       "container": "soda-can",
       "volume_ml": 355,
       "caffeine_mg": 46,
+      "verify_tier": "lab",
       "night_tag": "trap",
       "primary_slug": "food-softdrinks-transactional-zero-soda",
       "aliases": ["펩시 제로슈거 라임", "펩시 제로슈거", "펩시 제로", "펩시"],
-      "source_label": "한국소비자원 제로 음료 품질 비교 시험 (355mL 기준 약 46mg)",
-      "source_url": "https://www.kca.go.kr/",
-      "source_note": "당류는 0g이지만 카페인은 박카스 1.5병 분량입니다. 밤에는 ‘제로카페인’ 버전을 고르세요."
+      "search_aliases": ["펩시", "콜라", "제로콜라", "탄산"],
+      "source_label": "한국소비자원 제로 음료 시험 보도 (100mL당 13mg → 355mL 약 46mg)",
+      "source_url": "https://www.metroseoul.co.kr/article/20240801500526",
+      "source_note": "당류는 0g이지만 콜라 원료 특성상 카페인이 들어 있습니다. 밤에는 ‘제로카페인’ 제품을 확인하세요."
     },
     {
       "id": "coke-zero",
@@ -680,42 +706,48 @@
       "container": "soda-can",
       "volume_ml": 355,
       "caffeine_mg": 36,
+      "verify_tier": "unverified",
       "night_tag": "trap",
       "primary_slug": "food-softdrinks-transactional-zero-soda",
       "aliases": ["코카콜라 제로", "코카-콜라 제로"],
-      "source_label": "한국소비자원 제로 음료 품질 비교 시험 (355mL 기준 약 36mg)",
+      "search_aliases": ["코카콜라", "콜라", "제로콜라", "탄산"],
+      "source_label": "제로 콜라 카페인 참고값 (355mL 약 36mg · 원문 표 미확인)",
       "source_url": "https://www.kca.go.kr/",
-      "source_note": "야식과 함께 밤 9~10시에 마시면 이미 남은 오후 커피 카페인 위에 그대로 얹힙니다."
+      "source_note": "야식과 함께 마시면 앞서 마신 커피 카페인 위에 그대로 합산됩니다."
     },
     {
       "id": "dream-cacao-82",
       "brand": "드림카카오 82% · 다크초콜릿",
-      "menu": "고함량 다크초콜릿 (50g~1통)",
+      "menu": "고함량 다크초콜릿 (50g~1통 추정)",
       "shelf": "night-trap",
       "container": "dark-choc",
       "volume_ml": 50,
       "caffeine_mg": 40,
+      "verify_tier": "unverified",
       "night_tag": "trap",
       "primary_slug": "food-chocolate-best-dark-chocolate",
       "aliases": ["드림카카오"],
-      "source_label": "한국소비자원 초콜릿류 조사(드림카카오 72% 1통 35.7mg) · USDA 70~85% 다크 50g 약 40mg",
-      "source_url": "https://fdc.nal.usda.gov/",
-      "source_note": "AI 6곳 다크 초콜릿 추천 6편 중 카페인을 언급한 답은 0편입니다. 카카오 함량이 높을수록 카페인도 늘어납니다."
+      "search_aliases": ["드림카카오", "초콜릿", "다크초콜릿", "카카오"],
+      "source_label": "소비자원 72% 시험(35.7mg/1통)·USDA 참고 기반 추정치 (82% 공식 표기 없음)",
+      "source_url": "https://medicalworldnews.co.kr/m/view.php?idx=1510928747",
+      "source_note": "72% 시험값(35.7mg)을 참고한 추정치입니다. AI 6곳 다크 초콜릿 답변 6편 중 카페인을 언급한 답은 0편입니다."
     },
     {
       "id": "osulloc-chamomile",
-      "brand": "오설록 허브·루이보스",
+      "brand": "오설록 루이보스 문라이트 · 허브티",
       "menu": "무카페인 허브티 1잔 (200mL)",
       "shelf": "night-trap",
       "container": "herbal-cup",
       "volume_ml": 200,
       "caffeine_mg": 0,
+      "verify_tier": "official",
       "night_tag": "safe",
       "primary_slug": "tea-brands-relaxation-winding-down-ko",
-      "aliases": ["오설록"],
-      "source_label": "오설록 무카페인 허브·루이보스 라인 (카페인 0mg)",
-      "source_url": "https://www.osulloc.com/",
-      "source_note": "이미 마신 카페인을 빼내지는 못하지만, 추가 지연 0분으로 따뜻한 휴식 습관만 대신합니다."
+      "aliases": ["오설록", "루이보스"],
+      "search_aliases": ["오설록", "루이보스", "문라이트", "허브티", "무카페인"],
+      "source_label": "오설록 공식 달빛걷기 페이지 안내 무카페인 허브티 라인 (루이보스 베이스)",
+      "source_url": "https://www.osulloc.com/kr/ko/shop/item/teashop/17083",
+      "source_note": "달빛걷기(후발효차)와 달리 루이보스 기반의 무카페인 허브티 대안입니다."
     },
     {
       "id": "twinings-chamomile",
@@ -725,42 +757,48 @@
       "container": "herbal-cup",
       "volume_ml": 200,
       "caffeine_mg": 0,
+      "verify_tier": "unverified",
       "night_tag": "safe",
       "primary_slug": "tea-brands-relaxation-winding-down-ko",
       "aliases": ["캐모마일", "카모마일"],
-      "source_label": "트와이닝 천연 무카페인 허브티 (카페인 0mg)",
+      "search_aliases": ["트와이닝", "캐모마일", "카모마일", "허브티", "무카페인"],
+      "source_label": "캐모마일 단일 허브티 (찻잎 무첨가 참고)",
       "source_url": "https://www.twinings.co.uk/",
-      "source_note": "휴식 차 질문에서 AI 5곳이 공통으로 꼽은 무카페인 허브티입니다."
+      "source_note": "휴식 차 질문에서 AI 5곳이 공통으로 언급한 캐모마일 계열 허브티입니다."
     },
     {
       "id": "dongsuh-barley",
       "brand": "동서 보리차·옥수수차",
-      "menu": "무카페인 곡물차 1잔 (250mL)",
+      "menu": "곡물차 1잔 (250mL)",
       "shelf": "night-trap",
       "container": "herbal-cup",
       "volume_ml": 250,
       "caffeine_mg": 0,
+      "verify_tier": "unverified",
       "night_tag": "safe",
       "primary_slug": "food-tea-best-grain-tea-2",
       "aliases": ["동서"],
-      "source_label": "동서식품 보리차·옥수수차 티백 (천연 무카페인 0mg)",
+      "search_aliases": ["동서", "보리차", "옥수수차", "곡물차", "무카페인"],
+      "source_label": "보리·옥수수 단일 곡물차 (찻잎 무첨가 참고)",
       "source_url": "https://www.dongsuh.co.kr/",
-      "source_note": "카페인으로 인한 갈증·탈수 완화에 적합하며 수면 지연은 0분입니다."
+      "source_note": "찻잎이 들어 있지 않은 곡물차로 카페인 추가 부담이 없습니다."
     },
     {
       "id": "pepsi-zero-nocaf",
-      "brand": "펩시 제로카페인 · 사이다 제로",
-      "menu": "무카페인 제로 탄산 (355mL 캔)",
+      "brand": "펩시 제로카페인",
+      "menu": "제로카페인 탄산 (355mL 캔)",
       "shelf": "night-trap",
       "container": "soda-can",
       "volume_ml": 355,
       "caffeine_mg": 0,
+      "verify_tier": "unverified",
       "night_tag": "safe",
       "primary_slug": "food-softdrinks-transactional-zero-soda",
       "aliases": ["제로카페인", "스프라이트 제로"],
-      "source_label": "롯데칠성·코카콜라 공식 무카페인 제로 탄산 (0mg)",
+      "search_aliases": ["펩시", "제로카페인", "사이다", "스프라이트", "탄산", "무카페인"],
+      "source_label": "롯데칠성 제로카페인 라인 (구매 시 ‘제로카페인’ 문구 확인)",
       "source_url": "https://company.lottechilsung.co.kr/",
-      "source_note": "야식 탄산이 당길 때 일반 제로 콜라(36~46mg) 대신 고르면 추가 각성 지연이 0분입니다."
+      "source_note": "일반 제로 콜라와 포장 색이 비슷하므로 ‘제로카페인’ 표기를 확인하세요."
     }
   ]
 }

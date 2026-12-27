@@ -22,10 +22,11 @@
 
     let targetBright = 1.0;
     let curBright = 1.0;
-    let curStatus = "on";
-    let curRemMg = 83;
+    let curStatus = "off";
+    let curRemMg = 0;
     let curBedStr = "23:30";
-    let curUnknownMg = false;
+    let curHudLabel = "";
+    let downPt = null;
 
     // Spring-pulse ripple on the real brass pull-chain bead
     let cordPulse = 0;
@@ -88,13 +89,13 @@
       draw(performance.now());
     }
 
-    function setState({ status, remMg, bedStr, unknownMg, snap }) {
+    function setState({ status, remMg, bedStr, hudLabel, snap }) {
       const prev = curStatus;
       curStatus = status;
       curRemMg = typeof remMg === "number" ? remMg : curRemMg;
       curBedStr = bedStr || curBedStr;
-      curUnknownMg = Boolean(unknownMg);
-      targetBright = status === "on" ? 1.0 : status === "dim" ? 0.46 : 0.0;
+      curHudLabel = typeof hudLabel === "string" ? hudLabel : "";
+      targetBright = status === "on" ? 1.0 : status === "dim" ? 0.44 : 0.0;
       if (prev !== status) {
         cordPulse = 1.0;
       }
@@ -109,15 +110,27 @@
       onPullCord();
     }
 
+    // Touch-scroll safe tap detection (B6 fix: never triggers during vertical scrolling)
     canvas.addEventListener("pointerdown", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      downPt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    });
+    canvas.addEventListener("pointerup", (e) => {
+      if (!downPt) return;
       const rect = canvas.getBoundingClientRect();
       const px = e.clientX - rect.left;
       const py = e.clientY - rect.top;
+      const moved = Math.hypot(px - downPt.x, py - downPt.y);
+      downPt = null;
+      if (moved > 10) return;
       const dx = px - cordHit.x;
       const dy = py - cordHit.y;
       if (dx * dx + dy * dy <= 48 * 48) {
         tugCord();
       }
+    });
+    canvas.addEventListener("pointercancel", () => {
+      downPt = null;
     });
 
     function draw(now) {
@@ -205,22 +218,17 @@
       ctx.font = "600 12px ui-monospace, SFMono-Regular, Menlo, monospace";
       ctx.fillStyle =
         curStatus === "off" ? "#7eb8a0" : curStatus === "dim" ? "#dfa554" : "#d4694a";
-      const tag = curUnknownMg
-        ? w < 440
-          ? `${curBedStr}  CAUTION · TEA LEAF`
-          : `${curBedStr}  CAUTION · TEA LEAF (mg 미공개)`
-        : curStatus === "off"
-        ? `${curBedStr}  LIGHTS OUT · ${Math.round(curRemMg)}mg`
-        : curStatus === "dim"
-        ? `${curBedStr}  DIMMED · ${Math.round(curRemMg)}mg`
-        : `${curBedStr}  AWAKE · ${Math.round(curRemMg)}mg`;
+      ctx.font = "600 12px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle =
+        curStatus === "off" ? "#7eb8a0" : curStatus === "dim" ? "#dfa554" : "#d4694a";
+      const tag = curHudLabel || `${curBedStr} · 추정 잔량 ${Math.round(curRemMg)}mg`;
       ctx.fillText(tag, 16, h - 16);
 
-      if (w >= 440) {
+      if (w >= 460) {
         ctx.font = "500 11px sans-serif";
         ctx.fillStyle = "rgba(242, 237, 228, 0.72)";
         ctx.textAlign = "right";
-        ctx.fillText(curStatus === "off" ? "줄 눌러 다시 비교" : "램프 줄 눌러 불 끄기", w - 16, h - 16);
+        ctx.fillText(curStatus === "off" ? "램프 줄을 눌러 원재료 확인" : "램프 줄을 눌러 불 끄기", w - 16, h - 16);
         ctx.textAlign = "left";
       }
     }

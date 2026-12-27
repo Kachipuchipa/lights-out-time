@@ -13,28 +13,27 @@ class TestCaffeineBuild(unittest.TestCase):
     def setUpClass(cls):
         cls.data = json.loads((SITE / "data.json").read_text(encoding="utf-8"))
 
-    def test_counts_and_reversal(self):
+    def test_counts_and_exact_audit(self):
         audit = self.data["audit"]
         self.assertEqual(audit["total_questions"], 20)
         self.assertEqual(audit["total_responses"], 120)
         self.assertEqual(audit["coffee"]["responses"], 48)
         self.assertEqual(audit["coffee"]["mg"], 0)
-        self.assertEqual(audit["coffee"]["sleep"], 0)
+        self.assertEqual(audit["coffee"]["caffeine_word"], 18)
         self.assertEqual(audit["coffee"]["half_life"], 0)
         self.assertEqual(audit["energy"]["responses"], 36)
-        self.assertEqual(audit["energy"]["mg"], 22)
+        # Strict caffeine-context mg regex excludes '아미노산 7200mg'
+        self.assertEqual(audit["energy"]["mg"], 21)
+        self.assertEqual(audit["energy"]["limit"], 13)
         self.assertEqual(audit["energy"]["half_life"], 0)
         self.assertEqual(audit["night"]["responses"], 36)
         self.assertEqual(audit["night"]["half_life"], 0)
         self.assertEqual(audit["hidden_night"]["responses"], 18)
         self.assertEqual(audit["hidden_night"]["mg"], 0)
-        self.assertEqual(audit["hidden_night"]["sleep"], 0)
-        self.assertEqual(audit["relax_tea_caffeine_trap"]["flagged_models"], 2)
-        self.assertIn("Gemini", audit["relax_tea_caffeine_trap"]["model_labels"])
-        self.assertIn("네이버 AI탭", audit["relax_tea_caffeine_trap"]["model_labels"])
+        self.assertEqual(audit["relax_tea_audit"]["mislabelled_models"], ["Gemini"])
+        self.assertEqual(audit["relax_tea_audit"]["unwarned_black_models"], ["네이버 AI탭"])
         self.assertEqual(len(self.data["drinks"]), 39)
 
-        # Verify nickname search aliases exist for common Korean nicknames
         by_id = {d["id"]: d for d in self.data["drinks"]}
         self.assertIn("메가커피", by_id["mega-americano"]["search_terms"])
         self.assertIn("스벅", by_id["starbucks-americano"]["search_terms"])
@@ -43,6 +42,11 @@ class TestCaffeineBuild(unittest.TestCase):
         self.assertEqual(by_id["boseong-zero-icetea"]["caffeine_mg"], 20)
         self.assertEqual(by_id["paik-americano"]["caffeine_mg"], 166)
         self.assertEqual(by_id["compose-americano"]["caffeine_mg"], 186)
+        self.assertEqual(by_id["theventi-americano"]["caffeine_mg"], 168)
+        self.assertEqual(by_id["theventi-decaf"]["caffeine_mg"], 9)
+        self.assertEqual(by_id["mammoth-americano"]["caffeine_mg"], 243)
+        # Unverified items must NOT default to "lab"
+        self.assertEqual(by_id["twosome-americano"]["verify_tier"], "unverified")
 
     def test_verbatim_quotes_exist_in_raw_cache(self):
         for d in self.data["drinks"]:
@@ -55,14 +59,24 @@ class TestCaffeineBuild(unittest.TestCase):
                 f"{d['id']} 인용 문장이 {d['quote_slug']} 원문과 일치하지 않습니다",
             )
 
-    def test_static_seo_pages_and_assets_exist(self):
-        for fname in ("index.html", "data.json", "calc.js", "vessels.js", "stage.js", "app.js", "style.css", "og.png", "icon.svg", "robots.txt", "sitemap.xml", "fonts/GowunBatang-Bold.ttf", "img/room-lit.webp", "img/room-off.webp", "img/cup-tall.webp", "img/can-tall.webp", "img/mug.webp", "img/soda-can.webp", "img/dark-choc.webp", "img/herbal-cup.webp"):
+    def test_static_seo_pages_and_lightweight_assets(self):
+        for fname in (
+            "index.html", "data.json", "calc.js", "ingredients.js", "stage.js", "app.js", "style.css",
+            "og.png", "icon.svg", "robots.txt", "sitemap.xml",
+            "fonts/GowunBatang-Bold.woff2", "fonts/GowunBatang-Regular.woff2",
+            "img/room-lit.webp", "img/room-off.webp", "img/cup-tall.webp",
+            "img/soda-can.webp", "img/dark-choc.webp", "img/herbal-cup.webp",
+        ):
             self.assertTrue((SITE / fname).exists(), f"누락 파일: {fname}")
+
+        # B13 regression guard: subsetted WOFF2 fonts must be under 300KB each (was 8.18MB TTF!)
+        self.assertLess((SITE / "fonts" / "GowunBatang-Bold.woff2").stat().st_size, 300_000)
+        self.assertLess((SITE / "fonts" / "GowunBatang-Regular.woff2").stat().st_size, 300_000)
+
         for q in self.data["questions"]:
             p = SITE / "q" / q["slug"] / "index.html"
             self.assertTrue(p.exists(), f"질문 페이지 누락: {p}")
-            html_txt = p.read_text(encoding="utf-8")
-            self.assertIn(q["genrank_url"], html_txt)
+            self.assertIn(q["genrank_url"], p.read_text(encoding="utf-8"))
         for d in self.data["drinks"]:
             p = SITE / "drink" / d["id"] / "index.html"
             self.assertTrue(p.exists(), f"음료 페이지 누락: {p}")
@@ -70,12 +84,15 @@ class TestCaffeineBuild(unittest.TestCase):
             self.assertIn(d["genrank_url"], html_txt)
             self.assertIn(d["caffeine_display"], html_txt)
 
-    def test_no_api_key_leakage(self):
+    def test_no_api_key_leakage_or_dev_paths(self):
         secret_pat = re.compile(r"(grk_[a-f0-9]{20,}|vck_[A-Za-z0-9]{20,})")
         for p in SITE.rglob("*"):
             if p.is_file() and p.suffix in (".html", ".js", ".json", ".css", ".xml", ".txt"):
                 txt = p.read_text(encoding="utf-8", errors="ignore")
                 self.assertIsNone(secret_pat.search(txt), f"키 노출 의심: {p}")
+        idx_html = (SITE / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn(".cache/2026-12-20", idx_html)
+        self.assertNotIn("scripts/build.py", idx_html)
 
     def test_no_emoji_icons_in_ui(self):
         emoji_pat = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u26FF]")
