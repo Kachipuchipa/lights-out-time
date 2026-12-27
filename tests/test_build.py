@@ -5,7 +5,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
-CACHE = ROOT.parent / ".cache" / "2026-12-20" / "results"
+CACHE = ROOT / "data" / "cache" / "2026-12-20"
 
 
 class TestCaffeineBuild(unittest.TestCase):
@@ -61,7 +61,7 @@ class TestCaffeineBuild(unittest.TestCase):
 
     def test_static_seo_pages_and_lightweight_assets(self):
         for fname in (
-            "index.html", "data.json", "calc.js", "ingredients.js", "stage.js", "app.js", "style.css",
+            "index.html", "data.json", "calc.js", "vessels.js", "stage.js", "app.js", "style.css",
             "og.png", "icon.svg", "robots.txt", "sitemap.xml",
             "fonts/GowunBatang-Bold.woff2", "fonts/GowunBatang-Regular.woff2",
             "img/room-lit.webp", "img/room-off.webp", "img/cup-tall.webp",
@@ -69,7 +69,7 @@ class TestCaffeineBuild(unittest.TestCase):
         ):
             self.assertTrue((SITE / fname).exists(), f"누락 파일: {fname}")
 
-        # B13 regression guard: subsetted WOFF2 fonts must be under 300KB each (was 8.18MB TTF!)
+        # Lightweight subsetted WOFF2 fonts (< 300KB each instead of 16.6MB TTF)
         self.assertLess((SITE / "fonts" / "GowunBatang-Bold.woff2").stat().st_size, 300_000)
         self.assertLess((SITE / "fonts" / "GowunBatang-Regular.woff2").stat().st_size, 300_000)
 
@@ -84,7 +84,7 @@ class TestCaffeineBuild(unittest.TestCase):
             self.assertIn(d["genrank_url"], html_txt)
             self.assertIn(d["caffeine_display"], html_txt)
 
-    def test_no_api_key_leakage_or_dev_paths(self):
+    def test_no_api_key_leakage_dev_paths_or_removed_claims(self):
         secret_pat = re.compile(r"(grk_[a-f0-9]{20,}|vck_[A-Za-z0-9]{20,})")
         for p in SITE.rglob("*"):
             if p.is_file() and p.suffix in (".html", ".js", ".json", ".css", ".xml", ".txt"):
@@ -93,6 +93,9 @@ class TestCaffeineBuild(unittest.TestCase):
         idx_html = (SITE / "index.html").read_text(encoding="utf-8")
         self.assertNotIn(".cache/2026-12-20", idx_html)
         self.assertNotIn("scripts/build.py", idx_html)
+        self.assertNotIn("핫식스더킹", idx_html)
+        self.assertNotIn("커피에는 침묵", idx_html)
+        self.assertNotIn("키워드 때문에", idx_html)
 
     def test_no_emoji_icons_in_ui(self):
         emoji_pat = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u26FF]")

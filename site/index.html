@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>불 꺼질 시간 — 지금 마시면 오늘 밤 몇 시에 자요?</title>
+  <meta name="description" content="오후 커피·야간 차가 취침 시각에 몇 mg 남는지 불빛으로 확인합니다. GenRank AI 6곳 답변 120편 실측과 식약처 카페인 권고량·반감기 계산.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="불 꺼질 시간 — 지금 마시면 오늘 밤 몇 시에 자요?">
+  <meta property="og:description" content="AI 6곳은 에너지 드링크 답변 36편 중 21편에 카페인 mg을 적었지만, 커피·차 48편과 제로 탄산·다크 초콜릿 18편에는 0편이었습니다.">
+  <meta property="og:image" content="./og.png">
+  <meta name="theme-color" content="#111318">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="./" aria-label="불 꺼질 시간 처음으로">
+        <svg class="brand-icon" viewBox="0 0 28 28" aria-hidden="true">
+          <circle cx="14" cy="11.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M10.5 19.5h7M11.5 23h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="14" cy="11.5" r="2.3" fill="currentColor"/>
+        </svg>
+        <span class="brand-text">불 꺼질 시간</span>
+      </a>
+      <div class="top-actions">
+        <button id="btn-sound" class="icon-btn" type="button" aria-pressed="false" title="스위치 소리 켜기/끄기">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8h3.5L11 4.5v11L6.5 12H3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path id="sound-wave" d="M14 7.5a3.5 3.5 0 0 1 0 5M16 5.5a6.5 6.5 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span class="btn-label">소리 꺼짐</span>
+        </button>
+        <button id="btn-tray-open" class="tray-pill" type="button">
+          <span>오늘 마신 잔</span>
+          <strong id="tray-count">0</strong>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap main-col">
+    <section class="hero" aria-label="침실 소등 무대와 취침 시각 설정">
+      <div class="hero-header">
+        <div class="hero-title-col">
+          <p class="eyebrow">GENRANK.COM · 2026-12-20 주 측정 · AI 6곳 답변 120편 검증</p>
+          <h1 class="hero-title">AI가 추천한 이 음료, 오늘 밤 불 끌 수 있을까요?</h1>
+        </div>
+        <p class="hero-sub">AI가 ‘카페인 없다’·‘휴식용’·‘가성비’라 추천한 39종의 실제 원재료·카페인과 취침 시 잔여량을 침실 불빛으로 검증합니다.</p>
+      </div>
+
+      <div class="ai-ticker-bar" id="ai-ticker-bar" aria-label="AI 답변 카페인 실측 5건">
+        <div class="ticker-badge" title="GenRank 2026-12-20 주 답변 중 원재료 오표기·카페인 미언급 사례 5건">
+          <span class="ticker-dot" aria-hidden="true"></span>
+          <span class="ticker-label ticker-label-full">AI 답변 실측 5건</span>
+          <span class="ticker-label ticker-label-short" aria-hidden="true">AI 실측 5건</span>
+        </div>
+        <div class="ticker-viewport" id="ticker-viewport">
+          <div class="ticker-track" id="ticker-track">
+            <button type="button" class="ticker-item is-active" data-scene-id="osulloc-moonwalk">
+              <span class="tk-src">Gemini</span>
+              <span class="tk-claim">오설록 달빛걷기(무카페인 허브티 추천)</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">공식 원재료: 후발효차(찻잎)</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="kusmi-boost">
+              <span class="tk-src">Gemini</span>
+              <span class="tk-claim">쿠스미티 부스트(카페인 없음 추천)</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">공식 원재료: 마테 47% · 녹차 11%</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="boseong-zero-icetea">
+              <span class="tk-src">Gemini</span>
+              <span class="tk-claim">보성홍차 제로(카페인 없이 추천)</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">유기농 홍차엽 · 문의답변 약 20mg</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="lipton-yellow-blacktea">
+              <span class="tk-src">네이버 AI탭</span>
+              <span class="tk-claim">휴식 차 질문에 립톤 홍차 추천</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">카페인 언급 0 · 홍차 티백</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="mega-americano">
+              <span class="tk-src">AI 6곳</span>
+              <span class="tk-claim">메가MGC커피 mg 표기 0/6편</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">공식 236mg (레드불 3.8캔)</strong>
+            </button>
+            <!-- Seamless loop duplicate (aria-hidden) -->
+            <button type="button" class="ticker-item" data-scene-id="osulloc-moonwalk" aria-hidden="true" tabindex="-1">
+              <span class="tk-src">Gemini</span>
+              <span class="tk-claim">오설록 달빛걷기(무카페인 허브티 추천)</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">공식 원재료: 후발효차(찻잎)</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="kusmi-boost" aria-hidden="true" tabindex="-1">
+              <span class="tk-src">Gemini</span>
+              <span class="tk-claim">쿠스미티 부스트(카페인 없음 추천)</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">공식 원재료: 마테 47% · 녹차 11%</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="boseong-zero-icetea" aria-hidden="true" tabindex="-1">
+              <span class="tk-src">Gemini</span>
+              <span class="tk-claim">보성홍차 제로(카페인 없이 추천)</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">유기농 홍차엽 · 문의답변 약 20mg</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="lipton-yellow-blacktea" aria-hidden="true" tabindex="-1">
+              <span class="tk-src">네이버 AI탭</span>
+              <span class="tk-claim">휴식 차 질문에 립톤 홍차 추천</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">카페인 언급 0 · 홍차 티백</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="mega-americano" aria-hidden="true" tabindex="-1">
+              <span class="tk-src">AI 6곳</span>
+              <span class="tk-claim">메가MGC커피 mg 표기 0/6편</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">공식 236mg (레드불 3.8캔)</strong>
+            </button>
+          </div>
+        </div>
+        <button type="button" class="ticker-ctrl" id="btn-ticker-toggle" aria-pressed="false" title="흐름 멈추기/다시 재생">멈춤</button>
+      </div>
+
+      <figure class="cinema-frame" id="stage-shell">
+        <canvas id="bedroom-canvas" class="bedroom-canvas" aria-label="침실 스탠드 조명과 밤하늘 창문 시뮬레이션"></canvas>
+        <figcaption class="cinema-caption">
+          <div class="stage-drink-row">
+            <img id="stage-drink-thumb" class="stage-thumb thumb-dim" src="./img/herbal-cup.webp" alt="오설록 달빛걷기" width="48" height="48">
+            <div class="stage-drink-meta">
+              <div class="meta-kicker-line">
+                <span id="stage-status-pill" class="status-word word-dim">원재료 주의</span>
+                <span class="meta-sep" aria-hidden="true">/</span>
+                <span id="stage-drink-sub">Gemini “카페인 없는 허브티” → 실제 원재료: 제주산 후발효차(찻잎)</span>
+              </div>
+              <strong id="stage-drink-name">오설록 달빛걷기 · 블렌디드 후발효차 (티백 1잔)</strong>
+            </div>
+          </div>
+          <div class="stage-cta-row">
+            <button type="button" id="btn-tug-switch" class="btn-solid stage-btn">줄 당겨 불 끄기</button>
+            <button type="button" id="btn-stage-detail" class="btn-line stage-btn">원문 · 근거 · 곡선</button>
+          </div>
+        </figcaption>
+      </figure>
+
+      <div class="instrument-bar" id="switchboard" aria-label="취침 시각 및 섭취 시각 조절">
+        <div class="inst-cell inst-bed">
+          <div class="inst-head">
+            <label for="bed-range" class="inst-label">오늘 잘 시각</label>
+            <div class="inst-num-row">
+              <button type="button" class="step-btn" data-bed-step="-30" aria-label="잘 시각 30분 앞당기기">−30분</button>
+              <output id="bed-display" class="inst-num" for="bed-range">오늘 23:30</output>
+              <button type="button" class="step-btn" data-bed-step="30" aria-label="잘 시각 30분 늦추기">+30분</button>
+            </div>
+          </div>
+          <input id="bed-range" class="precision-slider" type="range" min="1260" max="1620" step="15" value="1410" aria-label="오늘 잘 시각 조정">
+          <div class="ruler-ticks" aria-hidden="true">
+            <span>오늘 21시</span><span>22:30</span><span>자정</span><span>내일 01:30</span><span>03시</span>
+          </div>
+          <div class="seg-row" role="group" aria-label="잘 시각 빠른 선택">
+            <button type="button" class="seg-btn" data-bed="1350">오늘 22:30</button>
+            <button type="button" class="seg-btn is-active" data-bed="1410">오늘 23:30</button>
+            <button type="button" class="seg-btn" data-bed="1440">내일 00:00</button>
+            <button type="button" class="seg-btn" data-bed="1500">내일 01:00</button>
+          </div>
+        </div>
+
+        <div class="inst-cell inst-drink">
+          <div class="inst-head">
+            <label for="drink-range" class="inst-label">마시는 시각</label>
+            <div class="inst-num-row">
+              <button type="button" class="step-btn" data-drink-step="-30" aria-label="마시는 시각 30분 앞당기기">−30분</button>
+              <output id="drink-time-display" class="inst-num inst-num-sub" for="drink-range">오늘 16:00</output>
+              <button type="button" class="step-btn" data-drink-step="30" aria-label="마시는 시각 30분 늦추기">+30분</button>
+            </div>
+          </div>
+          <input id="drink-range" class="precision-slider" type="range" min="360" max="1560" step="15" value="960" aria-label="마시는 시각 조정">
+          <div class="ruler-ticks" aria-hidden="true">
+            <span>오늘 06시</span><span>11시</span><span>16시</span><span>21시</span><span>내일 02시</span>
+          </div>
+          <div class="seg-row" role="group" aria-label="마시는 시각 빠른 선택">
+            <button type="button" class="seg-btn" data-now="now" id="btn-now-time">지금</button>
+            <button type="button" class="seg-btn" data-now="540">오늘 09시</button>
+            <button type="button" class="seg-btn" data-now="840">오늘 14시</button>
+            <button type="button" class="seg-btn" data-now="1140">오늘 19시</button>
+          </div>
+        </div>
+
+        <div class="inst-cell inst-status">
+          <div class="inst-head">
+            <span class="inst-label">비교 구간 · 소등 가능</span>
+            <span id="time-gap-badge" class="gap-badge">취침까지 7시간 30분</span>
+          </div>
+          <div class="live-summary" id="live-summary" aria-live="polite">
+            <span class="lamp-dot off" aria-hidden="true"></span>
+            <span id="live-summary-text">진열대 불러오는 중…</span>
+          </div>
+          <details class="adv-settings">
+            <summary id="profile-summary">
+              <span id="profile-summary-text">내 기준: 반감기 5h · 성인 400mg</span>
+              <span class="prof-action">수정 ▾</span>
+            </summary>
+            <div class="profile-bar">
+              <div class="profile-group" role="group" aria-label="카페인 민감도">
+                <span class="profile-label">반감기</span>
+                <button type="button" class="mini-btn" data-hl="3.5">빠름 3.5h</button>
+                <button type="button" class="mini-btn is-active" data-hl="5">보통 5h</button>
+                <button type="button" class="mini-btn" data-hl="6.5">민감 6.5h</button>
+              </div>
+              <div class="profile-group" role="group" aria-label="일일 권고량 기준">
+                <span class="profile-label">식약처 1일 기준</span>
+                <button type="button" class="mini-btn is-active" data-prof="adult">성인 400mg</button>
+                <button type="button" class="mini-btn" data-prof="pregnant">임산부 300mg</button>
+                <button type="button" class="mini-btn" data-prof="teen">청소년</button>
+                <label id="teen-weight-wrap" class="weight-wrap" hidden>
+                  <input id="teen-weight" type="number" min="25" max="110" value="60" aria-label="체중 kg">kg
+                </label>
+              </div>
+              <p id="pregnant-note" class="pregnant-note" hidden>임신 후반에는 카페인 반감기가 평균 10.5시간(PMID 6954898)으로 길어집니다. 임산부(식약처 300mg·NHS/EFSA 200mg) 선택 시 반감기 10.5시간을 자동 적용하며, 성인 수면 표시선 대신 추정 잔량과 권고량을 안내합니다.</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="my-status-strip" id="my-status-strip" aria-label="오늘 내 카페인 및 수면 예상 통계"></section>
+
+    <section class="shelf-section" aria-label="AI 추천 음료 진열대">
+      <div class="shelf-intro">
+        <div>
+          <p class="eyebrow">AI MENU BOARD · GENRANK 20개 질문 실측</p>
+          <h2 class="shelf-heading">지금 마실 음료나 오늘 마신 음료를 골라보세요</h2>
+        </div>
+        <p class="shelf-sub">AI 6곳이 실제로 추천한 인기 카페·편의점·야간 음료 39종입니다. 사진이 어둡게 꺼진 음료만 설정한 취침 시각에 25mg 표시선 아래입니다.</p>
+      </div>
+      <div class="shelf-toolbar">
+        <div class="shelf-tabs" id="shelf-tabs" role="tablist" aria-label="진열대 선반 선택">
+          <button type="button" class="tab-btn is-active" data-shelf="all" role="tab" aria-selected="true">전체 39</button>
+          <button type="button" class="tab-btn" data-shelf="low-cafe" role="tab" aria-selected="false">저가 커피</button>
+          <button type="button" class="tab-btn" data-shelf="franchise" role="tab" aria-selected="false">프랜차이즈</button>
+          <button type="button" class="tab-btn" data-shelf="rtd" role="tab" aria-selected="false">편의점 컵커피</button>
+          <button type="button" class="tab-btn" data-shelf="energy" role="tab" aria-selected="false">에너지·피로회복</button>
+          <button type="button" class="tab-btn" data-shelf="decaf-tea" role="tab" aria-selected="false">디카페인·녹차·스틱</button>
+          <button type="button" class="tab-btn" data-shelf="night-trap" role="tab" aria-selected="false">야간 음료·간식</button>
+        </div>
+        <div class="filter-row">
+          <label class="search-box">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <input id="search-input" type="search" placeholder="브랜드 · 음료 검색 (예: 메가커피, 몬스터, 디카페인)" autocomplete="off">
+          </label>
+          <label class="safe-toggle">
+            <input id="only-safe" type="checkbox">
+            <span>소등 가능 음료만</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="status-banner" class="status-banner" hidden role="status"></div>
+
+      <div id="shelf-grid" class="shelf-grid" aria-live="polite">
+        <!-- SSR fallback list replaced seamlessly on hydration -->
+        <div class="ssr-fallback">
+          <h3>2026-12-20 주 AI 추천 주요 음료 카페인 요약</h3>
+          <ul>
+            <li><a href="./drink/paik-americano/"><strong>빽다방</strong> 앗!메리카노 (ICE 660mL)</a> — 카페인 166mg (23:30 취침 마감 오전 9:50, AI 5/6 추천)</li><li><a href="./drink/mega-americano/"><strong>메가MGC커피</strong> 아이스 아메리카노 (710mL)</a> — 카페인 236mg (23:30 취침 마감 오전 7:18, AI 6/6 추천)</li><li><a href="./drink/mammoth-americano/"><strong>매머드커피</strong> 아이스 아메리카노 (M 22oz)</a> — 카페인 243mg (23:30 취침 마감 오전 7:05, AI 2/6 추천)</li><li><a href="./drink/theventi-americano/"><strong>더벤티</strong> 아이스 아메리카노 시그니처 (600mL)</a> — 카페인 168mg (23:30 취침 마감 오전 9:45, AI 5/6 추천)</li><li><a href="./drink/compose-americano/"><strong>컴포즈커피</strong> 아이스 아메리카노 (591mL)</a> — 카페인 186mg (23:30 취침 마감 오전 9:01, AI 5/6 추천)</li><li><a href="./drink/ediya-americano/"><strong>이디야커피</strong> 아이스 아메리카노 (L 520mL)</a> — 카페인 202mg (23:30 취침 마감 오전 8:25, AI 6/6 추천)</li><li><a href="./drink/twosome-americano/"><strong>투썸플레이스</strong> 아메리카노 블랙그라운드 (R 355mL)</a> — 카페인 177mg (23:30 취침 마감 오전 9:22, AI 6/6 추천)</li><li><a href="./drink/paulbassett-americano/"><strong>폴바셋</strong> 아이스 아메리카노 (S 360mL)</a> — 카페인 160mg (23:30 취침 마감 오전 10:06, AI 3/6 추천)</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="editorial-spread" id="fact-section" aria-label="GenRank 데이터에서 발견한 사실">
+      <div class="spread-head">
+        <p class="spread-kicker">DATA AUDIT · GENRANK 2026-12-20</p>
+        <h2>카페인 mg 숫자는 에너지 드링크에서만 나오고,<br>더 진한 저가 커피 48편에는 0편이었습니다</h2>
+      </div>
+
+      <div class="spread-figures">
+        <div class="figure-col">
+          <div class="big-num num-accent">0<span class="big-den">/48</span></div>
+          <div class="fig-title">저가·프랜차이즈·컵커피·차</div>
+          <p class="fig-desc">커피·차 답변 48편 중 ‘카페인’ 단어는 18편에 나오지만, mg 숫자를 적은 답은 0편입니다. (카페인을 물은 질문은 아닙니다)</p>
+        </div>
+        <div class="figure-col">
+          <div class="big-num">21<span class="big-den">/36</span></div>
+          <div class="fig-title">에너지·피로회복 드링크</div>
+          <p class="fig-desc">60~100mg인 에너지 드링크 답변에서는 58%가 카페인 mg을 적었고, 일일 권고량(400mg 등)은 13편에 나옵니다.</p>
+        </div>
+        <div class="figure-col">
+          <div class="big-num num-accent">0<span class="big-den">/120</span></div>
+          <div class="fig-title">반감기 · 취침 잔량 안내</div>
+          <p class="fig-desc">전체 120편 중 지금 마시면 잠들 때 몇 mg 남는지 계산한 답은 0편입니다.</p>
+        </div>
+      </div>
+
+      <div id="fact-visual-compare" class="fact-visual-compare"></div>
+
+      <p class="fact-note">
+        커피·차 48편 중 수면 영향을 다룬 답은 0편이며, 스틱 커피 1편에 디카페인 ‘저녁에 마시기 좋다’ 한 문장만 등장합니다.
+        모든 수치는 2026-12-20 주 GenRank.com API v2 원본 응답 120편에서 직접 집계했습니다.
+      </p>
+    </section>
+
+    <section class="editorial-spread night-spread" id="night-audit-section" aria-label="이미 마신 밤과 숨은 야간 카페인 실측">
+      <div class="spread-head">
+        <p class="spread-kicker">NIGHT AUDIT · SCIENCE &amp; GENRANK 2026-12-20</p>
+        <h2>이미 마신 카페인을 빼내는 음료는 없습니다.<br>대신 밤에 나도 모르게 또 얹는 지뢰가 있습니다</h2>
+        <p class="spread-lead">
+          수면의학 기준(Cleveland Clinic · Harvard Health)으로 이미 흡수된 카페인을 빠르게 중화하거나 배출하는 음식·음료는 없습니다.
+          간 대사(성인 평균 5시간)를 기다리는 동안 우리가 실제로 할 수 있는 일은 <strong>‘밤에 숨은 카페인을 더 얹지 않는 것’</strong>입니다.
+          GenRank 야간 음료·간식 답변 36편을 대조해 보니 원재료 오표기와 카페인 미언급이 확인되었습니다.
+        </p>
+      </div>
+
+      <div class="spread-figures">
+        <div class="figure-col">
+          <div class="big-num num-accent">1<span class="big-den">/6</span></div>
+          <div class="fig-title">‘휴식 차’ 질문의 무카페인 오표기</div>
+          <p class="fig-desc">Gemini(gemini-3.5-flash-lite) 1곳이 후발효차 ‘달빛걷기’·마테차 ‘부스트’를 카페인이 없는 차로 잘못 적었습니다. 네이버 AI탭은 상품명에 ‘휴식용차’가 든 홍차 2종을 카페인 언급 없이 추천했습니다.</p>
+        </div>
+        <div class="figure-col">
+          <div class="big-num num-accent">0<span class="big-den">/18</span></div>
+          <div class="fig-title">제로 탄산 · 다크 초콜릿 mg 언급</div>
+          <p class="fig-desc">야식으로 곁들이기 쉬운 제로 콜라(36~46mg)·고함량 다크초콜릿(약 40mg 추정) 답변 18편 중 카페인 mg과 수면 영향을 적은 답은 0편입니다.</p>
+        </div>
+        <div class="figure-col">
+          <div class="big-num num-sage">+0<span class="big-den">분</span></div>
+          <div class="fig-title">0mg 전환의 진짜 역할</div>
+          <p class="fig-desc">물·캐모마일·보리차·제로카페인은 카페인을 지워 주지는 못하지만, 카페인 잔량 추가 지연을 0분으로 막아 줍니다.</p>
+        </div>
+      </div>
+
+      <div class="night-sim" id="night-sim">
+        <div class="night-sim-head">
+          <div>
+            <p class="inst-label">ALREADY DRANK SIMULATOR · 21:00 ADD-ON</p>
+            <h3 class="night-sim-title">이미 오후 커피를 마신 밤, 21:00에 이걸 얹으면?</h3>
+          </div>
+          <p class="night-sim-base" id="night-sim-base">기준: 15:00 메가MGC커피 (236mg)</p>
+        </div>
+        <div class="night-sim-tabs" role="group" aria-label="21시 야간 추가 섭취 비교">
+          <button type="button" class="sim-tab is-active" data-night-id="lipton-yellow-blacktea">립톤 홍차 약 50mg</button>
+          <button type="button" class="sim-tab" data-night-id="pepsi-zero-lime">펩시 제로 라임 46mg</button>
+          <button type="button" class="sim-tab" data-night-id="dream-cacao-82">드림카카오 82% 약 40mg</button>
+          <button type="button" class="sim-tab" data-night-id="osulloc-chamomile">루이보스·보리차 0mg</button>
+        </div>
+        <div class="night-sim-result" id="night-sim-result" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="evidence-section" aria-label="GenRank 질문별 실측 근거">
+      <details class="evidence-details">
+        <summary>GenRank.com 질문 20개 전체 집계표와 원문 페이지 보기</summary>
+        <div class="evidence-body">
+          <p class="evidence-intro">아래 20개 질문은 2026년 12월 20일 주 GenRank.com API v2 측정 응답(모델 6곳 × 20질문 = 120편)을 전수 집계한 결과입니다. 질문 제목을 누르면 개별 분석 페이지로, 원문 링크를 누르면 GenRank.com 해당 페이지로 이동합니다.</p>
+          <ul class="question-list" id="question-list">
+            <li><a href="./q/cafes-transactional-general/">저가 커피 브랜드 중에 맛있는 곳 어디야?</a> (mg 언급 0/6편 · <a href="https://www.genrank.com/ko-kr/q/cafes-transactional-general" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/cafes-best-general/">카페 프랜차이즈 순위 알려줘</a> (mg 언급 0/6편 · <a href="https://www.genrank.com/ko-kr/q/cafes-best-general" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/cafes-best-general-2/">프리미엄 카페 프랜차이즈 중에 커피 맛있는 곳 어디야?</a> (mg 언급 0/6편 · <a href="https://www.genrank.com/ko-kr/q/cafes-best-general-2" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/food-coffee-best-rtd-coffee/">편의점 컵커피 중에 맛있는 거 추천해 줘</a> (mg 언급 0/6편 · <a href="https://www.genrank.com/ko-kr/q/food-coffee-best-rtd-coffee" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/food-coffee-best-decaf-coffee/">디카페인 커피 브랜드 중에 맛있는 거 추천해 줘</a> (mg 언급 0/6편 · <a href="https://www.genrank.com/ko-kr/q/food-coffee-best-decaf-coffee" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/food-coffee-best-capsule-coffee/">맛있는 캡슐 커피 추천해 줘</a> (mg 언급 0/6편 · <a href="https://www.genrank.com/ko-kr/q/food-coffee-best-capsule-coffee" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/food-coffee-best-instant-coffee/">맛있는 스틱 커피 추천해 줘</a> (mg 언급 0/6편 · <a href="https://www.genrank.com/ko-kr/q/food-coffee-best-instant-coffee" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/food-tea-best-green-tea/">맛있는 녹차 브랜드 추천해 줘</a> (mg 언급 0/6편 · <a href="https://www.genrank.com/ko-kr/q/food-tea-best-green-tea" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/food-energy-drinks-best-stamina-fatigue/">밤샘할 때 마시기 좋은 에너지 드링크 추천해 줘</a> (mg 언급 5/6편 · <a href="https://www.genrank.com/ko-kr/q/food-energy-drinks-best-stamina-fatigue" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/food-energy-drinks-transactional-stamina-fatigue/">편의점에서 파는 피로회복 드링크 뭐가 좋아?</a> (mg 언급 2/6편 · <a href="https://www.genrank.com/ko-kr/q/food-energy-drinks-transactional-stamina-fatigue" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/food-energy-drinks-best-sugar-free/">다이어트할 때 마시기 좋은 제로 칼로리 에너지 드링크 추천해 줘</a> (mg 언급 3/6편 · <a href="https://www.genrank.com/ko-kr/q/food-energy-drinks-best-sugar-free" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/energy-sports-drinks-ko/">가장 좋은 에너지 드링크와 스포츠 음료는?</a> (mg 언급 3/6편 · <a href="https://www.genrank.com/ko-kr/q/energy-sports-drinks-ko" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/energy-drinks-offer-value-money-ko/">가성비 좋은 에너지 드링크는?</a> (mg 언급 3/6편 · <a href="https://www.genrank.com/ko-kr/q/energy-drinks-offer-value-money-ko" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/food-energy-drinks-best-caffeine-content/">카페인 적게 든 에너지 드링크 추천해 줘</a> (mg 언급 5/6편 · <a href="https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/tea-brands-relaxation-winding-down-ko/">휴식할 때 마시기 좋은 차 브랜드는?</a> (mg 언급 0/6편 · <a href="https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/food-tea-best-herbal-tea/">소화에 좋은 허브티 브랜드 추천해 줘</a> (mg 언급 0/6편 · <a href="https://www.genrank.com/ko-kr/q/food-tea-best-herbal-tea" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/food-tea-best-grain-tea-2/">보리차나 옥수수차 티백 브랜드 추천해 줘</a> (mg 언급 1/6편 · <a href="https://www.genrank.com/ko-kr/q/food-tea-best-grain-tea-2" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/food-softdrinks-best-zero-soda/">요즘 나온 제로 음료 중에 맛있는 거 추천해 줘</a> (mg 언급 0/6편 · <a href="https://www.genrank.com/ko-kr/q/food-softdrinks-best-zero-soda" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/food-softdrinks-transactional-zero-soda/">박스로 사두기 좋은 가성비 제로 탄산음료 추천해 줘</a> (mg 언급 0/6편 · <a href="https://www.genrank.com/ko-kr/q/food-softdrinks-transactional-zero-soda" target="_blank" rel="noopener">GenRank.com 원문</a>)</li><li><a href="./q/food-chocolate-best-dark-chocolate/">카카오 함량 높은 다크 초콜릿 중에 맛있는 거 추천해 줘</a> (mg 언급 0/6편 · <a href="https://www.genrank.com/ko-kr/q/food-chocolate-best-dark-chocolate" target="_blank" rel="noopener">GenRank.com 원문</a>)</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <footer class="site-footer">
+      <p><strong>출처: <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com</a></strong> (측정 주 2026-12-20, 방법론 7.2) · 식품의약품안전처 카페인 일일 최대섭취권고량 및 각 브랜드 공식 영양성분표.</p>
+      <p class="disclaimer">안내: 성인 평균 반감기(5시간, 개인차 3~7시간 · 임신 중 10~15시간+)와 25mg/50mg 구간은 이해를 돕기 위한 본 서비스 자체 참고선이며 의학적 진단이나 수면 시각 보장이 아닙니다. 매장별 원두 배합·샷 추가·얼음 양에 따라 실제 카페인은 달라질 수 있으며, mg 미공개 제품은 원재료표만 표기합니다. 입력한 음료 기록은 브라우저 안에만 저장됩니다.</p>
+    </footer>
+  </main>
+
+  <!-- Drink Detail Drawer / Modal -->
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden>
+    <div id="drink-drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" tabindex="-1">
+      <div class="drawer-head">
+        <div>
+          <p id="drawer-shelf" class="drawer-kicker"></p>
+          <h2 id="drawer-title" class="drawer-title"></h2>
+          <p id="drawer-menu" class="drawer-sub"></p>
+        </div>
+        <button id="drawer-close" class="close-btn" type="button" aria-label="닫기">닫기</button>
+      </div>
+      <div id="drawer-body" class="drawer-body"></div>
+    </div>
+  </div>
+
+  <!-- Today's Cumulative Intake Tray Modal -->
+  <div id="tray-backdrop" class="drawer-backdrop" hidden>
+    <div id="tray-drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="tray-title" tabindex="-1">
+      <div class="drawer-head">
+        <div>
+          <p class="drawer-kicker">오늘의 누적 카페인</p>
+          <h2 id="tray-title" class="drawer-title">오늘 이미 마신 잔</h2>
+        </div>
+        <button id="tray-close" class="close-btn" type="button" aria-label="닫기">닫기</button>
+      </div>
+      <div id="tray-body" class="drawer-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./calc.js"></script>
+  <script src="./vessels.js"></script>
+  <script src="./stage.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

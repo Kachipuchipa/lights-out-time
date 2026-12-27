@@ -111,11 +111,12 @@
   }
 
   /**
-   * Prune tray items older than 30 hours or invalid entries (protects against corrupt localStorage).
+   * Prune tray items older than 24 hours (or invalid entries) so yesterday's coffee
+   * never lingers forever or corrupts state.
    */
   function sanitizeAndPruneTray(rawTray, nowMs = Date.now()) {
     if (!Array.isArray(rawTray)) return [];
-    const maxAgeMs = 30 * 3600 * 1000;
+    const maxAgeMs = 24 * 3600 * 1000;
     const out = [];
     for (const it of rawTray) {
       if (!it || typeof it !== "object") continue;
@@ -124,7 +125,7 @@
       if (!Number.isFinite(mg) || mg < 0 || !Number.isFinite(timeMin)) continue;
       if (typeof it.loggedAtMs === "number" && Number.isFinite(it.loggedAtMs)) {
         if (nowMs - it.loggedAtMs > maxAgeMs) continue;
-        if (it.loggedAtMs - nowMs > 24 * 3600 * 1000) continue;
+        if (it.loggedAtMs - nowMs > 18 * 3600 * 1000) continue;
       }
       out.push({
         id: String(it.id || "custom"),
@@ -136,6 +137,23 @@
       });
     }
     return out;
+  }
+
+  /**
+   * Unambiguous label for a logged tray item ("어제 20:00" vs "오늘 16:00").
+   * Fixes #11: opening next morning never shows yesterday's 20:00 drink as "오늘 20:00"!
+   */
+  function formatLoggedTime(item, nowDate = new Date()) {
+    if (item && typeof item.loggedAtMs === "number" && Number.isFinite(item.loggedAtMs)) {
+      const itemDate = new Date(item.loggedAtMs);
+      const itemKey = localDateKey(itemDate);
+      const nowKey = localDateKey(nowDate);
+      const tStr = formatTime24(itemDate.getHours() * 60 + itemDate.getMinutes());
+      if (itemKey < nowKey) return `어제 ${tStr}`;
+      if (itemKey > nowKey) return `내일 ${tStr}`;
+      return `오늘 ${tStr}`;
+    }
+    return formatTime24(item ? item.timeMin : 0);
   }
 
   /**
@@ -460,6 +478,7 @@
     formatTimeKo,
     formatTimeKoWas,
     formatDayTime,
+    formatLoggedTime,
     formatGapKo,
     familiarEquivalent,
     latestIntakeAxis,

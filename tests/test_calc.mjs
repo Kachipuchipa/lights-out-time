@@ -19,38 +19,46 @@ test("remainingMg halves every half-life", () => {
 });
 
 test("latestCutoffTime handles normal, multi-day pregnant (B2), and existing tray (B7)", () => {
-  // 100mg -> 25mg requires 2 half-lives = 10 hours before 23:30 => 13:30
   const res = Calc.latestCutoffTime(100, 23 * 60 + 30, 5.0, 25);
   assert.equal(res.alwaysSafe, false);
   assert.equal(res.daysBefore, 0);
   assert.equal(Calc.formatTime24(res.cutoffMin), "13:30");
 
-  // B2: Pregnant (10.5h) with 236mg -> ~34h before 23:30 => previous day!
+  // Pregnant (10.5h) with 236mg -> ~34h before 23:30 => previous day!
   const preg = Calc.latestCutoffTime(236, 23 * 60 + 30, 10.5, 25);
   assert.equal(preg.daysBefore, 1);
   assert.ok(preg.label.startsWith("전날 "), `expected 전날 prefix, got ${preg.label}`);
 
-  // B7: Existing tray already over 25mg at bedtime -> impossible for caffeinated drink
+  // Existing tray already over 25mg at bedtime -> impossible for caffeinated drink
   const over = Calc.latestCutoffTime(62.5, 23 * 60 + 30, 5.0, 25, 40);
   assert.equal(over.impossible, true);
 });
 
-test("B1: midnight rollover preserves late-night drinks via loggedAtMs and prunes old entries", () => {
-  // Logged 22:00 on Dec 27; reopened at 00:05 on Dec 28 with bedtime 01:00 (Dec 28) -> 3h elapsed
-  const loggedAtMs = new Date(2026, 11, 27, 22, 0, 0).getTime();
-  const reopenDate = new Date(2026, 11, 28, 0, 5, 0);
-  const tray = Calc.sanitizeAndPruneTray([{ id: "mega", brand: "메가", mg: 236, timeMin: 22 * 60, loggedAtMs }], reopenDate.getTime());
+test("Item 11: midnight rollover preserves drinks and next-morning label shows 어제 20:00", () => {
+  const loggedAtMs = new Date(2026, 11, 27, 20, 0, 0).getTime();
+  const nextMorning = new Date(2026, 11, 28, 8, 30, 0);
+  const tray = Calc.sanitizeAndPruneTray(
+    [{ id: "mega", brand: "메가MGC커피", mg: 236, timeMin: 20 * 60, loggedAtMs }],
+    nextMorning.getTime()
+  );
   assert.equal(tray.length, 1);
-  const bedRem = Calc.totalRemainingAtBedtime(tray, 25 * 60, 5.0, reopenDate);
-  const expected = 236 * Math.pow(0.5, 3 / 5);
-  assert.ok(Math.abs(bedRem - expected) < 0.1, `expected ~${expected}, got ${bedRem}`);
+  assert.equal(Calc.formatLoggedTime(tray[0], nextMorning), "어제 20:00");
+  assert.equal(Calc.formatLoggedTime(tray[0], new Date(2026, 11, 27, 21, 0, 0)), "오늘 20:00");
 
-  // Prunes items > 30h old & ignores corrupt null entries
-  const old = Calc.sanitizeAndPruneTray([null, {}, { id: "old", mg: 150, timeMin: 600, loggedAtMs: loggedAtMs - 40 * 3600 * 1000 }], reopenDate.getTime());
+  // At 00:05 Dec 28 with bedtime 01:00 Dec 28 -> 5h elapsed since 20:00 Dec 27 -> 118mg
+  const midnightReopen = new Date(2026, 11, 28, 0, 5, 0);
+  const bedRem = Calc.totalRemainingAtBedtime(tray, 25 * 60, 5.0, midnightReopen);
+  assert.ok(Math.abs(bedRem - 118) < 0.1, `expected ~118, got ${bedRem}`);
+
+  // Prunes items > 24h old & ignores corrupt entries
+  const old = Calc.sanitizeAndPruneTray(
+    [null, {}, { id: "old", mg: 150, timeMin: 600, loggedAtMs: loggedAtMs - 30 * 3600 * 1000 }],
+    nextMorning.getTime()
+  );
   assert.equal(old.length, 0);
 });
 
-test("B3: latestIntakeAxis finds latest drink regardless of logging order", () => {
+test("Item 13: latestIntakeAxis finds latest drink regardless of logging order", () => {
   const items = [
     { mg: 236, timeMin: 16 * 60 },
     { mg: 150, timeMin: 9 * 60 },
@@ -61,7 +69,7 @@ test("B3: latestIntakeAxis finds latest drink regardless of logging order", () =
   assert.equal(Calc.formatTime24(c50.clearMin), "04:46");
 });
 
-test("B9 & B11: post-midnight day labels, multi-day 모레 prefix, and native Korean copula", () => {
+test("Items 17 & B11: post-midnight day labels, multi-day 모레 prefix, and native Korean copula", () => {
   assert.equal(Calc.formatDayTime(30, 0), "오늘 새벽 00:30");
   assert.equal(Calc.formatDayTime(9 * 60, 14), "오늘 09:00");
   assert.equal(Calc.formatDayTime(1470, 14), "내일 00:30");
@@ -74,7 +82,7 @@ test("B9 & B11: post-midnight day labels, multi-day 모레 prefix, and native Ko
   assert.equal(c25.dayPrefix, "모레 ");
 });
 
-test("B10: buildCutoffICS at 00:30 schedules upcoming morning cutoff on SAME day", () => {
+test("Item 17: buildCutoffICS at 00:30 schedules upcoming morning cutoff on SAME day", () => {
   const base = new Date(2026, 11, 28, 0, 30, 0);
   const ics = Calc.buildCutoffICS("메가커피", { cutoffMin: 7 * 60 + 18, daysBefore: 0 }, 23 * 60 + 30, base);
   assert.ok(ics.includes("DTSTART:20261228T071800"), `expected Dec 28 morning, got:\n${ics}`);

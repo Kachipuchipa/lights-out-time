@@ -12,7 +12,7 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DRINKS_PATH = ROOT / "data" / "drinks.json"
-DEFAULT_CACHE = ROOT.parent / ".cache"
+DEFAULT_CACHE = ROOT / "data" / "cache"
 BASE_URL = "https://www.genrank.com/api/v2"
 
 
@@ -55,7 +55,7 @@ def main() -> int:
         return 1
 
     week = run_list[0].get("week_start") or run_list[0].get("week")
-    out_dir = DEFAULT_CACHE / week / "results"
+    out_dir = DEFAULT_CACHE / week
     out_dir.mkdir(parents=True, exist_ok=True)
 
     cfg = json.loads(DRINKS_PATH.read_text(encoding="utf-8"))

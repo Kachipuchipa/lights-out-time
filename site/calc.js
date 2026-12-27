@@ -1,0 +1,490 @@
+/**
+ * Pure deterministic caffeine pharmacokinetics & sleep reference calculator.
+ * Shared between browser UI and Node unit tests.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory();
+  } else {
+    root.CaffeineCalc = factory();
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  const SAFE_MG = 25;
+  const CAUTION_MG = 50;
+  const PREGNANT_HALF_LIFE = 10.5; // PMID 6954898 last-4-weeks pregnancy mean
+  const REDBULL_MG = 62.5;
+  const BACCHUS_MG = 30;
+  const HOT6_MG = 60;
+  const MONSTER_MG = 100;
+
+  /**
+   * Local calendar date key "YYYY-MM-DD".
+   */
+  function localDateKey(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  /**
+   * Map a clock minute onto the continuous daytime-to-late-night axis:
+   * 05:00..23:59 -> 300..1439, 00:00..04:59 -> 1440..1739.
+   */
+  function toNightAxis(min) {
+    if (min >= 1260 && min <= 1800) return min;
+    const norm = ((Math.round(min) % 1440) + 1440) % 1440;
+    return norm < 300 ? norm + 1440 : norm;
+  }
+
+  /**
+   * Hours remaining from `drinkTimeMin` until `bedtimeMin` (continuous night axis 1260..1620).
+   * If `drinkTimeMin` is ALREADY at or past `bedtimeMin`, returns { hours: 0, pastBedtime: true, diffMins }.
+   */
+  function hoursToBedtime(drinkTimeMin, bedtimeMin) {
+    const bedAxis = bedtimeMin >= 1260 ? bedtimeMin : toNightAxis(bedtimeMin);
+    const drinkAxis = toNightAxis(drinkTimeMin);
+    const diff = bedAxis - drinkAxis;
+    if (diff <= 0) {
+      return { hours: 0, pastBedtime: true, diffMins: diff };
+    }
+    return { hours: diff / 60, pastBedtime: false, diffMins: diff };
+  }
+
+  /**
+   * Effective caffeine half-life accounting for pregnancy (PMID 6954898 mean 10.5h).
+   */
+  function effectiveHalfLife(profile = "adult", selectedHalfLife = 5.0) {
+    if (profile === "pregnant") return Math.max(PREGNANT_HALF_LIFE, selectedHalfLife);
+    return selectedHalfLife;
+  }
+
+  /**
+   * Hours elapsed from startMin (0..1439) to targetMin (0..1439).
+   */
+  function hoursBetween(startMin, targetMin) {
+    let diff = targetMin - startMin;
+    if (diff < 0) diff += 1440;
+    return diff / 60;
+  }
+
+  /**
+   * Remaining caffeine mg after elapsedHours given halfLifeHours.
+   */
+  function remainingMg(doseMg, elapsedHours, halfLifeHours = 5.0) {
+    if (doseMg === null || doseMg === undefined || Number.isNaN(doseMg) || doseMg <= 0) return 0;
+    if (elapsedHours <= 0) return doseMg;
+    return doseMg * Math.pow(0.5, elapsedHours / halfLifeHours);
+  }
+
+  /**
+   * Convert a tray item's drink time to an epoch ms timestamp relative to `nowDate`,
+   * preserving `it.loggedAtMs` if already stored so midnight rollover never wipes or shifts it.
+   */
+  function itemEpochMs(it, nowDate = new Date()) {
+    if (typeof it.loggedAtMs === "number" && Number.isFinite(it.loggedAtMs)) {
+      return it.loggedAtMs;
+    }
+    const base = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate(), 0, 0, 0, 0);
+    const axis = toNightAxis(it.timeMin);
+    const nowH = nowDate.getHours();
+    // If current time is after midnight (00:00..04:59) and item was evening (e.g. 22:00), it was yesterday evening
+    if (nowH < 5 && axis < 1440) {
+      base.setDate(base.getDate() - 1);
+      return base.getTime() + axis * 60000;
+    }
+    return base.getTime() + (axis % 1440) * 60000 + (axis >= 1440 && nowH >= 5 ? 86400000 : 0);
+  }
+
+  /**
+   * Target bedtime epoch ms relative to `nowDate`.
+   */
+  function bedtimeEpochMs(bedtimeMin, nowDate = new Date()) {
+    const base = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate(), 0, 0, 0, 0);
+    const bedAxis = bedtimeMin >= 1260 ? bedtimeMin : toNightAxis(bedtimeMin);
+    const nowH = nowDate.getHours();
+    if (nowH < 5) {
+      // Between 00:00 and 04:59, the night axis anchor is yesterday 00:00
+      base.setDate(base.getDate() - 1);
+    }
+    return base.getTime() + bedAxis * 60000;
+  }
+
+  /**
+   * Prune tray items older than 24 hours (or invalid entries) so yesterday's coffee
+   * never lingers forever or corrupts state.
+   */
+  function sanitizeAndPruneTray(rawTray, nowMs = Date.now()) {
+    if (!Array.isArray(rawTray)) return [];
+    const maxAgeMs = 24 * 3600 * 1000;
+    const out = [];
+    for (const it of rawTray) {
+      if (!it || typeof it !== "object") continue;
+      const mg = Number(it.mg);
+      const timeMin = Number(it.timeMin);
+      if (!Number.isFinite(mg) || mg < 0 || !Number.isFinite(timeMin)) continue;
+      if (typeof it.loggedAtMs === "number" && Number.isFinite(it.loggedAtMs)) {
+        if (nowMs - it.loggedAtMs > maxAgeMs) continue;
+        if (it.loggedAtMs - nowMs > 18 * 3600 * 1000) continue;
+      }
+      out.push({
+        id: String(it.id || "custom"),
+        brand: String(it.brand || "음료"),
+        menu: String(it.menu || ""),
+        mg,
+        timeMin: ((Math.round(timeMin) % 1440) + 1440) % 1440,
+        loggedAtMs: typeof it.loggedAtMs === "number" && Number.isFinite(it.loggedAtMs) ? it.loggedAtMs : undefined,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Unambiguous label for a logged tray item ("어제 20:00" vs "오늘 16:00").
+   * Fixes #11: opening next morning never shows yesterday's 20:00 drink as "오늘 20:00"!
+   */
+  function formatLoggedTime(item, nowDate = new Date()) {
+    if (item && typeof item.loggedAtMs === "number" && Number.isFinite(item.loggedAtMs)) {
+      const itemDate = new Date(item.loggedAtMs);
+      const itemKey = localDateKey(itemDate);
+      const nowKey = localDateKey(nowDate);
+      const tStr = formatTime24(itemDate.getHours() * 60 + itemDate.getMinutes());
+      if (itemKey < nowKey) return `어제 ${tStr}`;
+      if (itemKey > nowKey) return `내일 ${tStr}`;
+      return `오늘 ${tStr}`;
+    }
+    return formatTime24(item ? item.timeMin : 0);
+  }
+
+  /**
+   * Compute total remaining caffeine at bedtimeMin from a list of intake items.
+   * Uses exact `loggedAtMs` when present (midnight-safe), else continuous night-axis difference.
+   */
+  function totalRemainingAtBedtime(items, bedtimeMin, halfLifeHours = 5.0, nowDate = null) {
+    let total = 0;
+    const bedMs = nowDate ? bedtimeEpochMs(bedtimeMin, nowDate) : null;
+    for (const it of items) {
+      if (!it || it.mg === null || it.mg === undefined || it.mg <= 0) continue;
+      let hours;
+      if (nowDate && typeof it.loggedAtMs === "number" && Number.isFinite(it.loggedAtMs)) {
+        hours = Math.max(0, (bedMs - it.loggedAtMs) / 3600000);
+      } else {
+        hours = hoursToBedtime(it.timeMin, bedtimeMin).hours;
+      }
+      total += remainingMg(it.mg, hours, halfLifeHours);
+    }
+    return total;
+  }
+
+  /**
+   * Remaining caffeine mg from `items` at a specific reference time `atMin` (night axis) or `atEpochMs`.
+   */
+  function remainingAtTime(items, atMin, halfLifeHours = 5.0, atEpochMs = null) {
+    let total = 0;
+    const atAxis = toNightAxis(atMin);
+    for (const it of items) {
+      if (!it || it.mg === null || it.mg === undefined || it.mg <= 0) continue;
+      let elapsed;
+      if (atEpochMs !== null && typeof it.loggedAtMs === "number" && Number.isFinite(it.loggedAtMs)) {
+        elapsed = (atEpochMs - it.loggedAtMs) / 3600000;
+      } else {
+        const itAxis = toNightAxis(it.timeMin);
+        elapsed = (atAxis - itAxis) / 60;
+      }
+      if (elapsed >= 0) {
+        total += remainingMg(it.mg, elapsed, halfLifeHours);
+      }
+    }
+    return total;
+  }
+
+  /**
+   * Latest time you can drink `doseMg` so remaining at `bedtimeMin` stays below `targetMg`,
+   * accounting for `existingRemAtBed` and multi-day offsets (`daysBefore`, e.g. pregnant half-life).
+   */
+  function latestCutoffTime(doseMg, bedtimeMin, halfLifeHours = 5.0, targetMg = SAFE_MG, existingRemAtBed = 0) {
+    const bedAxis = bedtimeMin >= 1260 ? bedtimeMin : toNightAxis(bedtimeMin);
+    if (existingRemAtBed >= targetMg) {
+      return {
+        cutoffMin: bedAxis % 1440,
+        hoursBeforeBed: 0,
+        alwaysSafe: doseMg <= 0,
+        impossible: doseMg > 0,
+        daysBefore: 0,
+        label: doseMg <= 0 ? "언제든 가능" : "이미 마신 잔만으로 기준 초과",
+      };
+    }
+    const budget = targetMg - existingRemAtBed;
+    if (doseMg <= budget) {
+      return {
+        cutoffMin: bedAxis % 1440,
+        hoursBeforeBed: 0,
+        alwaysSafe: true,
+        impossible: false,
+        daysBefore: 0,
+        label: "언제든 가능",
+      };
+    }
+    const hoursNeeded = halfLifeHours * Math.log2(doseMg / budget);
+    const minsNeeded = Math.ceil(hoursNeeded * 60);
+    const rawMin = bedAxis - minsNeeded; // relative to today 00:00
+    const daysBefore = rawMin < 0 ? Math.ceil(Math.abs(rawMin) / 1440) : 0;
+    const cutoffMin = ((rawMin % 1440) + 1440) % 1440;
+    let label = "";
+    if (daysBefore >= 2) {
+      label = `${daysBefore}일 전 ${formatTime24(cutoffMin)}`;
+    } else if (daysBefore === 1) {
+      label = `전날 ${formatTime24(cutoffMin)}`;
+    } else if (rawMin >= 1440) {
+      label = `내일 ${formatTime24(cutoffMin)}`;
+    } else {
+      label = formatTime24(cutoffMin);
+    }
+    return {
+      cutoffMin,
+      hoursBeforeBed: hoursNeeded,
+      alwaysSafe: false,
+      impossible: false,
+      daysBefore,
+      label,
+    };
+  }
+
+  /**
+   * Reference display status (always judged on UNROUNDED exact mg!).
+   */
+  function lampStatus(remMg) {
+    if (remMg < SAFE_MG) return "off";
+    if (remMg < CAUTION_MG) return "dim";
+    return "on";
+  }
+
+  /**
+   * Daily MFDS recommended limit (mg).
+   */
+  function dailyLimitMg(profile = "adult", weightKg = 60) {
+    if (profile === "pregnant") return 300;
+    if (profile === "teen") {
+      const w = Number.isFinite(weightKg) ? Math.max(25, Math.min(120, weightKg)) : 60;
+      return Math.round(w * 2.5);
+    }
+    return 400;
+  }
+
+  function formatTime24(mins) {
+    const m = ((Math.round(mins) % 1440) + 1440) % 1440;
+    const h = Math.floor(m / 60);
+    const mm = m % 60;
+    return `${String(h).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+  }
+
+  function formatTimeKo(mins) {
+    const m = ((Math.round(mins) % 1440) + 1440) % 1440;
+    const h = Math.floor(m / 60);
+    const mm = m % 60;
+    if (h === 0 && mm === 0) return "자정(00:00)";
+    const period = h < 12 ? "오전" : "오후";
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return mm === 0 ? `${period} ${h12}시` : `${period} ${h12}시 ${mm}분`;
+  }
+
+  /**
+   * Native Korean past-tense copula for clock strings: "7시 18분이었습니다", "7시였습니다".
+   */
+  function formatTimeKoWas(mins) {
+    const s = formatTimeKo(mins);
+    return s.endsWith("분") ? `${s}이었습니다` : `${s}였습니다`;
+  }
+
+  /**
+   * Unambiguous day + 24h time string accounting for post-midnight clock hours (00:00..04:59).
+   */
+  function formatDayTime(min, nowHour = 12) {
+    const axis = toNightAxis(min);
+    if (nowHour < 5) {
+      const day = axis >= 1440 ? "오늘 새벽" : "어제";
+      return `${day} ${formatTime24(axis)}`;
+    }
+    const day = axis >= 1440 ? "내일" : "오늘";
+    return `${day} ${formatTime24(axis)}`;
+  }
+
+  function formatGapKo(drinkTimeMin, bedtimeMin) {
+    const { pastBedtime, diffMins } = hoursToBedtime(drinkTimeMin, bedtimeMin);
+    const absM = Math.abs(Math.round(diffMins));
+    const h = Math.floor(absM / 60);
+    const m = absM % 60;
+    const span = h === 0 ? `${m}분` : m === 0 ? `${h}시간` : `${h}시간 ${m}분`;
+    if (absM === 0) return "취침 시각과 동일";
+    return pastBedtime ? `취침 시각 ${span} 지남` : `취침까지 ${span}`;
+  }
+
+  function familiarEquivalent(mg) {
+    if (mg < 8) return "거의 없음";
+    if (mg < 45) return `박카스 ${(mg / BACCHUS_MG).toFixed(1)}병 분량`;
+    if (mg < 90) return `레드불 ${(mg / REDBULL_MG).toFixed(1)}캔 분량`;
+    return `몬스터 ${(mg / MONSTER_MG).toFixed(1)}캔 분량`;
+  }
+
+  /**
+   * Latest intake minute on the continuous night axis across `items`.
+   */
+  function latestIntakeAxis(items, fallbackMin = 960) {
+    if (!items || items.length === 0) return toNightAxis(fallbackMin);
+    let mx = -Infinity;
+    for (const it of items) {
+      const a = toNightAxis(it.timeMin);
+      if (a > mx) mx = a;
+    }
+    return mx === -Infinity ? toNightAxis(fallbackMin) : mx;
+  }
+
+  /**
+   * Generate decay curve points starting from `startMin` (night axis) for `durationHours`.
+   */
+  function buildDecaySeries(items, startMin, durationHours = 12, halfLifeHours = 5.0) {
+    const pts = [];
+    const startAxis = toNightAxis(startMin);
+    for (let step = 0; step <= durationHours * 2; step++) {
+      const offsetH = step * 0.5;
+      const curAxis = startAxis + Math.round(offsetH * 60);
+      let total = 0;
+      for (const it of items) {
+        if (!it || it.mg === null || it.mg === undefined || it.mg <= 0) continue;
+        const elapsed = (curAxis - toNightAxis(it.timeMin)) / 60;
+        if (elapsed >= 0) {
+          total += remainingMg(it.mg, elapsed, halfLifeHours);
+        }
+      }
+      pts.push({ offsetH, timeMin: ((curAxis % 1440) + 1440) % 1440, mg: total });
+    }
+    return pts;
+  }
+
+  /**
+   * Compute exact clock time when total remaining caffeine decays below `targetMg`.
+   * Returns exact `hoursFromRef` (unrounded float), `dayOffset` (0=오늘, 1=내일, 2=모레...), and `dayPrefix`.
+   */
+  function actualClearTime(items, refMin, halfLifeHours = 5.0, targetMg = SAFE_MG, refEpochMs = null) {
+    const refAxis = toNightAxis(refMin);
+    const currentMg = remainingAtTime(items, refAxis, halfLifeHours, refEpochMs);
+    if (currentMg < targetMg) {
+      return {
+        clearMin: ((refAxis % 1440) + 1440) % 1440,
+        hoursFromRef: 0,
+        dayOffset: 0,
+        dayPrefix: "",
+        nextDay: false,
+        alreadyClear: true,
+      };
+    }
+    const hoursNeeded = halfLifeHours * Math.log2(currentMg / targetMg);
+    const totalMin = refAxis + Math.ceil(hoursNeeded * 60);
+    const dayOffset = Math.floor(totalMin / 1440);
+    const dayPrefix = dayOffset === 0 ? "" : dayOffset === 1 ? "내일 " : dayOffset === 2 ? "모레 " : `${dayOffset}일 뒤 `;
+    return {
+      clearMin: ((totalMin % 1440) + 1440) % 1440,
+      hoursFromRef: hoursNeeded,
+      dayOffset,
+      dayPrefix,
+      nextDay: dayOffset >= 1,
+      alreadyClear: false,
+    };
+  }
+
+  /**
+   * Exact minute-level delay caused by adding `addonMg` at `addonTimeMin`.
+   */
+  function nightAddonDelay(baseItems, addonMg, addonTimeMin, halfLifeHours = 5.0, targetMg = CAUTION_MG) {
+    const baseClear = actualClearTime(baseItems, addonTimeMin, halfLifeHours, targetMg);
+    if (!addonMg || addonMg <= 0) {
+      return { baseClear, withAddon: baseClear, delayMins: 0 };
+    }
+    const combined = baseItems.concat([{ mg: addonMg, timeMin: addonTimeMin }]);
+    const withAddon = actualClearTime(combined, addonTimeMin, halfLifeHours, targetMg);
+    const delayMins = Math.max(0, Math.round((withAddon.hoursFromRef - baseClear.hoursFromRef) * 60));
+    return { baseClear, withAddon, delayMins };
+  }
+
+  /**
+   * Build downloadable .ics calendar reminder scheduled for the next upcoming occurrence of `cutoffMin`.
+   * Fixes B2 (prev-day pregnant cutoff) and B10 (after-midnight 00:30 scheduling for today morning, not +1 day).
+   */
+  function buildCutoffICS(drinkName, cutoffInfo, bedtimeMin, baseDate = new Date()) {
+    const cutoffMin = typeof cutoffInfo === "object" ? cutoffInfo.cutoffMin : cutoffInfo;
+    const daysBefore = typeof cutoffInfo === "object" ? cutoffInfo.daysBefore || 0 : 0;
+    const nowMin = baseDate.getHours() * 60 + baseDate.getMinutes();
+
+    const d = new Date(baseDate.getTime());
+    // Schedule for today if cutoffMin is still ahead today, otherwise tomorrow
+    if (cutoffMin <= nowMin) {
+      d.setDate(d.getDate() + 1);
+    }
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    const normCut = ((Math.round(cutoffMin) % 1440) + 1440) % 1440;
+    const h = Math.floor(normCut / 60);
+    const mi = normCut % 60;
+    const start = `${yyyy}${mm}${dd}T${String(h).padStart(2, "0")}${String(mi).padStart(2, "0")}00`;
+    const endDate = new Date(yyyy, d.getMonth(), d.getDate(), h, mi + 15);
+    const end = `${endDate.getFullYear()}${String(endDate.getMonth() + 1).padStart(2, "0")}${String(endDate.getDate()).padStart(2, "0")}T${String(endDate.getHours()).padStart(2, "0")}${String(endDate.getMinutes()).padStart(2, "0")}00`;
+    const stamp = `${yyyy}${mm}${dd}T000000Z`;
+    const prevNote = daysBefore >= 1 ? ` (취침 ${daysBefore}일 전 마감 기준)` : "";
+    return [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//LightsOutCaffeine//GenRank2027//KO",
+      "BEGIN:VEVENT",
+      `UID:lightsout-${yyyy}${mm}${dd}-${h}${mi}@caffeine`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${start}`,
+      `DTEND:${end}`,
+      `SUMMARY:[불 꺼질 시간] ${drinkName} 25mg 참고선 마감${prevNote}`,
+      `DESCRIPTION:${formatTimeKo(bedtimeMin)} 취침 기준${prevNote}, ${drinkName}의 체내 추정 잔량을 25mg 아래로 두기 위한 참고 마감 시각입니다. 출처: GenRank.com`,
+      "BEGIN:VALARM",
+      "TRIGGER:-PT10M",
+      "ACTION:DISPLAY",
+      `DESCRIPTION:${drinkName} 참고 마감 10분 전입니다.`,
+      "END:VALARM",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+  }
+
+  return {
+    SAFE_MG,
+    CAUTION_MG,
+    PREGNANT_HALF_LIFE,
+    REDBULL_MG,
+    BACCHUS_MG,
+    HOT6_MG,
+    MONSTER_MG,
+    localDateKey,
+    toNightAxis,
+    hoursToBedtime,
+    effectiveHalfLife,
+    hoursBetween,
+    remainingMg,
+    itemEpochMs,
+    bedtimeEpochMs,
+    sanitizeAndPruneTray,
+    totalRemainingAtBedtime,
+    remainingAtTime,
+    latestCutoffTime,
+    lampStatus,
+    dailyLimitMg,
+    formatTime24,
+    formatTimeKo,
+    formatTimeKoWas,
+    formatDayTime,
+    formatLoggedTime,
+    formatGapKo,
+    familiarEquivalent,
+    latestIntakeAxis,
+    buildDecaySeries,
+    actualClearTime,
+    nightAddonDelay,
+    buildCutoffICS,
+  };
+});

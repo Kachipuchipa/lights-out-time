@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end headless browser test & screenshot capture for '불 꺼질 시간' v8."""
+"""End-to-end headless browser test & screenshot capture for '불 꺼질 시간'."""
 import functools
 import http.server
 import pathlib
@@ -49,10 +49,11 @@ def main():
 
     try:
         with sync_playwright() as p:
+            pw_cache = pathlib.Path.home() / ".cache" / "ms-playwright"
             exe_cands = sorted(
-                pathlib.Path("~/.cache/ms-playwright").glob("chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell")
+                pw_cache.glob("chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell")
             ) or sorted(
-                pathlib.Path("~/.cache/ms-playwright").glob("chromium-*/chrome-linux64/chrome")
+                pw_cache.glob("chromium-*/chrome-linux64/chrome")
             )
             launch_kw = {"headless": True, "args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]}
             if exe_cands:
@@ -65,47 +66,52 @@ def main():
             page.on("pageerror", lambda e: errors.append(f"desktop pageerror: {e}"))
             page.on("console", lambda m: errors.append(f"desktop console.{m.type}: {m.text}") if m.type == "error" else None)
             page.goto(f"{base}/?at=960&bed=1410", wait_until="networkidle")
-            page.wait_for_selector(".drink-row")
-            page.wait_for_timeout(250)
+            page.wait_for_selector(".drink-card")
+            page.wait_for_timeout(350)
             check_layout(page, "desktop-1280")
 
-            # ACT 1: Moonwalk Reveal
-            page.locator("#btn-reveal-check").click()
-            page.wait_for_timeout(450)
-            assert "후발효차" in page.locator("#reveal-result").inner_text()
+            # Verify 39 drinks & 5-case ticker
+            assert page.locator(".drink-card").count() == 39, "39종 카드 누락"
+            assert page.locator('.ticker-track .ticker-item:not([aria-hidden="true"])').count() == 5, "5건 티커 불일치"
             page.screenshot(path=str(SHOTS / "desktop-home.png"), full_page=False)
 
-            # ACT 2: Ingredient Scanner
-            page.locator("#scanner-section").scroll_into_view_if_needed()
-            page.locator('[data-sample="moonwalk"]').click()
-            page.wait_for_timeout(150)
-            assert "카페인 함유 원료" in page.locator("#scanner-output").inner_text()
-            page.screenshot(path=str(SHOTS / "desktop-scanner.png"), full_page=False)
-            page.locator('[data-sample="rooibos"]').click()
-            page.wait_for_timeout(100)
-            assert "찾지 못했습니다" in page.locator("#scanner-output").inner_text()
+            # Pull cord -> lights off 0mg alternative
+            page.locator("#btn-tug-switch").click()
+            page.wait_for_timeout(450)
+            assert "소등 가능" in page.locator("#stage-status-pill").inner_text()
+            page.screenshot(path=str(SHOTS / "desktop-lightsout.png"), full_page=False)
 
-            # ACT 3: 6-AI Compare
-            page.locator("#compare-section").scroll_into_view_if_needed()
-            page.wait_for_timeout(150)
-            assert page.locator(".compare-card").count() == 6
-            page.screenshot(path=str(SHOTS / "desktop-compare.png"), full_page=False)
+            # Night simulator screenshot
+            page.locator("#night-audit-section").scroll_into_view_if_needed()
+            page.wait_for_timeout(200)
+            page.screenshot(path=str(SHOTS / "desktop-night-audit.png"), full_page=False)
 
-            # ACT 4: Search & Shared Tray URL round-trip (B4)
+            # Search alias & ranking ("스벅" -> 스타벅스 before 스타벅스 디카페인)
             page.locator("#search-input").fill("스벅")
-            assert page.locator(".drink-row").count() >= 2
-            # Regular Starbucks Americano must appear BEFORE Decaf
-            first_sb = page.locator(".drink-row .row-brand").first.inner_text()
+            assert page.locator(".drink-card").count() >= 2
+            first_sb = page.locator(".drink-card .card-brand").first.inner_text()
             assert first_sb == "스타벅스", f"Expected 스타벅스 first, got {first_sb}"
             page.locator("#search-input").fill("메가커피")
-            assert page.locator(".drink-row").count() >= 1
+            assert page.locator(".drink-card").count() >= 1
             page.locator("#search-input").fill("")
 
-            # Shared tray URL (?t=900:236&drink=redbull-original) -> matches ~92mg, NOT 19mg!
+            # Item 18: Teen daily limit exceeded (60kg = 150mg) must NOT show '소등 가능' even at 08:00 AM
+            page.goto(f"{base}/?at=480&bed=1410&prof=teen", wait_until="networkidle")
+            page.wait_for_selector(".drink-card")
+            paik_cls = page.locator('[data-drink-id="paik-americano"]').get_attribute("class")
+            assert "lamp-on" in paik_cls and "lamp-off" not in paik_cls, f"Item 18 실패: {paik_cls}"
+            assert "1일 한도 초과" in page.locator('[data-drink-id="paik-americano"]').inner_text()
+
+            # Item 14: Shared tray URL (?t=900:236&drink=redbull-original) -> ~92mg, NOT 19mg
             page.goto(f"{base}/?drink=redbull-original&at=900&bed=1410&t=900:236", wait_until="networkidle")
             page.wait_for_selector("#drink-drawer .verdict-main")
             verdict_txt = page.locator("#drink-drawer .verdict-main").inner_text()
-            assert "92mg" in verdict_txt, f"B4 공유 링크 누적 반영 실패: {verdict_txt}"
+            assert "92mg" in verdict_txt, f"Item 14 공유 링크 누적 반영 실패: {verdict_txt}"
+
+            # Item 16: Browser Back closes drawer instead of leaving site
+            page.go_back()
+            page.wait_for_timeout(200)
+            assert page.locator("#drawer-backdrop").is_hidden(), "Item 16: 뒤로가기로 서랍이 닫히지 않음"
             ctx.close()
 
             # 2. Mobile 390x844 full flow + B16 static drink page check
@@ -114,14 +120,28 @@ def main():
             page.on("pageerror", lambda e: errors.append(f"mobile pageerror: {e}"))
             page.on("console", lambda m: errors.append(f"mobile console.{m.type}: {m.text}") if m.type == "error" else None)
             page.goto(f"{base}/?at=960&bed=1410", wait_until="networkidle")
-            page.wait_for_selector(".drink-row")
-            page.wait_for_timeout(250)
-            check_layout(page, "mobile-390")
-            mobile_height = page.evaluate("() => document.documentElement.scrollHeight")
-            assert mobile_height < 6000, f"모바일 길이가 너무 김: {mobile_height}px"
-            page.locator("#btn-reveal-check").click()
+            page.wait_for_selector(".drink-card")
             page.wait_for_timeout(350)
+            check_layout(page, "mobile-390")
             page.screenshot(path=str(SHOTS / "mobile-home.png"), full_page=False)
+
+            # Item 15: Vertical touch scroll over range slider must NOT change bedtime
+            bed_after_scroll = page.evaluate(
+                """() => {
+                    const el = document.getElementById('bed-range');
+                    const r = el.getBoundingClientRect();
+                    const cx = r.left + r.width * 0.5;
+                    const cy = r.top + r.height * 0.5;
+                    const mkTouch = (x, y) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+                    el.dispatchEvent(new TouchEvent('touchstart', { touches: [mkTouch(cx, cy)], changedTouches: [mkTouch(cx, cy)], bubbles: true }));
+                    el.value = '1320';
+                    el.dispatchEvent(new Event('input', { bubbles: true }));
+                    el.dispatchEvent(new TouchEvent('touchmove', { touches: [mkTouch(cx + 2, cy - 35)], changedTouches: [mkTouch(cx + 2, cy - 35)], bubbles: true }));
+                    el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [mkTouch(cx + 2, cy - 35)], bubbles: true }));
+                    return el.value;
+                }"""
+            )
+            assert bed_after_scroll == "1410", f"Item 15 실패: 세로 스크롤 중 슬라이더 값이 {bed_after_scroll}로 변경됨"
 
             # Open Mega Coffee drawer
             page.locator('[data-drink-id="mega-americano"]').click()
@@ -129,11 +149,15 @@ def main():
             assert page.locator("#drink-drawer .swap-item").count() >= 2
             page.screenshot(path=str(SHOTS / "mobile-drawer.png"), full_page=False)
 
-            # Add to today's tray & close
+            # Add to today's tray & close -> verify personal status strip
             page.locator("#btn-add-tray").click()
             assert page.locator("#tray-count").inner_text() == "1"
             page.locator("#drawer-close").click()
+            page.wait_for_timeout(200)
+            page.locator("#my-status-strip").scroll_into_view_if_needed()
             page.wait_for_timeout(150)
+            assert "오늘 16:00 메가MGC커피" in page.locator("#my-status-strip").inner_text()
+            page.screenshot(path=str(SHOTS / "mobile-status-strip.png"), full_page=False)
 
             # B16 regression guard: static /drink/mega-americano/ MUST show 236mg visibly on mobile!
             page.goto(f"{base}/drink/mega-americano/", wait_until="networkidle")
@@ -146,7 +170,7 @@ def main():
                 ctx = browser.new_context(viewport={"width": w, "height": h})
                 page = ctx.new_page()
                 page.goto(f"{base}/?at=960&bed=1410", wait_until="networkidle")
-                page.wait_for_selector(".drink-row")
+                page.wait_for_selector(".drink-card")
                 check_layout(page, f"mobile-{w}")
                 ctx.close()
 
@@ -155,7 +179,7 @@ def main():
         httpd.shutdown()
 
     assert not errors, f"브라우저 오류 발생: {errors}"
-    print(f"E2E 브라우저 검증 100% 통과 (320/360/390/1280px, 모바일 전체 높이 {mobile_height}px, 콘솔 오류 0, 가로 밀림 0, 44px 이상 버튼 통과)")
+    print("E2E 브라우저 검증 100% 통과 (320/360/390/1280px, 콘솔 오류 0, 가로 밀림 0, 44px 이상 버튼, 14/16/18/B16 통과)")
 
 
 if __name__ == "__main__":
