@@ -124,3 +124,16 @@ test("seoulSunTimes and dawnWindowProgress accurately detect sunrise crossing", 
   const off = Calc.dawnWindowProgress({ dayOffset: 1, clearMin: 632, alreadyClear: false }, "off", new Date(2026, 11, 27));
   assert.equal(off.dawnLevel, 0);
 });
+
+test("remainingAtBedtimeOffset smoothly decays across midnight into next morning", () => {
+  const items = [{ mg: 236, timeMin: 16 * 60 }];
+  // 23:30 (+0h, 7.5h elapsed) -> ~83.44mg
+  const atBed = Calc.remainingAtBedtimeOffset(items, 23 * 60 + 30, 0, 5.0);
+  assert.ok(Math.abs(atBed - 83.44) < 0.2, `expected ~83.44, got ${atBed}`);
+  // 03:30 (+4h, 11.5h elapsed) -> ~47.92mg
+  const at330 = Calc.remainingAtBedtimeOffset(items, 23 * 60 + 30, 240, 5.0);
+  assert.ok(Math.abs(at330 - 47.92) < 0.2, `expected ~47.92, got ${at330}`);
+  // 08:30 (+9h, 16.5h elapsed) -> ~23.96mg (< 25mg lights out!)
+  const at830 = Calc.remainingAtBedtimeOffset(items, 23 * 60 + 30, 540, 5.0);
+  assert.ok(at830 < 25 && at830 > 23.5, `expected ~23.96, got ${at830}`);
+});

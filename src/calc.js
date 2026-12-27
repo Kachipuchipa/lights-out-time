@@ -177,6 +177,29 @@
   }
 
   /**
+   * Compute remaining caffeine from `items` at `bedtimeMin + offsetMin` (supports multi-day offsets cleanly).
+   */
+  function remainingAtBedtimeOffset(items, bedtimeMin, offsetMin = 0, halfLifeHours = 5.0, nowDate = null) {
+    let total = 0;
+    const bedAxis = bedtimeMin >= 1260 ? bedtimeMin : toNightAxis(bedtimeMin);
+    const targetAxis = bedAxis + offsetMin;
+    const targetMs = nowDate ? bedtimeEpochMs(bedtimeMin, nowDate) + offsetMin * 60000 : null;
+    for (const it of items) {
+      if (!it || it.mg === null || it.mg === undefined || it.mg <= 0) continue;
+      let hours;
+      if (targetMs !== null && typeof it.loggedAtMs === "number" && Number.isFinite(it.loggedAtMs)) {
+        hours = (targetMs - it.loggedAtMs) / 3600000;
+      } else {
+        hours = (targetAxis - toNightAxis(it.timeMin)) / 60;
+      }
+      if (hours >= 0) {
+        total += remainingMg(it.mg, hours, halfLifeHours);
+      }
+    }
+    return total;
+  }
+
+  /**
    * Remaining caffeine mg from `items` at a specific reference time `atMin` (night axis) or `atEpochMs`.
    */
   function remainingAtTime(items, atMin, halfLifeHours = 5.0, atEpochMs = null) {
@@ -558,6 +581,7 @@
     bedtimeEpochMs,
     sanitizeAndPruneTray,
     totalRemainingAtBedtime,
+    remainingAtBedtimeOffset,
     remainingAtTime,
     latestCutoffTime,
     lampStatus,

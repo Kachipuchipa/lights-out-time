@@ -21,9 +21,11 @@
     onlySafe: false,
     soundOn: false,
     tray: [], // [{ id, brand, menu, mg, timeMin, loggedAtMs, container, is_medicine }]
-    selectedDrinkId: "osulloc-moonwalk",
+    selectedDrinkId: "mega-americano",
+    inspectOffsetMin: 0,
     aiSimActive: false,
     savedUserTray: null,
+    savedSelectedDrinkId: null,
     openDrinkId: null,
     drawerMode: "plus",
   };
@@ -34,6 +36,8 @@
 
   let audioCtx = null;
   let stage = null;
+  let timePlayTimer = null;
+  let timePlayActive = false;
   let pushedDrawerHistory = false;
   let lastFocusBeforeDrawer = null;
 
@@ -234,9 +238,22 @@
     return state.data.drinks.find((d) => d.id === state.selectedDrinkId) || state.data.drinks[0];
   }
 
-  function renderStageAndClock(snap = false) {
+  function stopTimePlayback() {
+    if (timePlayTimer) {
+      clearInterval(timePlayTimer);
+      timePlayTimer = null;
+    }
+    timePlayActive = false;
+  }
+
+  function resetInspectTime() {
+    stopTimePlayback();
+    state.inspectOffsetMin = 0;
+  }
+
+  function getStageSnapshot() {
     const drink = getSelectedDrink();
-    if (!drink) return;
+    if (!drink) return null;
     const now = new Date();
     const hl = effectiveHL();
     const rawEv = evalDrink(drink);
@@ -256,18 +273,77 @@
           status: trayTotalMg > rawEv.limit ? "on" : Calc.lampStatus(trayRemExact),
         }
       : rawEv;
+
+    // Build exact item list for multi-hour bedside clock inspection
+    let stageCalcItems = state.tray.slice();
+    if (!alreadyInTray && !rawEv.unknownMg && drink.caffeine_mg > 0) {
+      stageCalcItems.push({ mg: drink.caffeine_mg, timeMin: state.drinkTimeMin });
+    }
+
+    const inspectAxis = state.bedtimeMin + state.inspectOffsetMin;
+    const clockStr = Calc.formatTime24(inspectAxis);
+    const dayOff = Math.floor(inspectAxis / 1440);
+    const nowH = now.getHours();
+    let dayNote = "오늘";
+    if (nowH < 5) {
+      dayNote = dayOff >= 2 ? "내일" : dayOff === 1 ? "오늘 새벽" : "어제";
+    } else {
+      dayNote = dayOff <= 0 ? "오늘" : dayOff === 1 ? "내일" : "모레";
+    }
+
+    const unknownOnly = ev.unknownMg && state.tray.length === 0;
+    let inspectRemExact = ev.exactTotalRem;
+    if (state.inspectOffsetMin !== 0 && !unknownOnly) {
+      inspectRemExact = Calc.remainingAtBedtimeOffset(stageCalcItems, state.bedtimeMin, state.inspectOffsetMin, hl, now);
+    }
+    const inspectRem = Math.round(inspectRemExact * 10) / 10;
+    const inspectOverLimit = ev.overLimit && (state.inspectOffsetMin === 0 || inspectRemExact >= Calc.SAFE_MG);
+    const inspectStatus = unknownOnly
+      ? "dim"
+      : inspectOverLimit
+      ? "on"
+      : Calc.lampStatus(inspectRemExact);
+
+    return {
+      drink,
+      now,
+      hl,
+      ev,
+      stageCalcItems,
+      inspectAxis,
+      clockStr,
+      dayNote,
+      unknownOnly,
+      inspectRemExact,
+      inspectRem,
+      inspectOverLimit,
+      inspectStatus,
+    };
+  }
+
+  function renderStageAndClock(snap = false, pulseClock = false) {
+    const s = getStageSnapshot();
+    if (!s) return;
+    const {
+      drink,
+      now,
+      hl,
+      ev,
+      stageCalcItems,
+      clockStr,
+      dayNote,
+      unknownOnly,
+      inspectRemExact,
+      inspectRem,
+      inspectOverLimit,
+      inspectStatus,
+    } = s;
     const bedStr = Calc.formatTime24(state.bedtimeMin);
 
-    // Compute 25mg clear time for astronomical window dawn/sunrise effect
-    let stageItems = state.tray.slice();
-    if (stageItems.length === 0 && !ev.unknownMg && drink.caffeine_mg > 0) {
-      stageItems = [{ mg: drink.caffeine_mg, timeMin: state.drinkTimeMin }];
-    }
-    const startAxis = Calc.latestIntakeAxis(stageItems, state.drinkTimeMin);
-    const clear25 = stageItems.length > 0 ? Calc.actualClearTime(stageItems, startAxis, hl, Calc.SAFE_MG) : { alreadyClear: true };
-    const stageRemForDawn = state.tray.length > 0 ? Calc.totalRemainingAtBedtime(state.tray, state.bedtimeMin, hl, now) : ev.exactTotalRem;
-    const stageStatusForDawn = state.tray.length > 0 ? (state.tray.reduce((a, b) => a + b.mg, 0) > ev.limit ? "on" : Calc.lampStatus(stageRemForDawn)) : ev.status;
-    const dawn = Calc.dawnWindowProgress(clear25, stageStatusForDawn, now);
+    // Compute 25mg clear time for Seoul sunrise badge
+    const startAxis = Calc.latestIntakeAxis(stageCalcItems, state.drinkTimeMin);
+    const clear25 = stageCalcItems.length > 0 ? Calc.actualClearTime(stageCalcItems, startAxis, hl, Calc.SAFE_MG) : { alreadyClear: true };
+    const dawn = Calc.dawnWindowProgress(clear25, ev.status, now);
 
     let dawnLabel = "";
     if (dawn.pastSunrise) {
@@ -276,29 +352,34 @@
       dawnLabel = `25mg 도달 ${clear25.dayPrefix}${Calc.formatTime24(clear25.clearMin)} · 서울 새벽 박명(${dawn.twilightStr}) 무렵 소등`;
     }
 
-    // Nightstand stacked items shown on the bedroom table
+    // Logged items resting beside the bedside clock
     const nightstandItems = state.tray.map((t) => {
       const ref = findDrink(t.id);
       return { container: t.container || (ref ? ref.container : "cup-tall"), label: t.brand };
     });
 
-    // Sync ambient body tone
+    // Sync ambient body tone to current inspected lighting state
     document.body.classList.remove("room-lit", "room-dim", "room-off");
-    document.body.classList.add(ev.status === "on" ? "room-lit" : ev.status === "dim" ? "room-dim" : "room-off");
+    document.body.classList.add(inspectStatus === "on" ? "room-lit" : inspectStatus === "dim" ? "room-dim" : "room-off");
 
     if (stage) {
-      const hudLabel = ev.unknownMg
-        ? "원재료 찻잎·마테 함유 · mg 미공개"
-        : ev.overLimit
-        ? `${bedStr} · 1일 한도(${ev.limit}mg) 초과`
-        : `${bedStr} · 추정 잔량 ${Math.round(ev.totalRem)}mg`;
+      const hudLabel = unknownOnly
+        ? `${clockStr} · 원재료 찻잎·마테 함유 (mg 미공개)`
+        : inspectOverLimit
+        ? `${dayNote} ${clockStr} · 1일 한도(${ev.limit}mg) 초과 · 잔량 ${Math.round(inspectRem)}mg`
+        : `${dayNote} ${clockStr} · 추정 잔량 ${Math.round(inspectRem)}mg`;
       stage.setState({
-        status: ev.status,
-        remMg: ev.totalRem,
-        bedStr,
+        status: inspectStatus,
+        remMg: inspectRemExact,
+        unknownMg: unknownOnly,
+        overLimit: inspectOverLimit,
+        clockStr,
+        dayNote,
+        offsetMin: state.inspectOffsetMin,
         hudLabel,
         dawnLabel,
         nightstandItems,
+        pulseClock,
         snap,
       });
     }
@@ -306,13 +387,13 @@
     const pill = document.getElementById("stage-status-pill");
     const nameEl = document.getElementById("stage-drink-name");
     const subEl = document.getElementById("stage-drink-sub");
-    const tugBtn = document.getElementById("btn-tug-switch");
+    const playBtn = document.getElementById("btn-time-play");
     const thumbEl = document.getElementById("stage-drink-thumb");
 
     if (thumbEl) {
       thumbEl.src = `./img/${drink.container}.webp`;
       thumbEl.alt = drink.brand;
-      thumbEl.className = `stage-thumb thumb-${ev.status}`;
+      thumbEl.className = `stage-thumb thumb-${inspectStatus}`;
     }
 
     document.querySelectorAll("[data-scene-id]").forEach((b) => {
@@ -320,27 +401,34 @@
     });
 
     if (pill) {
-      pill.className = "status-word " + (ev.status === "on" ? "word-on" : ev.status === "dim" ? "word-dim" : "word-off");
-      if (ev.overLimit) {
+      pill.className = "status-word " + (inspectStatus === "on" ? "word-on" : inspectStatus === "dim" ? "word-dim" : "word-off");
+      if (inspectOverLimit) {
         pill.textContent = "1일 한도 초과";
-      } else if (ev.unknownMg && ev.status === "dim") {
+      } else if (unknownOnly) {
         pill.textContent = "원재료 주의";
-      } else if (drink.is_medicine && ev.status !== "off") {
+      } else if (drink.is_medicine && inspectStatus !== "off") {
         pill.textContent = "카페인 포함 상비약";
       } else {
-        pill.textContent = ev.status === "on" ? "불 못 끔" : ev.status === "dim" ? "애매함" : "소등 가능";
+        pill.textContent = inspectStatus === "on" ? "불 못 끔" : inspectStatus === "dim" ? "애매함" : "소등 가능";
       }
     }
     if (nameEl) nameEl.textContent = `${drink.brand} · ${drink.menu}`;
     if (subEl) {
-      if (ev.unknownMg) {
+      if (unknownOnly) {
         subEl.textContent = drink.actual_ingredient_label
           ? `AI는 무카페인 추천 → ${drink.actual_ingredient_label.split("—")[0].trim()}`
           : `원재료 카페인 함유 · 공식 mg 미공개`;
+      } else if (state.inspectOffsetMin !== 0) {
+        const offH = state.inspectOffsetMin / 60;
+        const offTxt = Number.isInteger(offH)
+          ? `${offH > 0 ? "+" : ""}${offH}시간`
+          : `${offH > 0 ? "+" : ""}${offH.toFixed(1)}시간`;
+        const equiv = inspectStatus === "off" ? "소등 기준(25mg) 아래 도달" : Calc.familiarEquivalent(inspectRem);
+        subEl.textContent = `${dayNote} ${clockStr} (${offTxt}) 잔량 ${Math.round(inspectRem)}mg · ${equiv}`;
       } else if (ev.overLimit) {
         subEl.textContent = `1일 권고 한도(${ev.limit}mg) 초과 (${Math.round(ev.projectedTotal)}mg) · ${bedStr} 잔량 ${Math.round(ev.totalRem)}mg`;
       } else {
-        const equiv = ev.status === "off" ? "소등 기준(25mg) 아래" : Calc.familiarEquivalent(ev.totalRem);
+        const equiv = inspectStatus === "off" ? "소등 기준(25mg) 아래" : Calc.familiarEquivalent(inspectRem);
         const pastNote = ev.pastBedtime ? " · 취침 시각 지남" : "";
         const medNote = drink.is_medicine ? " · 복약은 약사 상담" : "";
         const cutTxt = ev.cutoff.alwaysSafe
@@ -348,124 +436,97 @@
           : ev.cutoff.impossible
           ? ev.cutoff.label
           : `마감 ${ev.cutoff.label}`;
-        subEl.textContent = `${bedStr} 잔량 ${Math.round(ev.totalRem)}mg · ${equiv}${pastNote}${medNote} · ${cutTxt}`;
+        subEl.textContent = `${bedStr} 잔량 ${Math.round(inspectRem)}mg · ${equiv}${pastNote}${medNote} · ${cutTxt}`;
       }
     }
-    if (tugBtn) {
-      const trayRem = Calc.totalRemainingAtBedtime(state.tray, state.bedtimeMin, hl, now);
-      const trayTotal = state.tray.reduce((a, b) => a + b.mg, 0);
-      const limit = Calc.dailyLimitMg(state.profile, state.teenWeight);
-      if (ev.status === "off") {
-        tugBtn.textContent = "처음 사례 다시 보기";
-      } else if (state.tray.length > 0 && state.tray.some((t) => !t.is_medicine && t.mg > 0 && Calc.toNightAxis(t.timeMin) >= 18 * 60)) {
-        tugBtn.textContent = "저녁 음료 0mg로 바꾸기";
-      } else if (drink.is_medicine) {
-        tugBtn.textContent = "0mg 음료 보기";
-      } else if (trayRem >= Calc.SAFE_MG || trayTotal > limit) {
-        tugBtn.textContent = "0mg 음료로 바꾸기";
+    if (playBtn) {
+      if (timePlayActive) {
+        playBtn.textContent = "흐름 멈춤";
+      } else if (unknownOnly) {
+        playBtn.textContent = "원재료 · 원문 보기";
+      } else if (state.inspectOffsetMin !== 0 && inspectStatus === "off") {
+        playBtn.textContent = "취침 시각으로";
       } else {
-        tugBtn.textContent = "불 끄기 (0mg 대안)";
+        playBtn.textContent = "시간 흘려보기";
       }
     }
   }
 
-  function handlePullCordToggle() {
+  function handleClockStep(deltaMin) {
     if (!state.data) return;
-    const cur = getSelectedDrink();
-    const curEv = evalDrink(cur);
+    stopTimePlayback();
+    const before = getStageSnapshot();
+    if (!before) return;
 
-    // If user has a stacked evening tray (e.g., morning demo), swap ONLY evening beverages/teas (never OTC meds!)
-    const hasEveningNonMed = state.tray.some((t) => !t.is_medicine && t.mg > 0 && Calc.toNightAxis(t.timeMin) >= 18 * 60);
-    if (curEv.status !== "off" && hasEveningNonMed) {
-      const now = new Date();
-      let swappedCount = 0;
-      let keptMed = false;
-      state.tray = state.tray.map((t) => {
-        if (t.is_medicine) {
-          keptMed = true;
-          return t;
-        }
-        if (t.mg > 0 && Calc.toNightAxis(t.timeMin) >= 18 * 60) {
-          swappedCount += 1;
-          const isSoda = t.id === "pepsi-zero-lime" || t.id === "coke-zero" || t.id === "boseong-zero-icetea";
-          const repl = findDrink(isSoda ? "pepsi-zero-nocaf" : "twinings-chamomile");
-          if (repl) {
-            const nextItem = {
-              id: repl.id,
-              brand: repl.brand,
-              menu: repl.menu,
-              mg: 0,
-              timeMin: t.timeMin,
-              container: repl.container,
-              is_medicine: false,
-            };
-            nextItem.loggedAtMs = t.loggedAtMs || Calc.itemEpochMs(nextItem, now);
-            return nextItem;
-          }
-        }
-        return t;
-      });
-      if (swappedCount > 0) {
-        state.selectedDrinkId = "twinings-chamomile";
-        const afterEv = evalDrink(getSelectedDrink());
-        playSwitchClick(afterEv.status === "off");
-        saveState();
-        syncControls();
-        renderStageAndClock();
-        renderAISwitchboard();
-        renderMyStatusStrip();
-        renderShelf();
-        if (keptMed) {
-          showToast(`저녁 음료·차 ${swappedCount}종을 0mg 대안으로 바꿨습니다. 상비약은 자동 교체하지 않으니 약사·의사와 상담하세요.`);
-        } else {
-          showToast(`저녁 음료·차 ${swappedCount}종을 0mg 대안으로 갈아타고 불을 껐습니다.`);
-        }
+    if (deltaMin > 0 && state.inspectOffsetMin > 0 && !before.unknownOnly && before.inspectStatus === "off") {
+      state.inspectOffsetMin = 0;
+    } else if (deltaMin > 0 && state.inspectOffsetMin >= 720) {
+      state.inspectOffsetMin = 0;
+    } else {
+      state.inspectOffsetMin = Math.max(-180, Math.min(720, state.inspectOffsetMin + deltaMin));
+    }
+
+    const after = getStageSnapshot();
+    if (after && before.inspectStatus !== "off" && after.inspectStatus === "off") {
+      playSwitchClick(true);
+    } else {
+      playSwitchClick(false);
+    }
+    renderStageAndClock(false, true);
+  }
+
+  function toggleTimePlayback() {
+    if (!state.data) return;
+    if (timePlayActive) {
+      stopTimePlayback();
+      renderStageAndClock(false, false);
+      return;
+    }
+    const cur = getStageSnapshot();
+    if (!cur) return;
+    if (cur.unknownOnly) {
+      openDrinkDrawer(cur.drink.id);
+      return;
+    }
+    if (state.inspectOffsetMin !== 0 && cur.inspectStatus === "off") {
+      state.inspectOffsetMin = 0;
+      playSwitchClick(false);
+      renderStageAndClock(false, true);
+      return;
+    }
+
+    const startedOff = cur.inspectStatus === "off";
+    const startOffset = state.inspectOffsetMin;
+    timePlayActive = true;
+    renderStageAndClock(false, false);
+
+    timePlayTimer = setInterval(() => {
+      state.inspectOffsetMin += 15;
+      const next = getStageSnapshot();
+      if (!next) {
+        stopTimePlayback();
         return;
       }
-    }
-
-    if (curEv.status !== "off") {
-      // Never auto-recommend another drug when current item is a medicine
-      const safe = state.data.drinks
-        .filter((d) => !d.is_medicine && d.caffeine_mg !== null)
-        .map((d) => ({ d, ev: evalDrink(d) }))
-        .filter((x) => x.ev.exactOnlyRem < Calc.SAFE_MG && (x.d.caffeine_mg === 0 || !x.ev.overLimit))
-        .sort((a, b) => a.d.caffeine_mg - b.d.caffeine_mg || b.d.models_count - a.d.models_count)[0];
-      if (safe) {
-        const wasMed = cur.is_medicine;
-        state.selectedDrinkId = safe.d.id;
-        const afterEv = evalDrink(safe.d);
-        playSwitchClick(afterEv.status === "off");
-        saveState();
-        renderStageAndClock();
-        renderAISwitchboard();
-        renderMyStatusStrip();
-        renderShelf();
-        if (wasMed) {
-          showToast(`상비약은 자동으로 바꾸지 않습니다(복약은 약사 상담). 화면만 ${safe.d.brand}(0mg)로 전환했습니다.`);
-        } else if (afterEv.status === "off") {
-          showToast(`${safe.d.brand}(${safe.d.caffeine_mg}mg)로 바꾸고 불을 껐습니다.`);
-        } else {
-          showToast(`카페인 없는 ${safe.d.brand}(${safe.d.caffeine_mg}mg)로 바꿨지만, 이미 기록한 잔 때문에 아직 불을 끌 수 없습니다.`);
+      const reachedOff = !startedOff && next.inspectStatus === "off";
+      const finishedSweep = startedOff && state.inspectOffsetMin >= startOffset + 180;
+      const hitCap = state.inspectOffsetMin >= 720;
+      if (reachedOff || finishedSweep || hitCap) {
+        stopTimePlayback();
+        if (reachedOff) {
+          playSwitchClick(true);
         }
       }
-    } else {
-      state.selectedDrinkId = "osulloc-moonwalk";
-      playSwitchClick(false);
-      saveState();
-      renderStageAndClock();
-      renderAISwitchboard();
-      renderMyStatusStrip();
-      renderShelf();
-      showToast("Gemini가 무카페인이라 답한 ‘오설록 달빛걷기’를 다시 보여줍니다.");
-    }
+      renderStageAndClock(false, false);
+    }, 110);
   }
 
   /* ===== Optional 1-Tap AI Recommendation Example inside Calculator ===== */
   function enterAISimulation() {
     if (!state.data) return;
+    resetInspectTime();
     if (!state.aiSimActive) {
       state.savedUserTray = state.tray.slice();
+      state.savedSelectedDrinkId = state.selectedDrinkId;
     }
     const now = new Date();
     const spec = [
@@ -502,15 +563,17 @@
     renderStageAndClock();
     renderMyStatusStrip();
     renderShelf();
-    showToast("AI 추천 하루 예시를 불러왔습니다. ‘예시 닫기’를 누르면 내 기록으로 돌아갑니다.");
+    showToast("AI 추천 하루 예시를 불러왔습니다. 그림 속 시계를 눌러 소등 시각을 확인해 보세요.");
   }
 
   function exitAISimulation() {
     if (!state.aiSimActive) return;
+    resetInspectTime();
     state.aiSimActive = false;
     state.tray = Array.isArray(state.savedUserTray) ? state.savedUserTray.slice() : [];
     state.savedUserTray = null;
-    state.selectedDrinkId = "osulloc-moonwalk";
+    state.selectedDrinkId = state.savedSelectedDrinkId || "mega-americano";
+    state.savedSelectedDrinkId = null;
     saveState();
     syncControls();
     renderStageAndClock();
@@ -762,6 +825,7 @@
       card.addEventListener("click", () => {
         const id = card.dataset.drinkId;
         const already = state.selectedDrinkId === id;
+        resetInspectTime();
         state.selectedDrinkId = id;
         saveState();
         renderStageAndClock();
@@ -1812,6 +1876,7 @@
 
   function bindEvents() {
     attachScrollSafeRange(document.getElementById("bed-range"), (val) => {
+      resetInspectTime();
       state.bedtimeMin = val;
       saveState();
       syncControls();
@@ -1822,6 +1887,7 @@
     });
 
     attachScrollSafeRange(document.getElementById("drink-range"), (val) => {
+      resetInspectTime();
       state.drinkTimeMin = val;
       syncControls();
       renderStageAndClock();
@@ -1832,6 +1898,7 @@
 
     document.querySelectorAll("[data-bed]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        resetInspectTime();
         state.bedtimeMin = Number(btn.dataset.bed);
         playSwitchClick(true);
         saveState();
@@ -1845,6 +1912,7 @@
 
     document.querySelectorAll("[data-now]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        resetInspectTime();
         state.drinkTimeMin = btn.dataset.now === "now" ? getDefaultDrinkMin() : Number(btn.dataset.now);
         playSwitchClick(false);
         syncControls();
@@ -1857,6 +1925,7 @@
 
     document.querySelectorAll("[data-bed-step]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        resetInspectTime();
         const delta = Number(btn.dataset.bedStep);
         state.bedtimeMin = Math.max(1260, Math.min(1620, state.bedtimeMin + delta));
         playSwitchClick(true);
@@ -1871,6 +1940,7 @@
 
     document.querySelectorAll("[data-drink-step]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        resetInspectTime();
         const delta = Number(btn.dataset.drinkStep);
         const cur = Calc.toNightAxis(state.drinkTimeMin);
         state.drinkTimeMin = Math.max(360, Math.min(1560, cur + delta));
@@ -1885,6 +1955,7 @@
 
     document.querySelectorAll("[data-hl]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        resetInspectTime();
         state.halfLife = Number(btn.dataset.hl);
         saveState();
         syncControls();
@@ -1897,6 +1968,7 @@
 
     document.querySelectorAll("[data-prof]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        resetInspectTime();
         state.profile = btn.dataset.prof;
         saveState();
         syncControls();
@@ -1912,6 +1984,7 @@
       tw.addEventListener("input", () => {
         const v = Number(tw.value);
         if (v >= 25 && v <= 120) {
+          resetInspectTime();
           state.teenWeight = v;
           saveState();
           syncControls();
@@ -1958,12 +2031,13 @@
       });
     }
 
-    document.getElementById("btn-tug-switch")?.addEventListener("click", () => {
-      if (stage) stage.tugCord();
-      else handlePullCordToggle();
+    document.getElementById("btn-time-play")?.addEventListener("click", toggleTimePlayback);
+    document.getElementById("btn-nightstand-mode")?.addEventListener("click", () => {
+      stopTimePlayback();
+      openNightstandMode();
     });
-    document.getElementById("btn-nightstand-mode")?.addEventListener("click", openNightstandMode);
     document.getElementById("btn-stage-detail")?.addEventListener("click", () => {
+      stopTimePlayback();
       const d = getSelectedDrink();
       if (d) openDrinkDrawer(d.id);
     });
@@ -1978,6 +2052,7 @@
     document.querySelectorAll("[data-scene-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.dataset.sceneId;
+        resetInspectTime();
         state.selectedDrinkId = id;
         playSwitchClick(false);
         saveState();
@@ -2045,7 +2120,7 @@
     const canvas = document.getElementById("bedroom-canvas");
     if (canvas && StageMod) {
       stage = StageMod.createStage(canvas, {
-        onPullCord: handlePullCordToggle,
+        onClockStep: handleClockStep,
       });
     }
   }

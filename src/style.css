@@ -197,7 +197,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; color: var(--ink-2); }
 }
 
 .stage-cta-row { display: flex; gap: 10px; flex-wrap: nowrap; flex-shrink: 0; }
-#btn-tug-switch { min-width: 176px; white-space: nowrap; }
+#btn-time-play { min-width: 176px; white-space: nowrap; }
 .stage-btn { white-space: nowrap; }
 .btn-solid, .btn-line, .primary-btn, .secondary-btn {
   display: inline-flex; align-items: center; justify-content: center; text-align: center;

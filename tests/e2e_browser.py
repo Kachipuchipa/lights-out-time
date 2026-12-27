@@ -70,18 +70,71 @@ def main():
             page.wait_for_timeout(350)
             check_layout(page, "desktop-1280")
 
-            # Verify 47 items & 6-item ticker
+            # Verify 47 items, 6-item ticker, and initial Mega Coffee radial lit state
             assert page.locator(".drink-card").count() == 47, "47종 카드 누락"
             assert page.locator('.ticker-track .ticker-item:not([aria-hidden="true"])').count() == 6, "6건 티커 불일치"
+            assert "메가MGC커피" in page.locator("#stage-drink-name").inner_text(), "초기 선택 메가커피 불일치"
+            assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "초기 상태 불 못 끔 불일치"
             page.screenshot(path=str(SHOTS / "desktop-home.png"), full_page=False)
+
+            # Interactive Braun bedside clock inside bedroom canvas: tap +1h step-by-step
+            # Must NEVER swap drink AND must keep 0px shift on all 3 stage buttons!
+            btn_boxes_before = page.evaluate(
+                """() => ['#btn-time-play', '#btn-nightstand-mode', '#btn-stage-detail'].map(sel => {
+                    const r = document.querySelector(sel).getBoundingClientRect();
+                    return { x: Math.round(r.left), y: Math.round(r.top) };
+                })"""
+            )
+            clock_box = page.evaluate(
+                """() => {
+                    const c = document.getElementById('bedroom-canvas');
+                    const r = c.getBoundingClientRect();
+                    const [x, y, w, h] = (c.dataset.clockBox || '').split(',').map(Number);
+                    return { cx: r.left + x + w * 0.65, cy: r.top + y + h * 0.5, lx: r.left + x + w * 0.14 };
+                }"""
+            )
+            assert clock_box["cx"] > 0 and clock_box["cy"] > 0, f"탁자 시계 좌표 없음: {clock_box}"
+
+            # Step +4 hours (23:30 -> 03:30, ~48mg, medium radial lamp pool)
+            for _ in range(4):
+                page.mouse.click(clock_box["cx"], clock_box["cy"])
+                page.wait_for_timeout(120)
+            page.wait_for_timeout(450)
+            assert "메가MGC커피" in page.locator("#stage-drink-name").inner_text(), "시계 클릭 시 음료가 바뀌면 안 됨"
+            assert "03:30" in page.locator("#stage-drink-sub").inner_text(), "시계 +4시간 반영 실패"
+            assert "애매함" in page.locator("#stage-status-pill").inner_text(), "03:30 48mg 애매함 상태 불일치"
+            page.screenshot(path=str(SHOTS / "desktop-mid.png"), full_page=False)
+
+            # Step +5 more hours (03:30 -> 08:30, ~24mg < 25mg, radial lamp completely OFF!)
+            for _ in range(5):
+                page.mouse.click(clock_box["cx"], clock_box["cy"])
+                page.wait_for_timeout(120)
+            page.wait_for_timeout(550)
+            assert "소등 가능" in page.locator("#stage-status-pill").inner_text(), "08:30 소등 도달 실패"
+            assert "메가MGC커피" in page.locator("#stage-drink-name").inner_text(), "소등 후에도 선택 음료 유지 필요"
+            assert page.locator("#btn-time-play").inner_text().strip() == "취침 시각으로"
+            btn_boxes_after = page.evaluate(
+                """() => ['#btn-time-play', '#btn-nightstand-mode', '#btn-stage-detail'].map(sel => {
+                    const r = document.querySelector(sel).getBoundingClientRect();
+                    return { x: Math.round(r.left), y: Math.round(r.top) };
+                })"""
+            )
+            for b0, b1 in zip(btn_boxes_before, btn_boxes_after):
+                assert abs(b0["x"] - b1["x"]) <= 1 and abs(b0["y"] - b1["y"]) <= 1, f"버튼 위치 이동 발생: {b0} -> {b1}"
+            page.screenshot(path=str(SHOTS / "desktop-lightsout.png"), full_page=False)
+
+            # Click '취침 시각으로' -> resets cleanly back to 23:30 (83mg)
+            page.locator("#btn-time-play").click()
+            page.wait_for_timeout(350)
+            assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "취침 시각 복귀 실패"
 
             # Optional 1-tap AI Recommendation Simulation inside Calculator Status Strip
             page.locator("#btn-ai-sim-toggle").click()
-            page.wait_for_timeout(450)
+            page.wait_for_timeout(500)
             assert page.locator("#tray-count").inner_text() == "4", "AI 추천 조합 4건 합산 실패"
             assert "115mg" in page.locator("#my-status-strip").inner_text()
             page.locator("#stage-shell").scroll_into_view_if_needed()
-            page.wait_for_timeout(250)
+            page.wait_for_timeout(300)
             page.screenshot(path=str(SHOTS / "desktop-dawn.png"), full_page=False)
 
             # Open Nightstand Bedside Clock Modal + 3s preview
@@ -90,7 +143,7 @@ def main():
             page.wait_for_timeout(200)
             page.locator("#btn-ns-preview").click()
             page.wait_for_timeout(3400)
-            assert "소등 완료" in page.locator("#ns-status-line").inner_text(), "협탁 시계 3초 소등 미리보기 실패"
+            assert "소등 완료" in page.locator("#ns-status-line").inner_text(), "침실 시계 3초 소등 미리보기 실패"
             page.screenshot(path=str(SHOTS / "desktop-nightstand-clock.png"), full_page=False)
             page.locator("#ns-close").click()
             page.wait_for_timeout(150)
@@ -99,26 +152,6 @@ def main():
             page.locator("#btn-ai-sim-exit").click()
             page.wait_for_timeout(200)
             assert page.locator("#tray-count").inner_text() == "0", "내 기록으로 돌아가기 복구 실패"
-
-            # Pull cord -> lights off 0mg alternative AND assert 0px button position shift!
-            btn_boxes_before = page.evaluate(
-                """() => ['#btn-tug-switch', '#btn-nightstand-mode', '#btn-stage-detail'].map(sel => {
-                    const r = document.querySelector(sel).getBoundingClientRect();
-                    return { x: Math.round(r.left), y: Math.round(r.top) };
-                })"""
-            )
-            page.locator("#btn-tug-switch").click()
-            page.wait_for_timeout(450)
-            assert "소등 가능" in page.locator("#stage-status-pill").inner_text()
-            btn_boxes_after = page.evaluate(
-                """() => ['#btn-tug-switch', '#btn-nightstand-mode', '#btn-stage-detail'].map(sel => {
-                    const r = document.querySelector(sel).getBoundingClientRect();
-                    return { x: Math.round(r.left), y: Math.round(r.top) };
-                })"""
-            )
-            for b0, b1 in zip(btn_boxes_before, btn_boxes_after):
-                assert abs(b0["x"] - b1["x"]) <= 1 and abs(b0["y"] - b1["y"]) <= 1, f"버튼 위치 이동 발생: {b0} -> {b1}"
-            page.screenshot(path=str(SHOTS / "desktop-lightsout.png"), full_page=False)
 
             # Search alias & ranking ("스벅" -> 스타벅스 before 스타벅스 디카페인)
             page.locator("#search-input").fill("스벅")

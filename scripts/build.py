@@ -928,21 +928,21 @@ def write_index_html(payload: dict):
       </div>
 
       <figure class="cinema-frame" id="stage-shell">
-        <canvas id="bedroom-canvas" class="bedroom-canvas" aria-label="침실 스탠드 조명과 서울 밤하늘·일출 창문 시뮬레이션"></canvas>
+        <canvas id="bedroom-canvas" class="bedroom-canvas" aria-label="침실 스탠드 조명과 탁자 위 시계 시뮬레이션"></canvas>
         <figcaption class="cinema-caption">
           <div class="stage-drink-row">
-            <img id="stage-drink-thumb" class="stage-thumb thumb-dim" src="./img/herbal-cup.webp" alt="오설록 달빛걷기" width="48" height="48">
+            <img id="stage-drink-thumb" class="stage-thumb thumb-on" src="./img/cup-tall.webp" alt="메가MGC커피" width="48" height="48">
             <div class="stage-drink-meta">
               <div class="meta-kicker-line">
-                <span id="stage-status-pill" class="status-word word-dim">원재료 주의</span>
+                <span id="stage-status-pill" class="status-word word-on">불 못 끔</span>
                 <span class="meta-sep" aria-hidden="true">/</span>
-                <span id="stage-drink-sub">Gemini “카페인 없는 허브티” → 실제 원재료: 제주산 후발효차(찻잎)</span>
+                <span id="stage-drink-sub">23:30 잔량 83mg · 레드불 1.3캔 분량 · 마감 오전 07:18</span>
               </div>
-              <strong id="stage-drink-name">오설록 달빛걷기 · 블렌디드 후발효차 (티백 1잔)</strong>
+              <strong id="stage-drink-name">메가MGC커피 · 아이스 아메리카노 (710mL)</strong>
             </div>
           </div>
           <div class="stage-cta-row">
-            <button type="button" id="btn-tug-switch" class="btn-solid stage-btn">불 끄기 (0mg 대안)</button>
+            <button type="button" id="btn-time-play" class="btn-solid stage-btn">시간 흘려보기</button>
             <button type="button" id="btn-nightstand-mode" class="btn-line stage-btn">침실 시계 모드</button>
             <button type="button" id="btn-stage-detail" class="btn-line stage-btn">상세 · 원문 · 곡선</button>
           </div>
