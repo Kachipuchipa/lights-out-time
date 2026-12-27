@@ -25,6 +25,7 @@
     let curStatus = "on";
     let curRemMg = 83;
     let curBedStr = "23:30";
+    let curUnknownMg = false;
 
     // Spring-pulse ripple on the real brass pull-chain bead
     let cordPulse = 0;
@@ -87,11 +88,12 @@
       draw(performance.now());
     }
 
-    function setState({ status, remMg, bedStr, snap }) {
+    function setState({ status, remMg, bedStr, unknownMg, snap }) {
       const prev = curStatus;
       curStatus = status;
       curRemMg = typeof remMg === "number" ? remMg : curRemMg;
       curBedStr = bedStr || curBedStr;
+      curUnknownMg = Boolean(unknownMg);
       targetBright = status === "on" ? 1.0 : status === "dim" ? 0.46 : 0.0;
       if (prev !== status) {
         cordPulse = 1.0;
@@ -203,12 +205,13 @@
       ctx.font = "600 12px ui-monospace, SFMono-Regular, Menlo, monospace";
       ctx.fillStyle =
         curStatus === "off" ? "#7eb8a0" : curStatus === "dim" ? "#dfa554" : "#d4694a";
-      const tag =
-        curStatus === "off"
-          ? `${curBedStr}  LIGHTS OUT · ${Math.round(curRemMg)}mg`
-          : curStatus === "dim"
-          ? `${curBedStr}  DIMMED · ${Math.round(curRemMg)}mg`
-          : `${curBedStr}  AWAKE · ${Math.round(curRemMg)}mg`;
+      const tag = curUnknownMg
+        ? `${curBedStr}  CAUTION · TEA LEAF (mg 미공개)`
+        : curStatus === "off"
+        ? `${curBedStr}  LIGHTS OUT · ${Math.round(curRemMg)}mg`
+        : curStatus === "dim"
+        ? `${curBedStr}  DIMMED · ${Math.round(curRemMg)}mg`
+        : `${curBedStr}  AWAKE · ${Math.round(curRemMg)}mg`;
       ctx.fillText(tag, 20, h - 16);
 
       ctx.font = "500 11px sans-serif";

@@ -185,6 +185,7 @@
         brand: drink.brand,
         remMg: ev.totalRem,
         bedStr,
+        unknownMg: ev.unknownMg,
         container: drink.container,
         snap,
       });
