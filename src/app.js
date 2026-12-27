@@ -35,8 +35,9 @@
 
   function getDefaultDrinkMin() {
     const now = new Date();
-    const m = now.getHours() * 60 + now.getMinutes();
-    return (Math.round(m / 5) * 5) % 1440;
+    const m = Math.round((now.getHours() * 60 + now.getMinutes()) / 5) * 5;
+    const axis = Calc.toNightAxis(m % 1440);
+    return Math.max(360, Math.min(1560, axis));
   }
 
   function loadSaved() {
@@ -83,7 +84,9 @@
     const bed = parseInt(sp.get("bed"), 10);
     if (!Number.isNaN(bed) && bed >= 1260 && bed <= 1620) state.bedtimeMin = bed;
     const at = parseInt(sp.get("at"), 10);
-    if (!Number.isNaN(at) && at >= 0 && at < 1440) state.drinkTimeMin = at;
+    if (!Number.isNaN(at) && at >= 0 && at <= 1620) {
+      state.drinkTimeMin = Calc.toNightAxis(at);
+    }
     const drink = sp.get("drink");
     if (drink) {
       state.selectedDrinkId = drink;
@@ -372,22 +375,29 @@
   function syncControls() {
     const bedRange = document.getElementById("bed-range");
     const bedDisp = document.getElementById("bed-display");
-    const drinkInput = document.getElementById("drink-time");
+    const drinkRange = document.getElementById("drink-range");
     const drinkDisp = document.getElementById("drink-time-display");
+    const gapBadge = document.getElementById("time-gap-badge");
 
+    const drinkAxis = Calc.toNightAxis(state.drinkTimeMin);
     if (bedRange) bedRange.value = String(state.bedtimeMin);
-    if (bedDisp) bedDisp.textContent = Calc.formatTime24(state.bedtimeMin);
-    if (drinkInput) drinkInput.value = Calc.formatTime24(state.drinkTimeMin);
-    if (drinkDisp) drinkDisp.textContent = Calc.formatTime24(state.drinkTimeMin);
+    if (bedDisp) bedDisp.textContent = Calc.formatDayTime(state.bedtimeMin);
+    if (drinkRange) drinkRange.value = String(Math.max(360, Math.min(1560, drinkAxis)));
+    if (drinkDisp) drinkDisp.textContent = Calc.formatDayTime(drinkAxis);
+    if (gapBadge) {
+      const { pastBedtime } = Calc.hoursToBedtime(drinkAxis, state.bedtimeMin);
+      gapBadge.textContent = Calc.formatGapKo(drinkAxis, state.bedtimeMin);
+      gapBadge.className = "gap-badge" + (pastBedtime ? " is-past" : "");
+    }
 
     document.querySelectorAll("[data-bed]").forEach((b) => {
       b.classList.toggle("is-active", Number(b.dataset.bed) === state.bedtimeMin);
     });
     document.querySelectorAll("[data-now]").forEach((b) => {
       if (b.dataset.now === "now") {
-        b.classList.toggle("is-active", Math.abs(state.drinkTimeMin - getDefaultDrinkMin()) <= 5);
+        b.classList.toggle("is-active", Math.abs(drinkAxis - getDefaultDrinkMin()) <= 5);
       } else {
-        b.classList.toggle("is-active", Number(b.dataset.now) === state.drinkTimeMin);
+        b.classList.toggle("is-active", Number(b.dataset.now) === drinkAxis);
       }
     });
     document.querySelectorAll("[data-hl]").forEach((b) => {
@@ -439,7 +449,7 @@
       const dot = sumEl.querySelector(".lamp-dot");
       const traySum = state.tray.reduce((a, b) => a + b.mg, 0);
       const trayNote = state.tray.length > 0 ? ` (누적 ${traySum}mg 합산)` : "";
-      sumText.innerHTML = `<strong>${Calc.formatTime24(state.drinkTimeMin)}</strong> 섭취 → <strong>${Calc.formatTime24(state.bedtimeMin)}</strong> 불 끌 수 있는 음료 <strong>${safeCount} / ${allDrinks.length}종</strong>${trayNote}`;
+      sumText.innerHTML = `<strong>${Calc.formatDayTime(state.drinkTimeMin)}</strong> 섭취 → <strong>${Calc.formatDayTime(state.bedtimeMin)}</strong> 불 끌 수 있는 음료 <strong>${safeCount} / ${allDrinks.length}종</strong>${trayNote}`;
       if (dot) {
         dot.className = "lamp-dot " + (safeCount >= 8 ? "off" : safeCount >= 3 ? "dim" : "on");
       }
@@ -1242,20 +1252,44 @@
       });
     });
 
-    const drinkInput = document.getElementById("drink-time");
-    if (drinkInput) {
-      drinkInput.addEventListener("change", () => {
-        const [h, m] = (drinkInput.value || "16:00").split(":").map(Number);
-        if (!Number.isNaN(h) && !Number.isNaN(m)) {
-          state.drinkTimeMin = h * 60 + m;
-          syncControls();
-          renderStageAndClock();
-          renderMyStatusStrip();
-          renderShelf();
-          renderNightSimulator();
-        }
+    const drinkRange = document.getElementById("drink-range");
+    if (drinkRange) {
+      drinkRange.addEventListener("input", () => {
+        state.drinkTimeMin = Number(drinkRange.value);
+        syncControls();
+        renderStageAndClock();
+        renderMyStatusStrip();
+        renderShelf();
+        renderNightSimulator();
       });
     }
+
+    document.querySelectorAll("[data-bed-step]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const delta = Number(btn.dataset.bedStep);
+        state.bedtimeMin = Math.max(1260, Math.min(1620, state.bedtimeMin + delta));
+        playSwitchClick(true);
+        saveState();
+        syncControls();
+        renderStageAndClock();
+        renderMyStatusStrip();
+        renderShelf();
+      });
+    });
+
+    document.querySelectorAll("[data-drink-step]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const delta = Number(btn.dataset.drinkStep);
+        const cur = Calc.toNightAxis(state.drinkTimeMin);
+        state.drinkTimeMin = Math.max(360, Math.min(1560, cur + delta));
+        playSwitchClick(false);
+        syncControls();
+        renderStageAndClock();
+        renderMyStatusStrip();
+        renderShelf();
+        renderNightSimulator();
+      });
+    });
 
     document.querySelectorAll("[data-hl]").forEach((btn) => {
       btn.addEventListener("click", () => {

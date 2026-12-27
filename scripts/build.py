@@ -618,41 +618,49 @@ def write_index_html(payload: dict):
         <div class="inst-cell inst-bed">
           <div class="inst-head">
             <label for="bed-range" class="inst-label">오늘 잘 시각</label>
-            <output id="bed-display" class="inst-num" for="bed-range">23:30</output>
+            <div class="inst-num-row">
+              <button type="button" class="step-btn" data-bed-step="-30" aria-label="잘 시각 30분 앞당기기">−30분</button>
+              <output id="bed-display" class="inst-num" for="bed-range">오늘 23:30</output>
+              <button type="button" class="step-btn" data-bed-step="30" aria-label="잘 시각 30분 늦추기">+30분</button>
+            </div>
           </div>
           <input id="bed-range" class="precision-slider" type="range" min="1260" max="1620" step="15" value="1410" aria-label="오늘 잘 시각 조정">
           <div class="ruler-ticks" aria-hidden="true">
-            <span>21:00</span><span>22:30</span><span>00:00</span><span>01:30</span><span>03:00</span>
+            <span>오늘 21시</span><span>22:30</span><span>자정</span><span>내일 01:30</span><span>03시</span>
           </div>
           <div class="seg-row" role="group" aria-label="잘 시각 빠른 선택">
-            <button type="button" class="seg-btn" data-bed="1350">22:30</button>
-            <button type="button" class="seg-btn is-active" data-bed="1410">23:30</button>
-            <button type="button" class="seg-btn" data-bed="1440">자정</button>
-            <button type="button" class="seg-btn" data-bed="1500">01:00</button>
+            <button type="button" class="seg-btn" data-bed="1350">오늘 22:30</button>
+            <button type="button" class="seg-btn is-active" data-bed="1410">오늘 23:30</button>
+            <button type="button" class="seg-btn" data-bed="1440">내일 00:00</button>
+            <button type="button" class="seg-btn" data-bed="1500">내일 01:00</button>
           </div>
         </div>
 
         <div class="inst-cell inst-drink">
           <div class="inst-head">
-            <label for="drink-time" class="inst-label">마시는 시각</label>
-            <output id="drink-time-display" class="inst-num inst-num-sub">16:00</output>
+            <label for="drink-range" class="inst-label">마시는 시각</label>
+            <div class="inst-num-row">
+              <button type="button" class="step-btn" data-drink-step="-30" aria-label="마시는 시각 30분 앞당기기">−30분</button>
+              <output id="drink-time-display" class="inst-num inst-num-sub" for="drink-range">오늘 16:00</output>
+              <button type="button" class="step-btn" data-drink-step="30" aria-label="마시는 시각 30분 늦추기">+30분</button>
+            </div>
           </div>
-          <div class="seg-row" role="group" aria-label="마시는 시각 선택">
+          <input id="drink-range" class="precision-slider" type="range" min="360" max="1560" step="15" value="960" aria-label="마시는 시각 조정">
+          <div class="ruler-ticks" aria-hidden="true">
+            <span>오늘 06시</span><span>11시</span><span>16시</span><span>21시</span><span>내일 02시</span>
+          </div>
+          <div class="seg-row" role="group" aria-label="마시는 시각 빠른 선택">
             <button type="button" class="seg-btn" data-now="now" id="btn-now-time">지금</button>
-            <button type="button" class="seg-btn" data-now="840">14:00</button>
-            <button type="button" class="seg-btn" data-now="960">16:00</button>
-            <button type="button" class="seg-btn" data-now="1140">19:00</button>
-          </div>
-          <div class="time-direct-row">
-            <span class="inst-hint">직접 지정</span>
-            <input id="drink-time" class="time-input" type="time" value="16:00" aria-label="마시는 시각 직접 입력">
+            <button type="button" class="seg-btn" data-now="540">오늘 09시</button>
+            <button type="button" class="seg-btn" data-now="840">오늘 14시</button>
+            <button type="button" class="seg-btn" data-now="1140">오늘 19시</button>
           </div>
         </div>
 
         <div class="inst-cell inst-status">
           <div class="inst-head">
-            <span class="inst-label">소등 가능 음료</span>
-            <a class="inline-anchor" href="#fact-section">실측 근거 ↓</a>
+            <span class="inst-label">비교 구간 · 소등 가능</span>
+            <span id="time-gap-badge" class="gap-badge">취침까지 7시간 30분</span>
           </div>
           <div class="live-summary" id="live-summary" aria-live="polite">
             <span class="lamp-dot off" aria-hidden="true"></span>

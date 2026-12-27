@@ -97,4 +97,8 @@ test("localDateKey uses local calendar date and effectiveHalfLife slows for preg
   assert.equal(Calc.localDateKey(new Date(2026, 11, 27, 8, 30)), "2026-12-27");
   assert.equal(Calc.effectiveHalfLife("adult", 5.0), 5.0);
   assert.equal(Calc.effectiveHalfLife("pregnant", 5.0), 10.0);
+  assert.equal(Calc.formatDayTime(9 * 60), "오늘 09:00");
+  assert.equal(Calc.formatDayTime(1470), "내일 00:30");
+  assert.equal(Calc.formatGapKo(16 * 60, 23 * 60 + 30), "취침까지 7시간 30분");
+  assert.equal(Calc.formatGapKo(23 * 60 + 35, 23 * 60 + 30), "취침 시각 5분 지남");
 });

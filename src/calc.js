@@ -39,7 +39,7 @@
 
   /**
    * Hours remaining from `drinkTimeMin` until `bedtimeMin` (continuous night axis 1260..1620).
-   * If `drinkTimeMin` is ALREADY at or past `bedtimeMin`, returns { hours: 0, pastBedtime: true }
+   * If `drinkTimeMin` is ALREADY at or past `bedtimeMin`, returns { hours: 0, pastBedtime: true, diffMins }
    * instead of wrapping +24 hours to tomorrow night!
    */
   function hoursToBedtime(drinkTimeMin, bedtimeMin) {
@@ -47,9 +47,32 @@
     const drinkAxis = toNightAxis(drinkTimeMin);
     const diff = bedAxis - drinkAxis;
     if (diff <= 0) {
-      return { hours: 0, pastBedtime: true };
+      return { hours: 0, pastBedtime: true, diffMins: diff };
     }
-    return { hours: diff / 60, pastBedtime: false };
+    return { hours: diff / 60, pastBedtime: false, diffMins: diff };
+  }
+
+  /**
+   * Unambiguous day + 24h time string on the continuous day/night axis:
+   * 300..1439 -> "오늘 HH:MM", 1440+ -> "내일 HH:MM".
+   */
+  function formatDayTime(min) {
+    const axis = toNightAxis(min);
+    const day = axis >= 1440 ? "내일" : "오늘";
+    return `${day} ${formatTime24(axis)}`;
+  }
+
+  /**
+   * Human-readable gap between drinkTimeMin and bedtimeMin.
+   */
+  function formatGapKo(drinkTimeMin, bedtimeMin) {
+    const { pastBedtime, diffMins } = hoursToBedtime(drinkTimeMin, bedtimeMin);
+    const absM = Math.abs(Math.round(diffMins));
+    const h = Math.floor(absM / 60);
+    const m = absM % 60;
+    const span = h === 0 ? `${m}분` : m === 0 ? `${h}시간` : `${h}시간 ${m}분`;
+    if (absM === 0) return "취침 시각과 동일";
+    return pastBedtime ? `취침 시각 ${span} 지남` : `취침까지 ${span}`;
   }
 
   /**
@@ -302,6 +325,8 @@
     dailyLimitMg,
     formatTime24,
     formatTimeKo,
+    formatDayTime,
+    formatGapKo,
     familiarEquivalent,
     buildDecaySeries,
     remainingAtTime,
