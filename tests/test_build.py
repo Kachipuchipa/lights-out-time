@@ -29,8 +29,18 @@ class TestCaffeineBuild(unittest.TestCase):
         self.assertEqual(audit["hidden_night"]["responses"], 18)
         self.assertEqual(audit["hidden_night"]["mg"], 0)
         self.assertEqual(audit["hidden_night"]["sleep"], 0)
-        self.assertEqual(audit["relax_tea_black_trap"]["black_tea_models"], 1)
-        self.assertEqual(audit["relax_tea_black_trap"]["trap_model_label"], "네이버 AI탭")
+        self.assertEqual(audit["relax_tea_caffeine_trap"]["flagged_models"], 2)
+        self.assertIn("Gemini", audit["relax_tea_caffeine_trap"]["model_labels"])
+        self.assertIn("네이버 AI탭", audit["relax_tea_caffeine_trap"]["model_labels"])
+        self.assertEqual(len(self.data["drinks"]), 37)
+
+        # Verify nickname search aliases exist for common Korean nicknames
+        by_id = {d["id"]: d for d in self.data["drinks"]}
+        self.assertIn("메가커피", by_id["mega-americano"]["search_terms"])
+        self.assertIn("스벅", by_id["starbucks-americano"]["search_terms"])
+        self.assertIsNone(by_id["osulloc-moonwalk"]["caffeine_mg"])
+        self.assertEqual(by_id["paik-americano"]["caffeine_mg"], 166)
+        self.assertEqual(by_id["compose-americano"]["caffeine_mg"], 186)
 
     def test_verbatim_quotes_exist_in_raw_cache(self):
         for d in self.data["drinks"]:
@@ -56,7 +66,7 @@ class TestCaffeineBuild(unittest.TestCase):
             self.assertTrue(p.exists(), f"음료 페이지 누락: {p}")
             html_txt = p.read_text(encoding="utf-8")
             self.assertIn(d["genrank_url"], html_txt)
-            self.assertIn(f"{d['caffeine_mg']}mg", html_txt)
+            self.assertIn(d["caffeine_display"], html_txt)
 
     def test_no_api_key_leakage(self):
         secret_pat = re.compile(r"(grk_[a-f0-9]{20,}|vck_[A-Za-z0-9]{20,})")

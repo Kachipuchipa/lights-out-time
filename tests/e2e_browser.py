@@ -69,14 +69,35 @@ def main():
             page.wait_for_timeout(300)
             check_layout(page, "desktop-1280")
             cards = page.locator(".drink-card").count()
-            assert cards == 36, f"Expected 36 cards, got {cards}"
+            assert cards == 37, f"Expected 37 cards, got {cards}"
             page.screenshot(path=str(SHOTS / "desktop-home.png"), full_page=False)
+
+            # Test nickname search: '메가커피' and '스벅' MUST find drinks!
+            page.locator("#search-input").fill("메가커피")
+            assert page.locator(".drink-card").count() >= 1, "'메가커피' 검색 실패"
+            page.locator("#search-input").fill("스벅")
+            assert page.locator(".drink-card").count() >= 2, "'스벅' 검색 실패"
+            page.locator("#search-input").fill("")
+
+            # Test 3-scene AI verification hero tabs
+            page.locator('[data-scene-id="mega-americano"]').click()
+            page.wait_for_timeout(180)
+            assert "불 못 끔" in page.locator("#stage-status-pill").inner_text()
 
             # Tug pull-cord switch -> room goes dark, stars appear!
             page.locator("#btn-tug-switch").click()
             page.wait_for_timeout(650)
             assert "소등 가능" in page.locator("#stage-status-pill").inner_text()
             page.screenshot(path=str(SHOTS / "desktop-lightsout.png"), full_page=False)
+
+            # Test past-bedtime bug fix: 23:35 drinking with 23:30 bedtime MUST NOT say all 37 safe!
+            page.goto(f"{base}/?at=1415&bed=1410", wait_until="networkidle")
+            page.wait_for_selector(".drink-card")
+            page.locator('[data-scene-id="mega-americano"]').click()
+            page.wait_for_timeout(150)
+            assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "취침 시각 5분 경과 시 오판 버그 재발"
+            page.goto(f"{base}/?at=960&bed=1410", wait_until="networkidle")
+            page.wait_for_selector(".drink-card")
 
             # Scroll to Night Audit & interactive 21:00 add-on simulator
             page.locator("#night-audit-section").scroll_into_view_if_needed()
@@ -155,7 +176,7 @@ def main():
             page.locator("#search-input").fill("존재하지않는음료XYZ")
             page.wait_for_selector("#btn-reset-filter")
             page.locator("#btn-reset-filter").click()
-            assert page.locator(".drink-card").count() == 36
+            assert page.locator(".drink-card").count() == 37
             ctx.close()
 
             # 3. Small mobile viewports: 360x740 & 320x568

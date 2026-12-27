@@ -76,3 +76,25 @@ test("actualClearTime and nightAddonDelay compute accurate clearance and zero-mg
   // remainingAtTime at 20:00 (5h after 15:00 200mg) equals 100mg
   assert.equal(Calc.remainingAtTime(base, 20 * 60, 5.0), 100);
 });
+
+test("hoursToBedtime does not wrap +24h when bedtime has just passed", () => {
+  // 23:35 drinking with 23:30 bedtime -> pastBedtime=true, hours=0 (stays 100% dose!)
+  const past = Calc.hoursToBedtime(23 * 60 + 35, 23 * 60 + 30);
+  assert.equal(past.pastBedtime, true);
+  assert.equal(past.hours, 0);
+
+  const rem = Calc.totalRemainingAtBedtime([{ mg: 236, timeMin: 23 * 60 + 35 }], 23 * 60 + 30, 5.0);
+  assert.equal(rem, 236);
+  assert.equal(Calc.lampStatus(rem), "on");
+
+  // 00:15 drinking with 01:00 (1500) bedtime -> 0.75h remaining
+  const late = Calc.hoursToBedtime(15, 25 * 60);
+  assert.equal(late.pastBedtime, false);
+  assert.equal(late.hours, 0.75);
+});
+
+test("localDateKey uses local calendar date and effectiveHalfLife slows for pregnancy", () => {
+  assert.equal(Calc.localDateKey(new Date(2026, 11, 27, 8, 30)), "2026-12-27");
+  assert.equal(Calc.effectiveHalfLife("adult", 5.0), 5.0);
+  assert.equal(Calc.effectiveHalfLife("pregnant", 5.0), 10.0);
+});

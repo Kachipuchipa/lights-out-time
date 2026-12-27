@@ -11,14 +11,58 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   const SAFE_MG = 25;
   const CAUTION_MG = 50;
+  const PREGNANT_HALF_LIFE = 10.0;
   const REDBULL_MG = 62.5;
   const BACCHUS_MG = 30;
   const HOT6_MG = 60;
   const MONSTER_MG = 100;
 
   /**
+   * Local calendar date key "YYYY-MM-DD" (avoids UTC midnight / KST 09:00 rollover bug).
+   */
+  function localDateKey(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  /**
+   * Map a clock minute (0..1439) onto the continuous daytime-to-late-night axis:
+   * 05:00..23:59 -> 300..1439, 00:00..04:59 -> 1440..1739.
+   */
+  function toNightAxis(min) {
+    if (min >= 1260) return min; // already on night axis (21:00..03:00+)
+    const norm = ((min % 1440) + 1440) % 1440;
+    return norm < 300 ? norm + 1440 : norm;
+  }
+
+  /**
+   * Hours remaining from `drinkTimeMin` until `bedtimeMin` (continuous night axis 1260..1620).
+   * If `drinkTimeMin` is ALREADY at or past `bedtimeMin`, returns { hours: 0, pastBedtime: true }
+   * instead of wrapping +24 hours to tomorrow night!
+   */
+  function hoursToBedtime(drinkTimeMin, bedtimeMin) {
+    const bedAxis = bedtimeMin >= 1260 ? bedtimeMin : toNightAxis(bedtimeMin);
+    const drinkAxis = toNightAxis(drinkTimeMin);
+    const diff = bedAxis - drinkAxis;
+    if (diff <= 0) {
+      return { hours: 0, pastBedtime: true };
+    }
+    return { hours: diff / 60, pastBedtime: false };
+  }
+
+  /**
+   * Effective caffeine half-life accounting for pregnancy (CYP1A2 slows 2-3x in pregnancy).
+   */
+  function effectiveHalfLife(profile = "adult", selectedHalfLife = 5.0) {
+    if (profile === "pregnant") return Math.max(PREGNANT_HALF_LIFE, selectedHalfLife);
+    return selectedHalfLife;
+  }
+
+  /**
    * Hours elapsed from startMin (0..1439) to targetMin (0..1439).
-   * If targetMin <= startMin, assumes target is the next day (e.g. 16:00 -> 01:00 = 9h).
+   * If targetMin < startMin, assumes target is the next day (e.g. 16:00 -> 01:00 = 9h).
    */
   function hoursBetween(startMin, targetMin) {
     let diff = targetMin - startMin;
@@ -30,7 +74,7 @@
    * Remaining caffeine mg after elapsedHours given halfLifeHours.
    */
   function remainingMg(doseMg, elapsedHours, halfLifeHours = 5.0) {
-    if (doseMg <= 0) return 0;
+    if (doseMg === null || doseMg === undefined || doseMg <= 0) return 0;
     if (elapsedHours <= 0) return doseMg;
     return doseMg * Math.pow(0.5, elapsedHours / halfLifeHours);
   }
@@ -38,12 +82,14 @@
   /**
    * Compute total remaining caffeine at bedtimeMin from a list of intake items:
    * items: [{ mg: number, timeMin: number }]
+   * Never wraps past-bedtime intakes +24h into tomorrow night.
    */
   function totalRemainingAtBedtime(items, bedtimeMin, halfLifeHours = 5.0) {
     let total = 0;
     for (const it of items) {
-      const elapsed = hoursBetween(it.timeMin, bedtimeMin);
-      total += remainingMg(it.mg, elapsed, halfLifeHours);
+      if (it.mg === null || it.mg === undefined || it.mg <= 0) continue;
+      const { hours } = hoursToBedtime(it.timeMin, bedtimeMin);
+      total += remainingMg(it.mg, hours, halfLifeHours);
     }
     return total;
   }
@@ -239,10 +285,15 @@
   return {
     SAFE_MG,
     CAUTION_MG,
+    PREGNANT_HALF_LIFE,
     REDBULL_MG,
     BACCHUS_MG,
     HOT6_MG,
     MONSTER_MG,
+    localDateKey,
+    toNightAxis,
+    hoursToBedtime,
+    effectiveHalfLife,
     hoursBetween,
     remainingMg,
     totalRemainingAtBedtime,

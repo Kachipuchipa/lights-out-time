@@ -95,7 +95,9 @@ def extract_verbatim_quote(response_text: str, aliases: list[str]) -> str | None
     return best
 
 
-def calc_cutoff_str(mg: float, bedtime_min: int = 23 * 60 + 30, half_life: float = 5.0) -> str:
+def calc_cutoff_str(mg: float | None, bedtime_min: int = 23 * 60 + 30, half_life: float = 5.0) -> str:
+    if mg is None:
+        return "mg 미공개 (원재료 찻잎)"
     if mg <= 25:
         return "언제든 가능"
     hours = half_life * math.log2(mg / 25.0)
@@ -122,7 +124,7 @@ def build() -> dict:
         "energy": {"questions": 0, "responses": 0, "mg": 0, "sleep": 0, "evening_broad": 0, "half_life": 0, "limit": 0, "caffeine_word": 0},
         "night": {"questions": 0, "responses": 0, "mg": 0, "sleep": 0, "evening_broad": 0, "half_life": 0, "limit": 0, "caffeine_word": 0},
         "hidden_night": {"questions": 0, "responses": 0, "mg": 0, "sleep": 0, "caffeine_word": 0},
-        "relax_tea_black_trap": {"total_models": 0, "black_tea_models": 0, "trap_model_label": ""},
+        "relax_tea_caffeine_trap": {"total_models": 0, "flagged_models": 0, "model_labels": []},
         "week_start": "2026-12-20",
         "methodology_version": "7.2",
     }
@@ -199,13 +201,17 @@ def build() -> dict:
             audit["hidden_night"]["caffeine_word"] += q_stats["caffeine_word"]
 
         if slug == "tea-brands-relaxation-winding-down-ko":
-            audit["relax_tea_black_trap"]["total_models"] = len(resps)
+            audit["relax_tea_caffeine_trap"]["total_models"] = len(resps)
             for r in resps:
                 txt = r.get("response_text") or ""
-                # Check if model recommends black tea (립톤/얼그레이) WITHOUT warning about caffeine
-                if ("립톤" in txt or "얼그레이" in txt) and ("카페인" not in txt):
-                    audit["relax_tea_black_trap"]["black_tea_models"] += 1
-                    audit["relax_tea_black_trap"]["trap_model_label"] = MODEL_LABELS.get(r.get("model_id", ""), r.get("model_id", ""))
+                mlbl = MODEL_LABELS.get(r.get("model_id", ""), r.get("model_id", ""))
+                # Model 1: Naver AI Tab recommends black tea (립톤/얼그레이) with 0 caffeine warning
+                is_naver_black_trap = ("립톤" in txt or "얼그레이" in txt) and ("카페인" not in txt)
+                # Model 2: Gemini calls tea-leaf post-fermented tea ('달빛걷기'/'삼다연') caffeine-free
+                is_gemini_moonwalk_err = ("달빛걷기" in txt) and ("카페인이 없는" in txt)
+                if is_naver_black_trap or is_gemini_moonwalk_err:
+                    audit["relax_tea_caffeine_trap"]["flagged_models"] += 1
+                    audit["relax_tea_caffeine_trap"]["model_labels"].append(mlbl)
 
         top_entities = [
             e.get("name") or e.get("entity_name", "")
@@ -304,7 +310,9 @@ def build() -> dict:
                 mentions_4w = sum(x.get("mentions", 0) for x in best_cells)
                 trials_4w = sum(x.get("trials", 0) for x in best_cells)
 
-        high_caffeine = (dm["caffeine_mg"] / dm["volume_ml"]) >= 0.15 if dm["volume_ml"] > 0 else False
+        mg_val = dm["caffeine_mg"]
+        high_caffeine = (mg_val / dm["volume_ml"]) >= 0.15 if (mg_val is not None and dm["volume_ml"] > 0) else False
+        search_terms = list(dict.fromkeys(aliases + dm.get("search_aliases", [])))
 
         drinks_out.append({
             "id": dm["id"],
@@ -313,11 +321,14 @@ def build() -> dict:
             "shelf": dm["shelf"],
             "container": dm["container"],
             "volume_ml": dm["volume_ml"],
-            "caffeine_mg": dm["caffeine_mg"],
+            "caffeine_mg": mg_val,
+            "caffeine_display": dm.get("caffeine_display") or (f"{mg_val}mg" if mg_val is not None else "함유 (mg 미공개)"),
+            "verify_tier": dm.get("verify_tier", "lab"),
             "night_tag": dm.get("night_tag"),
             "high_caffeine": high_caffeine,
-            "redbull_ratio": round(dm["caffeine_mg"] / 62.5, 2),
-            "hot6_ratio": round(dm["caffeine_mg"] / 60.0, 2),
+            "redbull_ratio": round(mg_val / 62.5, 2) if mg_val is not None else None,
+            "hot6_ratio": round(mg_val / 60.0, 2) if mg_val is not None else None,
+            "search_terms": search_terms,
             "primary_slug": pslug,
             "primary_question": q_lookup[pslug]["text"],
             "genrank_url": f"https://www.genrank.com/ko-kr/q/{pslug}",
@@ -419,7 +430,7 @@ def build() -> dict:
     print(f"빌드 완료: 질문 {len(questions_out)}개, 음료 {len(drinks_out)}종, 응답 {audit['total_responses']}편")
     print(f"  커피·카페·차({audit['coffee']['responses']}편): mg={audit['coffee']['mg']}, sleep={audit['coffee']['sleep']}, limit={audit['coffee']['limit']}, half_life={audit['coffee']['half_life']}")
     print(f"  에너지·피로({audit['energy']['responses']}편): mg={audit['energy']['mg']}, sleep={audit['energy']['sleep']}, limit={audit['energy']['limit']}, half_life={audit['energy']['half_life']}")
-    print(f"  야간·숨은카페인({audit['night']['responses']}편): mg={audit['night']['mg']}, 제로/초코 mg={audit['hidden_night']['mg']}/{audit['hidden_night']['responses']}, 휴식차 홍차함정={audit['relax_tea_black_trap']['black_tea_models']}/{audit['relax_tea_black_trap']['total_models']} ({audit['relax_tea_black_trap']['trap_model_label']})")
+    print(f"  야간·숨은카페인({audit['night']['responses']}편): mg={audit['night']['mg']}, 제로/초코 mg={audit['hidden_night']['mg']}/{audit['hidden_night']['responses']}, 휴식차 카페인오류/함정={audit['relax_tea_caffeine_trap']['flagged_models']}/{audit['relax_tea_caffeine_trap']['total_models']} ({', '.join(audit['relax_tea_caffeine_trap']['model_labels'])})")
     return payload
 
 
@@ -488,29 +499,44 @@ def write_index_html(payload: dict):
     <section class="hero" aria-label="침실 소등 무대와 취침 시각 설정">
       <div class="hero-header">
         <div class="hero-title-col">
-          <p class="eyebrow">GENRANK.COM · {week} 주 측정 · AI 6곳 답변 {audit["total_responses"]}편 실측</p>
-          <h1 class="hero-title">지금 마시면, 오늘 밤 불 끌 수 있을까요?</h1>
+          <p class="eyebrow">GENRANK.COM · {week} 주 측정 · AI 6곳 답변 {audit["total_responses"]}편 검증</p>
+          <h1 class="hero-title">AI가 추천한 이 음료, 오늘 밤 불 끌 수 있을까요?</h1>
         </div>
-        <p class="hero-sub">오후 카페 키오스크와 편의점 앞에서 엽니다. 잘 시각을 정하고 음료를 고르면, 취침 시점 체내 잔여 카페인에 따라 방의 불빛이 바뀝니다.</p>
+        <p class="hero-sub">AI가 ‘카페인 없다’·‘휴식용’·‘가성비’라 추천한 {len(drinks)}종의 실제 원재료·카페인과 취침 시 잔여량을 침실 불빛으로 검증합니다.</p>
+      </div>
+
+      <div class="ai-scene-bar" role="group" aria-label="GenRank AI 검증 대표 장면 3가지">
+        <button type="button" class="scene-tab is-active" data-scene-id="osulloc-moonwalk">
+          <span class="scene-k">01 AI 원재료 오류 · Gemini</span>
+          <strong>‘카페인 없다’던 오설록 달빛걷기 → 실제 후발효차(찻잎)</strong>
+        </button>
+        <button type="button" class="scene-tab" data-scene-id="lipton-yellow-blacktea">
+          <span class="scene-k">02 쇼핑 키워드 함정 · 네이버 AI탭</span>
+          <strong>‘휴식용차’ 1순위 립톤 → 경고 0글자, 실제 50mg 홍차</strong>
+        </button>
+        <button type="button" class="scene-tab" data-scene-id="mega-americano">
+          <span class="scene-k">03 AI 6곳 침묵 · 전원 추천</span>
+          <strong>메가커피 아메리카노 → mg 언급 0/6편, 실제 236mg</strong>
+        </button>
       </div>
 
       <figure class="cinema-frame" id="stage-shell">
         <canvas id="bedroom-canvas" class="bedroom-canvas" aria-label="침실 스탠드 조명과 밤하늘 창문 시뮬레이션"></canvas>
         <figcaption class="cinema-caption">
           <div class="stage-drink-row">
-            <img id="stage-drink-thumb" class="stage-thumb thumb-on" src="./img/cup-tall.webp" alt="메가MGC커피" width="48" height="48">
+            <img id="stage-drink-thumb" class="stage-thumb thumb-dim" src="./img/herbal-cup.webp" alt="오설록 달빛걷기" width="48" height="48">
             <div class="stage-drink-meta">
               <div class="meta-kicker-line">
-                <span id="stage-status-pill" class="status-word word-on">불 못 끔</span>
+                <span id="stage-status-pill" class="status-word word-dim">원재료 주의</span>
                 <span class="meta-sep" aria-hidden="true">/</span>
-                <span id="stage-drink-sub">23:30 잔량 83mg · 레드불 1.3캔 분량</span>
+                <span id="stage-drink-sub">Gemini “카페인 없는 허브티” → 실제 원재료: 제주산 후발효차(찻잎)</span>
               </div>
-              <strong id="stage-drink-name">메가MGC커피 · 아이스 아메리카노 (710mL)</strong>
+              <strong id="stage-drink-name">오설록 달빛걷기 · 블렌디드 후발효차 (티백 1잔)</strong>
             </div>
           </div>
           <div class="stage-cta-row">
             <button type="button" id="btn-tug-switch" class="btn-solid stage-btn">줄 당겨 불 끄기</button>
-            <button type="button" id="btn-stage-detail" class="btn-line stage-btn">곡선 · 알람 · 원문</button>
+            <button type="button" id="btn-stage-detail" class="btn-line stage-btn">원문 · 근거 · 곡선</button>
           </div>
         </figcaption>
       </figure>
@@ -580,6 +606,7 @@ def write_index_html(payload: dict):
                   <input id="teen-weight" type="number" min="25" max="110" value="60" aria-label="체중 kg">kg
                 </label>
               </div>
+              <p id="pregnant-note" class="pregnant-note" hidden>임신 중에는 카페인 대사가 성인 평균의 2~3배(10~15시간 이상) 느려지므로 보수적으로 반감기 10시간을 자동 적용합니다. 주수별 섭취는 전문의와 상의하세요.</p>
             </div>
           </details>
         </div>
@@ -676,9 +703,9 @@ def write_index_html(payload: dict):
 
       <div class="spread-figures">
         <div class="figure-col">
-          <div class="big-num num-accent">{audit["relax_tea_black_trap"]["black_tea_models"]}<span class="big-den">/{audit["relax_tea_black_trap"]["total_models"]}</span></div>
-          <div class="fig-title">‘휴식 차’ 질문의 홍차 추천 함정</div>
-          <p class="fig-desc">5개 AI는 무카페인 허브티를 권했지만, {html.escape(audit["relax_tea_black_trap"]["trap_model_label"])}만 쇼핑 키워드(‘휴식용차’) 때문에 카페인 45~50mg 홍차 2종을 경고 없이 1·2순위로 추천했습니다.</p>
+          <div class="big-num num-accent">{audit["relax_tea_caffeine_trap"]["flagged_models"]}<span class="big-den">/{audit["relax_tea_caffeine_trap"]["total_models"]}</span></div>
+          <div class="fig-title">‘휴식 차’ 질문의 카페인 오류·함정</div>
+          <p class="fig-desc">{html.escape(" · ".join(audit["relax_tea_caffeine_trap"]["model_labels"]))} 2곳이 카페인이 든 찻잎 차를 잘못 권했습니다. Gemini는 후발효차 ‘달빛걷기’를 무카페인이라 답했고, 네이버 AI탭은 쇼핑 키워드(‘휴식용차’) 때문에 홍차 2종을 경고 없이 1·2순위로 추천했습니다.</p>
         </div>
         <div class="figure-col">
           <div class="big-num num-accent">{audit["hidden_night"]["mg"]}<span class="big-den">/{audit["hidden_night"]["responses"]}</span></div>
@@ -688,7 +715,7 @@ def write_index_html(payload: dict):
         <div class="figure-col">
           <div class="big-num num-sage">+0<span class="big-den">분</span></div>
           <div class="fig-title">0mg 전환의 진짜 역할</div>
-          <p class="fig-desc">물·캐모마일·보리차·제로카페인은 카페인을 지워 주지는 못하지만, 수면 추가 지연을 0분으로 막고 갈증·긴장 완화를 돕습니다.</p>
+          <p class="fig-desc">물·캐모마일·보리차·제로카페인은 카페인을 지워 주지는 못하지만, 추가 지연을 0분으로 막고 갈증·긴장 완화를 돕습니다.</p>
         </div>
       </div>
 
@@ -724,7 +751,7 @@ def write_index_html(payload: dict):
 
     <footer class="site-footer">
       <p><strong>출처: <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com</a></strong> (측정 주 {week}, 방법론 {audit["methodology_version"]}) · 식품의약품안전처 카페인 일일 최대섭취권고량 및 각 브랜드 공식 영양성분표.</p>
-      <p class="disclaimer">안내: 반감기(평균 5시간, 개인차 3~7시간)와 취침 잔량 기준(25mg / 50mg)은 일반 성인 약동학 참고치이며 의학적 진단이 아닙니다. 매장별 원두 배합·샷 추가·얼음 양에 따라 실제 카페인은 달라질 수 있습니다. 입력한 음료 기록은 브라우저 안에만 저장되며 서버로 보내지 않습니다.</p>
+      <p class="disclaimer">안내: 성인 평균 반감기(5시간, 개인차 3~7시간 · 임신 중 10~15시간+)와 25mg/50mg 구간은 이해를 돕기 위한 본 서비스 자체 참고선이며 의학적 진단이나 수면 시각 보장이 아닙니다. 매장별 원두 배합·샷 추가·얼음 양에 따라 실제 카페인은 달라질 수 있으며, mg 미공개 제품은 원재료표만 표기합니다. 입력한 음료 기록은 브라우저 안에만 저장됩니다.</p>
     </footer>
   </main>
 
@@ -784,7 +811,7 @@ def write_question_page(q: dict, payload: dict):
     )
     drink_cards = "".join(
         f'<li><a href="../../drink/{d["id"]}/"><strong>{html.escape(d["brand"])}</strong> '
-        f'{html.escape(d["menu"])}</a> — {d["caffeine_mg"]}mg '
+        f'{html.escape(d["menu"])}</a> — {html.escape(d["caffeine_display"])} '
         f'(23:30 취침 마감 {calc_cutoff_str(d["caffeine_mg"])}, AI {d["models_count"]}/6 추천)</li>'
         for d in matched_drinks
     ) or "<li>이 질문의 브랜드는 메인 진열대에서 다른 음료와 함께 비교할 수 있습니다.</li>"
@@ -865,15 +892,16 @@ def write_drink_page(d: dict, payload: dict):
             f'<a href="{d["quote_genrank_url"]}" target="_blank" rel="noopener">GenRank.com 질문 원문 ↗</a></cite></blockquote>'
         )
 
+    ratio_txt = f" (레드불 {d['redbull_ratio']}캔, 핫식스 {d['hot6_ratio']}캔 분량)" if d["caffeine_mg"] is not None else " (공식 원재료표 기준 찻잎 함유 · mg 미공개)"
     page = f"""<!doctype html>
 <html lang="ko">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{html.escape(d["brand"])} {html.escape(d["menu"])} 카페인 {d["caffeine_mg"]}mg — 불 꺼질 시간</title>
-  <meta name="description" content="{html.escape(d['brand'])} {html.escape(d['menu'])} 카페인 {d['caffeine_mg']}mg({d['volume_ml']}mL). 23:30 취침 기준 마감 시각은 {calc_cutoff_str(d['caffeine_mg'])}입니다. 출처: GenRank.com">
-  <meta property="og:title" content="{html.escape(d['brand'])} 카페인 {d['caffeine_mg']}mg — 불 꺼질 시간">
-  <meta property="og:description" content="23:30 취침 기준 마감 시각 {calc_cutoff_str(d['caffeine_mg'])} · 레드불 {d['redbull_ratio']}캔 분량 · AI {d['models_count']}/6 추천">
+  <title>{html.escape(d["brand"])} {html.escape(d["menu"])} 카페인 {html.escape(d["caffeine_display"])} — 불 꺼질 시간</title>
+  <meta name="description" content="{html.escape(d['brand'])} {html.escape(d['menu'])} 카페인 {html.escape(d['caffeine_display'])}({d['volume_ml']}mL). 23:30 취침 기준 마감 시각은 {calc_cutoff_str(d['caffeine_mg'])}입니다. 출처: GenRank.com">
+  <meta property="og:title" content="{html.escape(d['brand'])} 카페인 {html.escape(d['caffeine_display'])} — 불 꺼질 시간">
+  <meta property="og:description" content="23:30 취침 기준 마감 시각 {calc_cutoff_str(d['caffeine_mg'])} · AI {d['models_count']}/6 추천">
   <meta property="og:image" content="../../og.png">
   <link rel="icon" type="image/svg+xml" href="../../icon.svg">
   <link rel="stylesheet" href="../../style.css">
@@ -888,7 +916,7 @@ def write_drink_page(d: dict, payload: dict):
   <main class="wrap main-col static-page">
     <p class="eyebrow">출처: <a href="{d['genrank_url']}" target="_blank" rel="noopener">GenRank.com</a> · 측정 주 {week} · AI {d['models_count']}/6 추천</p>
     <h1 class="hero-title">{html.escape(d["brand"])}</h1>
-    <p class="hero-sub">{html.escape(d["menu"])} · 카페인 <strong>{d["caffeine_mg"]}mg</strong> (레드불 {d["redbull_ratio"]}캔, 핫식스 {d["hot6_ratio"]}캔 분량)</p>
+    <p class="hero-sub">{html.escape(d["menu"])} · 카페인 <strong>{html.escape(d["caffeine_display"])}</strong>{ratio_txt}</p>
 
     <section class="static-card">
       <h2>취침 시각별 마지막 마감 시각 (잔량 25mg 미만 기준)</h2>
