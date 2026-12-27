@@ -206,19 +206,23 @@
       ctx.fillStyle =
         curStatus === "off" ? "#7eb8a0" : curStatus === "dim" ? "#dfa554" : "#d4694a";
       const tag = curUnknownMg
-        ? `${curBedStr}  CAUTION · TEA LEAF (mg 미공개)`
+        ? w < 440
+          ? `${curBedStr}  CAUTION · TEA LEAF`
+          : `${curBedStr}  CAUTION · TEA LEAF (mg 미공개)`
         : curStatus === "off"
         ? `${curBedStr}  LIGHTS OUT · ${Math.round(curRemMg)}mg`
         : curStatus === "dim"
         ? `${curBedStr}  DIMMED · ${Math.round(curRemMg)}mg`
         : `${curBedStr}  AWAKE · ${Math.round(curRemMg)}mg`;
-      ctx.fillText(tag, 20, h - 16);
+      ctx.fillText(tag, 16, h - 16);
 
-      ctx.font = "500 11px sans-serif";
-      ctx.fillStyle = "rgba(242, 237, 228, 0.72)";
-      ctx.textAlign = "right";
-      ctx.fillText(curStatus === "off" ? "줄 눌러 다시 비교" : "램프 줄 눌러 불 끄기", w - 20, h - 16);
-      ctx.textAlign = "left";
+      if (w >= 440) {
+        ctx.font = "500 11px sans-serif";
+        ctx.fillStyle = "rgba(242, 237, 228, 0.72)";
+        ctx.textAlign = "right";
+        ctx.fillText(curStatus === "off" ? "줄 눌러 다시 비교" : "램프 줄 눌러 불 끄기", w - 16, h - 16);
+        ctx.textAlign = "left";
+      }
     }
 
     let rafId = 0;

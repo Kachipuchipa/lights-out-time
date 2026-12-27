@@ -510,7 +510,8 @@ def write_index_html(payload: dict):
       <div class="ai-ticker-bar" id="ai-ticker-bar" aria-label="AI 답변 오표기 및 침묵 실측 사례">
         <div class="ticker-badge" title="GenRank 2026-12-20 주 답변 중 실제 성분과 다르거나 누락된 6건">
           <span class="ticker-dot" aria-hidden="true"></span>
-          <span class="ticker-label">AI 오표기·침묵 실측 6건</span>
+          <span class="ticker-label ticker-label-full">AI 오표기·침묵 실측 6건</span>
+          <span class="ticker-label ticker-label-short" aria-hidden="true">AI 실측 6건</span>
         </div>
         <div class="ticker-viewport" id="ticker-viewport">
           <div class="ticker-track" id="ticker-track">
