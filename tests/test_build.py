@@ -32,13 +32,15 @@ class TestCaffeineBuild(unittest.TestCase):
         self.assertEqual(audit["relax_tea_caffeine_trap"]["flagged_models"], 2)
         self.assertIn("Gemini", audit["relax_tea_caffeine_trap"]["model_labels"])
         self.assertIn("네이버 AI탭", audit["relax_tea_caffeine_trap"]["model_labels"])
-        self.assertEqual(len(self.data["drinks"]), 37)
+        self.assertEqual(len(self.data["drinks"]), 39)
 
         # Verify nickname search aliases exist for common Korean nicknames
         by_id = {d["id"]: d for d in self.data["drinks"]}
         self.assertIn("메가커피", by_id["mega-americano"]["search_terms"])
         self.assertIn("스벅", by_id["starbucks-americano"]["search_terms"])
         self.assertIsNone(by_id["osulloc-moonwalk"]["caffeine_mg"])
+        self.assertIsNone(by_id["kusmi-boost"]["caffeine_mg"])
+        self.assertEqual(by_id["boseong-zero-icetea"]["caffeine_mg"], 20)
         self.assertEqual(by_id["paik-americano"]["caffeine_mg"], 166)
         self.assertEqual(by_id["compose-americano"]["caffeine_mg"], 186)
 

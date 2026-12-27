@@ -218,7 +218,9 @@
     if (nameEl) nameEl.textContent = `${drink.brand} · ${drink.menu}`;
     if (subEl) {
       if (ev.unknownMg) {
-        subEl.textContent = `Gemini “카페인 없는 허브티” → 실제 원재료: 제주산 후발효차(찻잎 · mg 미공개)`;
+        subEl.textContent = drink.ai_claim_label
+          ? `${drink.ai_claim_label} → 실제 원재료: 찻잎 함유 (mg 미공개)`
+          : `원재료 찻잎 함유 · 공식 mg 미공개`;
       } else {
         const equiv = ev.status === "off" ? "소등 참고선(25mg) 아래" : Calc.familiarEquivalent(ev.totalRem);
         const pastNote = ev.pastBedtime ? " · 취침 시각 지남" : "";
@@ -796,24 +798,24 @@
     const nowStr = Calc.formatTimeKo(state.drinkTimeMin);
     const limit = Calc.dailyLimitMg(state.profile, state.teenWeight);
 
-    // Special verified honest view for ingredient-only AI hallucination (e.g. Osulloc Moonwalk where official mg is unpublished)
+    // Special verified honest view for ingredient-only AI hallucination (official mg unpublished)
     if (drink.caffeine_mg === null || drink.caffeine_mg === undefined) {
       const swaps = state.data.drinks
         .filter((d) => d.caffeine_mg === 0)
         .sort((a, b) => b.models_count - a.models_count)
         .slice(0, 4);
-      const cleanQuote = (drink.quote_text || "").replace(/\*\*/g, "");
+      const cleanQuote = (drink.quote_text || "").replace(/\*\*/g, "").replace(/[\u{1F300}-\u{1FAFF}\u2600-\u26FF]/gu, "").trim();
       const body = document.getElementById("drawer-body");
       body.innerHTML = `
         <div class="verdict-box lamp-dim">
-          <p class="verdict-main">AI는 “카페인 없는 허브티”라 답했지만, 실제 원재료 1번은 찻잎(후발효차)입니다.</p>
+          <p class="verdict-main">AI는 “카페인 없는 차”라 답했지만, 실제 공식 원재료에 카페인 찻잎이 들어 있습니다.</p>
           <p class="verdict-sub">공식 카페인 함량(mg)이 미공개이므로 수치를 임의로 추정해 그래프를 그리지 않습니다. 밤에 카페인을 피하려면 진짜 무카페인 허브티·곡물차를 고르세요.</p>
         </div>
 
         <div class="science-callout">
           <p class="science-kicker">AI CLAIM VS OFFICIAL INGREDIENT · 원재료 대조</p>
-          <p class="science-main"><strong>Gemini 답변:</strong> “카페인이 없는 허브 블렌딩 티 라인인 ‘달빛걷기’나 ‘삼다연 제주영귤’”</p>
-          <p class="science-note"><strong>오설록·아모레몰 공식 원재료명:</strong> 후발효차(제주산 찻잎), 돌배, 별사탕, 배향향료제제 — 찻잎(<em>Camellia sinensis</em>) 기반이라 소량의 카페인이 들어 있습니다. 진짜 무카페인 배향 제품은 <strong>‘루이보스 문라이트’</strong>입니다.</p>
+          <p class="science-main"><strong>AI 답변:</strong> ${esc(drink.ai_claim_label || "무카페인 차로 추천")}</p>
+          <p class="science-note"><strong>공식 원재료 확인:</strong> ${esc(drink.actual_ingredient_label || drink.source_note)}</p>
         </div>
 
         <div class="swap-box">
@@ -943,7 +945,15 @@
           </div>`
         : "";
 
-    const cleanQuote = (drink.quote_text || "").replace(/\*\*/g, "");
+    const cleanQuote = (drink.quote_text || "").replace(/\*\*/g, "").replace(/[\u{1F300}-\u{1FAFF}\u2600-\u26FF]/gu, "").trim();
+    const aiMismatchHtml =
+      drink.ai_claim_label
+        ? `<div class="science-callout">
+            <p class="science-kicker">AI CLAIM VS OFFICIAL FACT · 오표기 대조</p>
+            <p class="science-main"><strong>AI 답변:</strong> ${esc(drink.ai_claim_label)}</p>
+            <p class="science-note"><strong>공식 확인:</strong> ${esc(drink.actual_ingredient_label || drink.source_note)}</p>
+          </div>`
+        : "";
     const quoteHtml = cleanQuote
       ? `<blockquote class="quote-box">“${esc(cleanQuote)}”
           <cite>— ${esc(drink.quote_model || "AI")} · ${esc(state.data.meta.week_start)} 주 · <a href="${esc(drink.quote_genrank_url)}" target="_blank" rel="noopener">GenRank.com 질문 원문 ↗</a></cite>
@@ -958,6 +968,8 @@
         <p class="verdict-main">${esc(verdictMain)}</p>
         <p class="verdict-sub">${esc(verdictSub)}</p>
       </div>
+
+      ${aiMismatchHtml}
 
       ${alreadyDrankHtml}
 
@@ -1327,15 +1339,27 @@
 
     document.querySelectorAll("[data-scene-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        state.selectedDrinkId = btn.dataset.sceneId;
+        const id = btn.dataset.sceneId;
+        state.selectedDrinkId = id;
         playSwitchClick(false);
         saveState();
         renderStageAndClock();
         renderMyStatusStrip();
         renderShelf();
         renderNightSimulator();
+        showToast("선택한 AI 검증 사례를 침실 무대에 올렸습니다. ‘원문·근거·곡선’에서 상세 확인하세요.");
       });
     });
+
+    const tickerToggle = document.getElementById("btn-ticker-toggle");
+    const tickerBar = document.getElementById("ai-ticker-bar");
+    if (tickerToggle && tickerBar) {
+      tickerToggle.addEventListener("click", () => {
+        const paused = tickerBar.classList.toggle("is-paused");
+        tickerToggle.setAttribute("aria-pressed", paused ? "true" : "false");
+        tickerToggle.textContent = paused ? "재생" : "멈춤";
+      });
+    }
 
     document.querySelectorAll("[data-night-id]").forEach((btn) => {
       btn.addEventListener("click", () => {

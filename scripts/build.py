@@ -325,6 +325,8 @@ def build() -> dict:
             "caffeine_display": dm.get("caffeine_display") or (f"{mg_val}mg" if mg_val is not None else "함유 (mg 미공개)"),
             "verify_tier": dm.get("verify_tier", "lab"),
             "night_tag": dm.get("night_tag"),
+            "ai_claim_label": dm.get("ai_claim_label"),
+            "actual_ingredient_label": dm.get("actual_ingredient_label"),
             "high_caffeine": high_caffeine,
             "redbull_ratio": round(mg_val / 62.5, 2) if mg_val is not None else None,
             "hot6_ratio": round(mg_val / 60.0, 2) if mg_val is not None else None,
@@ -505,19 +507,89 @@ def write_index_html(payload: dict):
         <p class="hero-sub">AI가 ‘카페인 없다’·‘휴식용’·‘가성비’라 추천한 {len(drinks)}종의 실제 원재료·카페인과 취침 시 잔여량을 침실 불빛으로 검증합니다.</p>
       </div>
 
-      <div class="ai-scene-bar" role="group" aria-label="GenRank AI 검증 대표 장면 3가지">
-        <button type="button" class="scene-tab is-active" data-scene-id="osulloc-moonwalk">
-          <span class="scene-k">01 AI 원재료 오류 · Gemini</span>
-          <strong>‘카페인 없다’던 오설록 달빛걷기 → 실제 후발효차(찻잎)</strong>
-        </button>
-        <button type="button" class="scene-tab" data-scene-id="lipton-yellow-blacktea">
-          <span class="scene-k">02 쇼핑 키워드 함정 · 네이버 AI탭</span>
-          <strong>‘휴식용차’ 1순위 립톤 → 경고 0글자, 실제 50mg 홍차</strong>
-        </button>
-        <button type="button" class="scene-tab" data-scene-id="mega-americano">
-          <span class="scene-k">03 AI 6곳 침묵 · 전원 추천</span>
-          <strong>메가커피 아메리카노 → mg 언급 0/6편, 실제 236mg</strong>
-        </button>
+      <div class="ai-ticker-bar" id="ai-ticker-bar" aria-label="AI 답변 오표기 및 침묵 실측 사례">
+        <div class="ticker-badge" title="GenRank 2026-12-20 주 답변 중 실제 성분과 다르거나 누락된 6건">
+          <span class="ticker-dot" aria-hidden="true"></span>
+          <span class="ticker-label">AI 오표기·침묵 실측 6건</span>
+        </div>
+        <div class="ticker-viewport" id="ticker-viewport">
+          <div class="ticker-track" id="ticker-track">
+            <button type="button" class="ticker-item is-active" data-scene-id="osulloc-moonwalk">
+              <span class="tk-src">Gemini</span>
+              <span class="tk-claim">“카페인 없는 달빛걷기”</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">실제 후발효차(찻잎)</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="kusmi-boost">
+              <span class="tk-src">Gemini</span>
+              <span class="tk-claim">“카페인 없는 쿠스미티 부스트”</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">실제 마테·녹차 각성 차</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="boseong-zero-icetea">
+              <span class="tk-src">Gemini</span>
+              <span class="tk-claim">“카페인 없이 보성홍차 제로”</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">실제 홍차엽 약 20mg</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="lipton-yellow-blacktea">
+              <span class="tk-src">네이버 AI탭</span>
+              <span class="tk-claim">“휴식용차 1순위 립톤 홍차”</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">경고 0글자 · 실제 약 50mg</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="hot6-theking">
+              <span class="tk-src">네이버 AI탭</span>
+              <span class="tk-claim">‘저카페인 에너지’에 핫식스더킹</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">함량 미표기 · 실제 100mg</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="mega-americano">
+              <span class="tk-src">AI 6곳 전원</span>
+              <span class="tk-claim">메가커피 mg 언급 0/6편</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">실제 236mg (레드불 3.8캔)</strong>
+            </button>
+            <!-- Seamless loop duplicate (aria-hidden) -->
+            <button type="button" class="ticker-item" data-scene-id="osulloc-moonwalk" aria-hidden="true" tabindex="-1">
+              <span class="tk-src">Gemini</span>
+              <span class="tk-claim">“카페인 없는 달빛걷기”</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">실제 후발효차(찻잎)</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="kusmi-boost" aria-hidden="true" tabindex="-1">
+              <span class="tk-src">Gemini</span>
+              <span class="tk-claim">“카페인 없는 쿠스미티 부스트”</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">실제 마테·녹차 각성 차</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="boseong-zero-icetea" aria-hidden="true" tabindex="-1">
+              <span class="tk-src">Gemini</span>
+              <span class="tk-claim">“카페인 없이 보성홍차 제로”</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">실제 홍차엽 약 20mg</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="lipton-yellow-blacktea" aria-hidden="true" tabindex="-1">
+              <span class="tk-src">네이버 AI탭</span>
+              <span class="tk-claim">“휴식용차 1순위 립톤 홍차”</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">경고 0글자 · 실제 약 50mg</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="hot6-theking" aria-hidden="true" tabindex="-1">
+              <span class="tk-src">네이버 AI탭</span>
+              <span class="tk-claim">‘저카페인 에너지’에 핫식스더킹</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">함량 미표기 · 실제 100mg</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="mega-americano" aria-hidden="true" tabindex="-1">
+              <span class="tk-src">AI 6곳 전원</span>
+              <span class="tk-claim">메가커피 mg 언급 0/6편</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">실제 236mg (레드불 3.8캔)</strong>
+            </button>
+          </div>
+        </div>
+        <button type="button" class="ticker-ctrl" id="btn-ticker-toggle" aria-pressed="false" title="흐름 멈추기/다시 재생">멈춤</button>
       </div>
 
       <figure class="cinema-frame" id="stage-shell">
