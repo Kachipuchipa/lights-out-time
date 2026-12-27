@@ -15,38 +15,63 @@ class TestCaffeineBuild(unittest.TestCase):
 
     def test_counts_and_exact_audit(self):
         audit = self.data["audit"]
-        self.assertEqual(audit["total_questions"], 20)
-        self.assertEqual(audit["total_responses"], 120)
+        self.assertEqual(audit["total_questions"], 25)
+        self.assertEqual(audit["total_responses"], 150)
         self.assertEqual(audit["coffee"]["responses"], 48)
         self.assertEqual(audit["coffee"]["mg"], 0)
         self.assertEqual(audit["coffee"]["caffeine_word"], 18)
         self.assertEqual(audit["coffee"]["half_life"], 0)
         self.assertEqual(audit["energy"]["responses"], 36)
-        # Strict caffeine-context mg regex excludes '아미노산 7200mg'
         self.assertEqual(audit["energy"]["mg"], 21)
         self.assertEqual(audit["energy"]["limit"], 13)
         self.assertEqual(audit["energy"]["half_life"], 0)
-        self.assertEqual(audit["night"]["responses"], 36)
+        self.assertEqual(audit["night"]["responses"], 48)
         self.assertEqual(audit["night"]["half_life"], 0)
+        self.assertEqual(audit["otc"]["responses"], 18)
+        self.assertEqual(audit["otc"]["half_life"], 0)
         self.assertEqual(audit["hidden_night"]["responses"], 18)
         self.assertEqual(audit["hidden_night"]["mg"], 0)
+        self.assertEqual(audit["kombucha_caffeine_mentions"], 0)
         self.assertEqual(audit["relax_tea_audit"]["mislabelled_models"], ["Gemini"])
         self.assertEqual(audit["relax_tea_audit"]["unwarned_black_models"], ["네이버 AI탭"])
-        self.assertEqual(len(self.data["drinks"]), 39)
+        self.assertEqual(audit["panpyrin_fake_name_models"], ["구글 AI 개요"])
+        self.assertEqual(audit["moonwalk_contradiction_models"], ["Gemini"])
+        self.assertEqual(len(self.data["drinks"]), 47)
+        self.assertEqual(len(self.data["ai_scenes"]), 5)
 
         by_id = {d["id"]: d for d in self.data["drinks"]}
         self.assertIn("메가커피", by_id["mega-americano"]["search_terms"])
         self.assertIn("스벅", by_id["starbucks-americano"]["search_terms"])
         self.assertIsNone(by_id["osulloc-moonwalk"]["caffeine_mg"])
         self.assertIsNone(by_id["kusmi-boost"]["caffeine_mg"])
+        self.assertIsNone(by_id["kusmi-sweet-love"]["caffeine_mg"])
+        self.assertIsNone(by_id["teagrace-green-mate"]["caffeine_mg"])
         self.assertEqual(by_id["boseong-zero-icetea"]["caffeine_mg"], 20)
         self.assertEqual(by_id["paik-americano"]["caffeine_mg"], 166)
         self.assertEqual(by_id["compose-americano"]["caffeine_mg"], 186)
         self.assertEqual(by_id["theventi-americano"]["caffeine_mg"], 168)
         self.assertEqual(by_id["theventi-decaf"]["caffeine_mg"], 9)
         self.assertEqual(by_id["mammoth-americano"]["caffeine_mg"], 243)
-        # Unverified items must NOT default to "lab"
+        self.assertEqual(by_id["pancold-s"]["caffeine_mg"], 30)
+        self.assertEqual(by_id["panpyrin-q"]["caffeine_mg"], 30)
+        self.assertEqual(by_id["coldaewon-coldq"]["caffeine_mg"], 25)
+        self.assertEqual(by_id["geworin-tab"]["caffeine_mg"], 50)
+        self.assertEqual(by_id["tylenol-500"]["caffeine_mg"], 0)
+        self.assertTrue(by_id["pancold-s"]["is_medicine"])
         self.assertEqual(by_id["twosome-americano"]["verify_tier"], "unverified")
+
+    def test_api_driven_ai_scenes_have_interactive_switches_and_citations(self):
+        scenes = {s["id"]: s for s in self.data["ai_scenes"]}
+        for sid in ("scene-relax", "scene-digest", "scene-zero", "scene-otc", "scene-coffee"):
+            self.assertIn(sid, scenes)
+            sc = scenes[sid]
+            switches = [t for ex in sc["excerpts"] for t in ex["tokens"] if t.get("drink_id")]
+            self.assertGreaterEqual(len(switches), 2, f"{sid} 스위치 부족")
+        # Citations verified from GenRank API JSON
+        digest_cits = [ex.get("citation_title") for ex in scenes["scene-digest"]["excerpts"] if ex.get("citation_title")]
+        self.assertTrue(any("오렌지 그린 마테" in c for c in digest_cits))
+        relax_cits = [ex.get("citation_title") for ex in scenes["scene-relax"]["excerpts"] if ex.get("citation_title")]
+        self.assertTrue(any("립톤 휴식용차" in c for c in relax_cits))
 
     def test_verbatim_quotes_exist_in_raw_cache(self):
         for d in self.data["drinks"]:
@@ -65,11 +90,10 @@ class TestCaffeineBuild(unittest.TestCase):
             "og.png", "icon.svg", "robots.txt", "sitemap.xml",
             "fonts/GowunBatang-Bold.woff2", "fonts/GowunBatang-Regular.woff2",
             "img/room-lit.webp", "img/room-off.webp", "img/cup-tall.webp",
-            "img/soda-can.webp", "img/dark-choc.webp", "img/herbal-cup.webp",
+            "img/soda-can.webp", "img/dark-choc.webp", "img/herbal-cup.webp", "img/bottle.webp",
         ):
             self.assertTrue((SITE / fname).exists(), f"누락 파일: {fname}")
 
-        # Lightweight subsetted WOFF2 fonts (< 300KB each instead of 16.6MB TTF)
         self.assertLess((SITE / "fonts" / "GowunBatang-Bold.woff2").stat().st_size, 300_000)
         self.assertLess((SITE / "fonts" / "GowunBatang-Regular.woff2").stat().st_size, 300_000)
 
@@ -79,7 +103,7 @@ class TestCaffeineBuild(unittest.TestCase):
             self.assertIn(q["genrank_url"], p.read_text(encoding="utf-8"))
         for d in self.data["drinks"]:
             p = SITE / "drink" / d["id"] / "index.html"
-            self.assertTrue(p.exists(), f"음료 페이지 누락: {p}")
+            self.assertTrue(p.exists(), f"품목 페이지 누락: {p}")
             html_txt = p.read_text(encoding="utf-8")
             self.assertIn(d["genrank_url"], html_txt)
             self.assertIn(d["caffeine_display"], html_txt)

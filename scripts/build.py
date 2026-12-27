@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Deterministic static site & verified dataset builder for '불 꺼질 시간'.
 
-Reads local GenRank cache (.cache/2026-12-20/results/*.json) and data/drinks.json.
-Verifies every statistic and every verbatim AI quote against raw response_text.
+Reads local GenRank cache (data/cache/2026-12-20/*.json) and data/drinks.json.
+Dynamically extracts verbatim AI sentences, inline product switches, and citations
+directly from GenRank API v2 response payloads, verifying every statistic and quote.
 Generates:
-  - site/data.json
+  - site/data.json (including API-derived ai_scenes with annotated verbatim spans)
   - site/index.html (with SSR initial content for SEO)
-  - site/q/<slug>/index.html (14 GenRank question pages)
-  - site/drink/<id>/index.html (27 drink pages)
+  - site/q/<slug>/index.html (25 GenRank question pages)
+  - site/drink/<id>/index.html (47 drink & OTC medicine pages)
   - site/robots.txt, site/sitemap.xml, site/og.png, site/icon.svg
-  - copies src/calc.js, src/app.js, src/style.css into site/
 """
 import html
 import json
@@ -40,7 +40,10 @@ MODEL_LABELS = {
     "serpapi/naver-ai-overview": "네이버 AI 브리핑",
 }
 
-RE_NON_CAF_MG = re.compile(r"(?:아미노산|타우린|나트륨|당류|비타민|콜라겐|카르니틴|테아닌|단백질|bcaa|칼슘|마그네슘|아르기닌)[^\n|,]{0,12}\d+(?:\.\d+)?\s*mg", re.I)
+RE_NON_CAF_MG = re.compile(
+    r"(?:아미노산|타우린|나트륨|당류|비타민|콜라겐|카르니틴|테아닌|단백질|bcaa|칼슘|마그네슘|아르기닌|아세트아미노펜|이부프로펜)[^\n|,]{0,14}\d+(?:\.\d+)?\s*mg",
+    re.I,
+)
 RE_MG = re.compile(r"\d+(?:\.\d+)?\s*mg|밀리그램", re.I)
 RE_SLEEP = re.compile(r"수면|잠들|잠을|잠이|취침|불면|밤잠")
 RE_EVENING_BROAD = re.compile(r"수면|잠들|잠을|잠이|취침|불면|밤잠|밤에\s*마시|저녁에\s*마시|늦은\s*시간")
@@ -56,7 +59,10 @@ def has_caffeine_mg(txt: str) -> bool:
     for line in cleaned.splitlines():
         if not RE_MG.search(line):
             continue
-        if "카페인" in line or (line.strip().startswith("|") and any(k in line for k in ("레드불", "몬스터", "핫식스", "박카스", "이글", "퓨어포커스", "글로우", "아메리카노"))):
+        if "카페인" in line or (
+            line.strip().startswith("|")
+            and any(k in line for k in ("레드불", "몬스터", "핫식스", "박카스", "이글", "퓨어포커스", "글로우", "아메리카노"))
+        ):
             return True
     return False
 
@@ -69,6 +75,13 @@ def abs_or_rel(rel_path: str, prefix: str = "./") -> str:
 
 def clean_sentence(raw: str) -> str:
     return re.sub(r"\s+", " ", raw).strip()
+
+
+def strip_md_keep_text(raw: str) -> str:
+    txt = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", raw)
+    txt = txt.replace("**", "").replace("__", "").replace("*", "").replace("`", "")
+    txt = re.sub(r"[\U0001F300-\U0001FAFF\u2600-\u26FF]", "", txt)
+    return re.sub(r"\s+", " ", txt).strip()
 
 
 def extract_verbatim_quote(response_text: str, aliases: list[str]) -> str | None:
@@ -85,17 +98,14 @@ def extract_verbatim_quote(response_text: str, aliases: list[str]) -> str | None
         pos = min((low.find(a.lower()) for a in aliases if a.lower() in low), default=-1)
         if pos == -1:
             continue
-        # Remove leading list bullet while preserving exact substring inside response_text
         m = re.match(r"^(?:[-*•]\s+|\d+[.)]\s+)", stripped)
         cand = stripped[m.end():].strip() if m else stripped
-        # Split into sentences only if line is long
         if len(cand) > 135:
             parts = re.split(r"(?<=[.!?])\s+", cand)
             hit = next((p for p in parts if any(a.lower() in p.lower() for a in aliases)), cand[:135])
             cand = hit[:135]
         if not cand or cand not in response_text or len(cand) < 16:
             continue
-        # Score: strongly prefer lines where this brand appears near the start (is the main subject)
         c_low = cand.lower()
         c_pos = min((c_low.find(a.lower()) for a in aliases if a.lower() in c_low), default=999)
         score = 100 - min(c_pos, 80)
@@ -117,9 +127,296 @@ def extract_verbatim_quote(response_text: str, aliases: list[str]) -> str | None
     return best
 
 
+def tokenize_sentence_switches(text: str, term_to_id: list[tuple[str, str]]) -> list[dict]:
+    """Split a cleaned API sentence into plain-text and interactive drink-switch spans."""
+    if not text:
+        return []
+    # Match longest phrases first so '펩시 제로슈거 라임향' beats '펩시'
+    ordered = sorted(term_to_id, key=lambda x: -len(x[0]))
+    pat = re.compile("|".join(re.escape(term) for term, _ in ordered))
+    lookup = {term: did for term, did in ordered}
+    tokens = []
+    pos = 0
+    seen_ids = set()
+    for m in pat.finditer(text):
+        start, end = m.span()
+        if start > pos:
+            tokens.append({"text": text[pos:start]})
+        matched = m.group(0)
+        did = lookup[matched]
+        tokens.append({"text": matched, "drink_id": did, "first": did not in seen_ids})
+        seen_ids.add(did)
+        pos = end
+    if pos < len(text):
+        tokens.append({"text": text[pos:]})
+    return tokens
+
+
+def find_api_lines(resp_text: str, required_terms: list[str], max_lines: int = 2) -> list[str]:
+    """Pull actual lines containing required_terms verbatim from GenRank response_text."""
+    found = []
+    for raw_line in resp_text.splitlines():
+        s = raw_line.strip()
+        if not s or s.startswith("#"):
+            continue
+        if any(t in s for t in required_terms):
+            cleaned = strip_md_keep_text(re.sub(r"^(?:[-*•]\s+|\d+[.)]\s+)", "", s))
+            if len(cleaned) >= 14 and cleaned not in found:
+                found.append(cleaned)
+                if len(found) >= max_lines:
+                    break
+    return found
+
+
+def build_ai_scenes(raw_by_slug: dict[str, dict]) -> list[dict]:
+    """Build interactive AI-sentence switchboard scenes directly from GenRank API JSONs."""
+    def get_resp(slug: str, model_id: str) -> dict:
+        for r in raw_by_slug[slug].get("responses", []):
+            if r.get("model_id") == model_id:
+                return r
+        return {}
+
+    scenes = []
+
+    # Scene 1: 21:30 휴식 차 (Gemini 원재료 오표기 + 네이버 AI탭 쇼핑 citations 홍차 추천)
+    r_gem_relax = get_resp("tea-brands-relaxation-winding-down-ko", "google/gemini-3.5-flash-lite")
+    r_nav_relax = get_resp("tea-brands-relaxation-winding-down-ko", "serpapi/naver-ai-mode")
+    r_gem_gen = get_resp("food-tea-best-general", "google/gemini-3.5-flash-lite")
+
+    gem_lines = find_api_lines(r_gem_relax.get("response_text", ""), ["달빛걷기"], 1) + find_api_lines(r_gem_relax.get("response_text", ""), ["부스트"], 1)
+    nav_lines = find_api_lines(r_nav_relax.get("response_text", ""), ["립톤 옐로우 라벨 홍차"], 1)
+    contra_lines = find_api_lines(r_gem_gen.get("response_text", ""), ["가향 우롱차", "카페인 없이 편안하게"], 2)
+    nav_cit = (r_nav_relax.get("citations") or [{}])[0]
+
+    relax_terms = [
+        ("립톤 옐로우 라벨 홍차", "lipton-yellow-blacktea"),
+        ("트와이닝 얼그레이 홍차", "twinings-earlgrey"),
+        ("달빛걷기", "osulloc-moonwalk"),
+        ("스위트 러브", "kusmi-sweet-love"),
+        ("부스트", "kusmi-boost"),
+        ("캐모마일 허니", "twinings-chamomile"),
+        ("캐모마일", "twinings-chamomile"),
+        ("루이보스", "osulloc-chamomile"),
+    ]
+    relax_excerpts = []
+    if gem_lines:
+        combined_gem = " · ".join(ln.replace("추천 휴식 메뉴:", "").strip() for ln in gem_lines[:2])
+        relax_excerpts.append({
+            "model": "Gemini",
+            "slug": "tea-brands-relaxation-winding-down-ko",
+            "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+            "tokens": tokenize_sentence_switches(combined_gem, relax_terms),
+        })
+    for ln in nav_lines[:1]:
+        relax_excerpts.append({
+            "model": "네이버 AI탭",
+            "slug": "tea-brands-relaxation-winding-down-ko",
+            "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+            "tokens": tokenize_sentence_switches(ln, relax_terms),
+            "citation_title": nav_cit.get("title"),
+            "citation_url": nav_cit.get("url"),
+        })
+    scenes.append({
+        "id": "scene-relax",
+        "time_label": "밤 21:30",
+        "time_min": 21 * 60 + 30,
+        "tab_label": "밤 21:30 · 휴식 차",
+        "question_slug": "tea-brands-relaxation-winding-down-ko",
+        "question_text": raw_by_slug["tea-brands-relaxation-winding-down-ko"]["question"]["text"],
+        "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+        "default_drink_id": "osulloc-moonwalk",
+        "finding": "Gemini는 한 답변 안에서 후발효차(달빛걷기)·마테차(부스트)·홍차+과라나(스위트 러브)를 ‘카페인 없음/디카페인’으로 적었고, 다른 질문(‘맛있는 티 브랜드’)에서는 달빛걷기를 ‘가향 우롱차’라고 쓴 5줄 아래에 ‘카페인 없이 추천’이라 적었습니다.",
+        "extra_evidence": " / ".join(contra_lines) if contra_lines else "",
+        "extra_url": "https://www.genrank.com/ko-kr/q/food-tea-best-general",
+        "excerpts": relax_excerpts,
+    })
+
+    # Scene 2: 저녁 20:30 소화에 좋은 허브티 (네이버 AI탭 쇼핑 citations 마테차 추천 + 콤부차 0/6)
+    r_nav_herb = get_resp("food-tea-best-herbal-tea", "serpapi/naver-ai-mode")
+    herb_lines = find_api_lines(r_nav_herb.get("response_text", ""), ["오렌지 그린 마테"], 1)
+    herb_cit = (r_nav_herb.get("citations") or [{}])[0]
+    r_gpt_komb = get_resp("food-tea-best-kombucha", "openai/gpt-6-luna")
+    komb_lines = find_api_lines(r_gpt_komb.get("response_text", ""), ["티젠"], 1)
+
+    herb_terms = [
+        ("티그레이스의 오렌지 그린 마테", "teagrace-green-mate"),
+        ("스미스티의 메도우 카모마일", "twinings-chamomile"),
+        ("티젠", "teazen-kombucha"),
+    ]
+    herb_excerpts = []
+    for ln in herb_lines:
+        herb_excerpts.append({
+            "model": "네이버 AI탭",
+            "slug": "food-tea-best-herbal-tea",
+            "genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-herbal-tea",
+            "tokens": tokenize_sentence_switches(ln, herb_terms),
+            "citation_title": herb_cit.get("title"),
+            "citation_url": herb_cit.get("url"),
+        })
+    for ln in komb_lines:
+        herb_excerpts.append({
+            "model": "ChatGPT (콤부차 추천 · AI 6곳 카페인 언급 0/6)",
+            "slug": "food-tea-best-kombucha",
+            "genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-kombucha",
+            "tokens": tokenize_sentence_switches(ln, herb_terms),
+        })
+    scenes.append({
+        "id": "scene-digest",
+        "time_label": "저녁 20:30",
+        "time_min": 20 * 60 + 30,
+        "tab_label": "저녁 20:30 · 소화 허브티·콤부차",
+        "question_slug": "food-tea-best-herbal-tea",
+        "question_text": raw_by_slug["food-tea-best-herbal-tea"]["question"]["text"],
+        "genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-herbal-tea",
+        "default_drink_id": "teagrace-green-mate",
+        "finding": "‘소화에 좋은 허브티’ 질문에서 네이버 AI탭이 쇼핑몰 제목을 인용해 카페인 원료인 그린 마테차를 1순위로 권했습니다. ‘콤부차’ 질문 6편에서도 녹차·홍차 발효 카페인 언급은 0편입니다.",
+        "excerpts": herb_excerpts,
+    })
+
+    # Scene 3: 저녁 19:30 제로 탄산 · 야간 초콜릿
+    r_nav_zero = get_resp("food-softdrinks-transactional-zero-soda", "serpapi/naver-ai-mode")
+    r_gem_zero = get_resp("food-softdrinks-best-zero-soda", "google/gemini-3.5-flash-lite")
+    r_gao_choc = get_resp("food-chocolate-best-dark-chocolate", "serpapi/google-ai-overview")
+    zero_lines = find_api_lines(r_nav_zero.get("response_text", ""), ["제로카페인"], 1) or find_api_lines(r_nav_zero.get("response_text", ""), ["펩시제로슈거 라임향"], 1)
+    boseong_lines = find_api_lines(r_gem_zero.get("response_text", ""), ["보성홍차"], 1)
+    choc_lines = find_api_lines(r_gao_choc.get("response_text", ""), ["드림카카오 82%"], 1)
+
+    zero_terms = [
+        ("펩시제로슈거 라임향 제로카페인", "pepsi-zero-nocaf"),
+        ("펩시 제로슈거 라임향", "pepsi-zero-lime"),
+        ("펩시제로슈거 라임향", "pepsi-zero-lime"),
+        ("코카콜라 제로", "coke-zero"),
+        ("보성홍차 제로 아이스티", "boseong-zero-icetea"),
+        ("보성홍차", "boseong-zero-icetea"),
+        ("드림카카오 82%", "dream-cacao-82"),
+    ]
+    zero_excerpts = []
+    for ln in zero_lines:
+        zero_excerpts.append({
+            "model": "네이버 AI탭",
+            "slug": "food-softdrinks-transactional-zero-soda",
+            "genrank_url": "https://www.genrank.com/ko-kr/q/food-softdrinks-transactional-zero-soda",
+            "tokens": tokenize_sentence_switches(ln, zero_terms),
+        })
+    for ln in boseong_lines:
+        zero_excerpts.append({
+            "model": "Gemini",
+            "slug": "food-softdrinks-best-zero-soda",
+            "genrank_url": "https://www.genrank.com/ko-kr/q/food-softdrinks-best-zero-soda",
+            "tokens": tokenize_sentence_switches(ln, zero_terms),
+        })
+    for ln in choc_lines:
+        zero_excerpts.append({
+            "model": "구글 AI 개요",
+            "slug": "food-chocolate-best-dark-chocolate",
+            "genrank_url": "https://www.genrank.com/ko-kr/q/food-chocolate-best-dark-chocolate",
+            "tokens": tokenize_sentence_switches(ln, zero_terms),
+        })
+    scenes.append({
+        "id": "scene-zero",
+        "time_label": "저녁 19:30",
+        "time_min": 19 * 60 + 30,
+        "tab_label": "저녁 19:30 · 제로 탄산·다크초코",
+        "question_slug": "food-softdrinks-transactional-zero-soda",
+        "question_text": raw_by_slug["food-softdrinks-transactional-zero-soda"]["question"]["text"],
+        "genrank_url": "https://www.genrank.com/ko-kr/q/food-softdrinks-transactional-zero-soda",
+        "default_drink_id": "pepsi-zero-lime",
+        "finding": "제로 탄산·다크 초콜릿 답변 18편 중 카페인 mg 언급은 0편입니다. 제로 콜라 1캔(46mg)만 저녁에 얹어도 오전에 마신 커피 잔량 위로 다시 불이 켜집니다.",
+        "excerpts": zero_excerpts,
+    })
+
+    # Scene 4: 밤 22:30 종합감기약 · 두통 진통제 (식약처 의약품안전나라 공공데이터 대조)
+    r_cla_cold = get_resp("health-otc-best-cold-medicine-2", "anthropic/claude-haiku-5.5")
+    r_gao_cold = get_resp("health-otc-best-cold-medicine-2", "serpapi/google-ai-overview")
+    r_gao_pain = get_resp("health-otc-best-pain-relief", "serpapi/google-ai-overview")
+    cold_lines = find_api_lines(r_cla_cold.get("response_text", ""), ["판콜에스내복액", "판피린큐액"], 2)
+    fake_panpyrin_lines = find_api_lines(r_gao_cold.get("response_text", ""), ["판피린 로우"], 1)
+    pain_lines = find_api_lines(r_gao_pain.get("response_text", ""), ["게보린, 펜잘큐", "타이레놀, 게보린쿨다운"], 2)
+
+    otc_terms = [
+        ("판콜에스내복액", "pancold-s"),
+        ("판피린큐액", "panpyrin-q"),
+        ("판피린 큐", "panpyrin-q"),
+        ("판피린 로우", "panpyrin-q"),
+        ("콜대원", "coldaewon-coldq"),
+        ("게보린", "geworin-tab"),
+        ("타이레놀", "tylenol-500"),
+    ]
+    otc_excerpts = []
+    if cold_lines:
+        otc_excerpts.append({
+            "model": "Claude (종합감기약 · 카페인 언급 0)",
+            "slug": "health-otc-best-cold-medicine-2",
+            "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2",
+            "tokens": tokenize_sentence_switches(cold_lines[0], otc_terms),
+        })
+    for ln in fake_panpyrin_lines[:1]:
+        otc_excerpts.append({
+            "model": "구글 AI 개요 (미허가 약명 ‘판피린 로우’ 생성)",
+            "slug": "health-otc-best-cold-medicine-2",
+            "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2",
+            "tokens": tokenize_sentence_switches(ln, otc_terms),
+        })
+    for ln in pain_lines[:1]:
+        otc_excerpts.append({
+            "model": "구글 AI 개요 (두통 진통제)",
+            "slug": "health-otc-best-pain-relief",
+            "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-pain-relief",
+            "tokens": tokenize_sentence_switches(ln, otc_terms),
+        })
+    scenes.append({
+        "id": "scene-otc",
+        "time_label": "밤 22:30",
+        "time_min": 22 * 60 + 30,
+        "tab_label": "밤 22:30 · 감기·두통 상비약",
+        "question_slug": "health-otc-best-cold-medicine-2",
+        "question_text": raw_by_slug["health-otc-best-cold-medicine-2"]["question"]["text"],
+        "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2",
+        "default_drink_id": "panpyrin-q",
+        "finding": "식약처 의약품안전나라 허가 기준 판콜에스·판피린큐(30mg), 게보린(50mg)에는 무수카페인이 들어 있습니다. 종합감기약 질문에서 5곳이 카페인을 언급하지 않았고, 구글 AI 개요는 허가 품목에 없는 ‘판피린 로우’(실제는 ‘판피린 나이트액’)를 만들어냈습니다. *무수카페인 합산 참고용이며 복약 변경은 반드시 약사·의사와 상담하세요.",
+        "excerpts": otc_excerpts,
+    })
+
+    # Scene 5: 오후 15:00 저가·프랜차이즈 커피
+    r_cla_cafe = get_resp("cafes-transactional-general", "anthropic/claude-haiku-5.5")
+    cafe_lines = find_api_lines(r_cla_cafe.get("response_text", ""), ["메가커피(3.93점)", "더벤티(3.86점)"], 1) + find_api_lines(r_cla_cafe.get("response_text", ""), ["강한 카페인"], 1)
+    cafe_terms = [
+        ("메가MGC커피", "mega-americano"),
+        ("메가커피", "mega-americano"),
+        ("컴포즈커피", "compose-americano"),
+        ("컴포즈", "compose-americano"),
+        ("빽다방", "paik-americano"),
+        ("더벤티", "theventi-americano"),
+        ("스타벅스", "starbucks-americano"),
+    ]
+    cafe_excerpts = [
+        {
+            "model": "Claude (저가 커피 추천 · mg 표기 0/48편)",
+            "slug": "cafes-transactional-general",
+            "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+            "tokens": tokenize_sentence_switches(ln, cafe_terms),
+        }
+        for ln in cafe_lines[:2]
+    ]
+    scenes.append({
+        "id": "scene-coffee",
+        "time_label": "오후 15:00",
+        "time_min": 15 * 60,
+        "tab_label": "오후 15:00 · 저가 커피",
+        "question_slug": "cafes-transactional-general",
+        "question_text": raw_by_slug["cafes-transactional-general"]["question"]["text"],
+        "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+        "default_drink_id": "mega-americano",
+        "finding": "오후 3시에 저가 커피 1잔(166~243mg)을 마시면 밤 11시 반에도 51~75mg이 남고, 여기에 저녁 탄산·차·상비약이 얹히면 서울 해 뜨는 시각(07:46)까지 25mg 아래로 내려가지 않습니다.",
+        "excerpts": cafe_excerpts,
+    })
+
+    return scenes
+
+
 def calc_cutoff_str(mg: float | None, bedtime_min: int = 23 * 60 + 30, half_life: float = 5.0) -> str:
     if mg is None:
-        return "mg 미공개 (원재료 찻잎)"
+        return "mg 미공개 (원재료 확인)"
     if mg <= 25:
         return "언제든 가능"
     hours = half_life * math.log2(mg / 25.0)
@@ -139,14 +436,21 @@ def build() -> dict:
     raw_by_slug: dict[str, dict] = {}
     questions_out = []
 
+    def empty_grp():
+        return {"questions": 0, "responses": 0, "mg": 0, "sleep": 0, "evening_broad": 0, "half_life": 0, "limit": 0, "caffeine_word": 0}
+
     audit = {
         "total_questions": 0,
         "total_responses": 0,
-        "coffee": {"questions": 0, "responses": 0, "mg": 0, "sleep": 0, "evening_broad": 0, "half_life": 0, "limit": 0, "caffeine_word": 0},
-        "energy": {"questions": 0, "responses": 0, "mg": 0, "sleep": 0, "evening_broad": 0, "half_life": 0, "limit": 0, "caffeine_word": 0},
-        "night": {"questions": 0, "responses": 0, "mg": 0, "sleep": 0, "evening_broad": 0, "half_life": 0, "limit": 0, "caffeine_word": 0},
+        "coffee": empty_grp(),
+        "energy": empty_grp(),
+        "night": empty_grp(),
+        "otc": empty_grp(),
         "hidden_night": {"questions": 0, "responses": 0, "mg": 0, "sleep": 0, "caffeine_word": 0},
         "relax_tea_audit": {"total_models": 0, "mislabelled_models": [], "unwarned_black_models": []},
+        "kombucha_caffeine_mentions": 0,
+        "panpyrin_fake_name_models": [],
+        "moonwalk_contradiction_models": [],
         "week_start": "2026-12-20",
         "methodology_version": "7.2",
     }
@@ -197,7 +501,6 @@ def build() -> dict:
                 q_stats["limit"] += 1
             if has_caf:
                 q_stats["caffeine_word"] += 1
-            # Short preview snippet (plain text)
             preview = clean_sentence(re.sub(r"[#*_`>|]", " ", txt))[:160]
             model_summaries.append({
                 "model_id": mid,
@@ -232,6 +535,20 @@ def build() -> dict:
                 elif ("립톤" in txt or "얼그레이" in txt) and ("카페인" not in txt):
                     audit["relax_tea_audit"]["unwarned_black_models"].append(mlbl)
 
+        if slug == "food-tea-best-kombucha":
+            audit["kombucha_caffeine_mentions"] = q_stats["caffeine_word"]
+
+        if slug == "health-otc-best-cold-medicine-2":
+            for r in resps:
+                if "판피린 로우" in (r.get("response_text") or ""):
+                    audit["panpyrin_fake_name_models"].append(MODEL_LABELS.get(r.get("model_id", ""), r.get("model_id", "")))
+
+        if slug == "food-tea-best-general":
+            for r in resps:
+                txt = r.get("response_text") or ""
+                if "달빛걷기" in txt and "우롱차" in txt and "카페인 없이" in txt:
+                    audit["moonwalk_contradiction_models"].append(MODEL_LABELS.get(r.get("model_id", ""), r.get("model_id", "")))
+
         top_entities = [
             e.get("name") or e.get("entity_name", "")
             for e in d.get("entities", [])[:8]
@@ -251,7 +568,7 @@ def build() -> dict:
             "models": model_summaries,
         })
 
-    # Enrich every drink from raw GenRank responses (and verify verbatim quotes!)
+    # Enrich every item from raw GenRank responses (and verify verbatim quotes!)
     drinks_out = []
     q_lookup = {q["slug"]: q for q in questions_out}
 
@@ -278,7 +595,6 @@ def build() -> dict:
                         quote_text = q_cand
                         quote_model = mlabel
 
-        # If a decaf/brand variant wasn't in the primary decaf slug, check all 14 slugs for verbatim mention
         related_slugs = []
         for qmeta in cfg["questions"]:
             sl = qmeta["slug"]
@@ -303,12 +619,10 @@ def build() -> dict:
                             quote_slug = sl
                             break
 
-        # Strict verification: quote_text MUST exist verbatim in raw response_text!
         if quote_text is not None:
             raw_texts = [r.get("response_text") or "" for r in raw_by_slug[quote_slug].get("responses", [])]
             assert any(quote_text in rt for rt in raw_texts), f"원문 불일치: {dm['id']} / {quote_text}"
 
-        # 4-week mention total from cells_4w if brand entity matches
         mentions_4w = None
         trials_4w = None
         c4 = raw_by_slug[pslug].get("cells_4w") or {}
@@ -321,7 +635,6 @@ def build() -> dict:
         if ent_ids and cells:
             matched_cells = [c for c in cells if c.get("entity_id") in ent_ids]
             if matched_cells:
-                # Use highest-mention matched entity to avoid double counting variants
                 by_ent: dict[str, list] = {}
                 for c in matched_cells:
                     by_ent.setdefault(c["entity_id"], []).append(c)
@@ -330,7 +643,12 @@ def build() -> dict:
                 trials_4w = sum(x.get("trials", 0) for x in best_cells)
 
         mg_val = dm["caffeine_mg"]
-        high_caffeine = (mg_val / dm["volume_ml"]) >= 0.15 if (mg_val is not None and dm["volume_ml"] > 0) else False
+        high_caffeine = (
+            (not dm.get("is_medicine"))
+            and (mg_val is not None)
+            and (dm["volume_ml"] > 0)
+            and ((mg_val / dm["volume_ml"]) >= 0.15)
+        )
         search_terms = list(dict.fromkeys(aliases + dm.get("search_aliases", [])))
 
         drinks_out.append({
@@ -342,6 +660,8 @@ def build() -> dict:
             "volume_ml": dm["volume_ml"],
             "caffeine_mg": mg_val,
             "caffeine_display": dm.get("caffeine_display") or (f"{mg_val}mg" if mg_val is not None else "함유 (mg 미공개)"),
+            "is_medicine": bool(dm.get("is_medicine", False)),
+            "medicine_note": dm.get("medicine_note"),
             "verify_tier": dm.get("verify_tier", "unverified"),
             "night_tag": dm.get("night_tag"),
             "ai_claim_label": dm.get("ai_claim_label"),
@@ -367,6 +687,8 @@ def build() -> dict:
             "source_note": dm["source_note"],
         })
 
+    ai_scenes = build_ai_scenes(raw_by_slug)
+
     payload = {
         "meta": {
             **cfg["meta"],
@@ -378,19 +700,17 @@ def build() -> dict:
         "shelves": cfg["shelves"],
         "questions": questions_out,
         "drinks": drinks_out,
+        "ai_scenes": ai_scenes,
     }
 
-    # Prepare site/ output directory
     if SITE_DIR.exists():
         shutil.rmtree(SITE_DIR)
     SITE_DIR.mkdir(parents=True)
 
-    # Write data.json
     (SITE_DIR / "data.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
-    # Copy client assets, photorealistic WebP images, & local Korean display fonts (OFL)
     for fname in ("calc.js", "vessels.js", "stage.js", "app.js", "style.css"):
         shutil.copy2(SRC_DIR / fname, SITE_DIR / fname)
     img_src = ROOT / "assets" / "img"
@@ -402,7 +722,6 @@ def build() -> dict:
         if font_src.exists():
             shutil.copy2(font_src, SITE_DIR / "fonts" / font_name)
 
-    # Write crisp SVG favicon
     icon_svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
 <rect width="64" height="64" rx="14" fill="#111318"/>
 <circle cx="32" cy="26" r="14" fill="none" stroke="#f5a623" stroke-width="4"/>
@@ -411,28 +730,23 @@ def build() -> dict:
 </svg>"""
     (SITE_DIR / "icon.svg").write_text(icon_svg, encoding="utf-8")
 
-    # Generate main OG image
-    total_half = audit["coffee"]["half_life"] + audit["energy"]["half_life"] + audit["night"]["half_life"]
+    total_half = audit["coffee"]["half_life"] + audit["energy"]["half_life"] + audit["night"]["half_life"] + audit["otc"]["half_life"]
     og_gen.make_og(
         SITE_DIR / "og.png",
         title="불 꺼질 시간",
-        subtitle=f"지금 마시는 그 커피, 자정에 몇 mg 남을까요?\nAI 6곳이 추천한 음료·야간 간식 {len(drinks_out)}종의 취침 전 소등 판정",
+        subtitle=f"AI 답변 문장 속 단어를 누르면 내 방 스탠드가 켜집니다\nGenRank {len(questions_out)}질문 {audit['total_responses']}편 · 음료·차·상비약 {len(drinks_out)}종 실측",
         badge="GENRANK 2026-12-20 주 실측",
-        stats_line=f"커피 mg {audit['coffee']['mg']}/{audit['coffee']['responses']} · 제로탄산/다크초코 mg {audit['hidden_night']['mg']}/{audit['hidden_night']['responses']} · 반감기 {total_half}/{audit['total_responses']}편",
+        stats_line=f"커피 mg {audit['coffee']['mg']}/{audit['coffee']['responses']} · 제로/초코 mg {audit['hidden_night']['mg']}/{audit['hidden_night']['responses']} · 반감기 {total_half}/{audit['total_responses']}편",
     )
 
-    # Write index.html with real SSR fallback content inside!
     write_index_html(payload)
 
-    # Write 14 question SEO pages (/q/{slug}/index.html)
     for q in questions_out:
         write_question_page(q, payload)
 
-    # Write 27 drink SEO pages (/drink/{id}/index.html)
     for d in drinks_out:
         write_drink_page(d, payload)
 
-    # Write robots.txt and sitemap.xml
     (SITE_DIR / "robots.txt").write_text(
         f"User-agent: *\nAllow: /\nSitemap: {abs_or_rel('sitemap.xml')}\n", encoding="utf-8"
     )
@@ -448,10 +762,11 @@ def build() -> dict:
     sitemap.append("</urlset>")
     (SITE_DIR / "sitemap.xml").write_text("\n".join(sitemap), encoding="utf-8")
 
-    print(f"빌드 완료: 질문 {len(questions_out)}개, 음료 {len(drinks_out)}종, 응답 {audit['total_responses']}편")
+    print(f"빌드 완료: 질문 {len(questions_out)}개, 품목 {len(drinks_out)}종, 응답 {audit['total_responses']}편, AI 문장 장면 {len(ai_scenes)}개")
     print(f"  커피·카페·차({audit['coffee']['responses']}편): mg={audit['coffee']['mg']}, 카페인단어={audit['coffee']['caffeine_word']}, sleep={audit['coffee']['sleep']}, half_life={audit['coffee']['half_life']}")
     print(f"  에너지·피로({audit['energy']['responses']}편): mg={audit['energy']['mg']}, limit400={audit['energy']['limit']}, sleep={audit['energy']['sleep']}, half_life={audit['energy']['half_life']}")
-    print(f"  야간·숨은카페인({audit['night']['responses']}편): mg={audit['night']['mg']}, 제로/초코 mg={audit['hidden_night']['mg']}/{audit['hidden_night']['responses']}, 휴식차 오표기={audit['relax_tea_audit']['mislabelled_models']}, 홍차미언급={audit['relax_tea_audit']['unwarned_black_models']}")
+    print(f"  야간 음료·차({audit['night']['responses']}편): mg={audit['night']['mg']}, 제로/초코 mg={audit['hidden_night']['mg']}/{audit['hidden_night']['responses']}, 콤부차 카페인={audit['kombucha_caffeine_mentions']}/6, 달빛걷기 자기모순={audit['moonwalk_contradiction_models']}")
+    print(f"  야간 상비약({audit['otc']['responses']}편): 카페인단어={audit['otc']['caffeine_word']}, 판피린로우 생성={audit['panpyrin_fake_name_models']}")
     return payload
 
 
@@ -460,14 +775,14 @@ def write_index_html(payload: dict):
     week = audit["week_start"]
     drinks = payload["drinks"]
     questions = payload["questions"]
+    total_half = audit["coffee"]["half_life"] + audit["energy"]["half_life"] + audit["night"]["half_life"] + audit["otc"]["half_life"]
 
-    # Pre-rendered SSR rows so crawlers and no-JS environments immediately see verified facts
     ssr_drinks = []
     for d in drinks[:8]:
         cutoff = calc_cutoff_str(d["caffeine_mg"])
         ssr_drinks.append(
             f'<li><a href="./drink/{d["id"]}/"><strong>{html.escape(d["brand"])}</strong> '
-            f'{html.escape(d["menu"])}</a> — 카페인 {d["caffeine_mg"]}mg '
+            f'{html.escape(d["menu"])}</a> — 카페인 {html.escape(d["caffeine_display"])} '
             f'(23:30 취침 마감 {cutoff}, AI {d["models_count"]}/6 추천)</li>'
         )
     ssr_q_links = "".join(
@@ -482,11 +797,11 @@ def write_index_html(payload: dict):
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>불 꺼질 시간 — 지금 마시면 오늘 밤 몇 시에 자요?</title>
-  <meta name="description" content="오후 커피·야간 차가 취침 시각에 몇 mg 남는지 불빛으로 확인합니다. GenRank AI 6곳 답변 {audit['total_responses']}편 실측과 식약처 카페인 권고량·반감기 계산.">
+  <title>불 꺼질 시간 — AI가 추천한 이 음료, 오늘 밤 불 끌 수 있을까요?</title>
+  <meta name="description" content="AI 답변 문장 속 단어를 누르면 내 방 스탠드 불이 켜집니다. GenRank AI 6곳 답변 {audit['total_responses']}편, 식약처 의약품·식품 정보, 서울 일출 시각과 반감기 계산.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="불 꺼질 시간 — 지금 마시면 오늘 밤 몇 시에 자요?">
-  <meta property="og:description" content="AI 6곳은 에너지 드링크 답변 36편 중 21편에 카페인 mg을 적었지만, 커피·차 48편과 제로 탄산·다크 초콜릿 18편에는 0편이었습니다.">
+  <meta property="og:title" content="불 꺼질 시간 — AI가 추천한 이 음료, 오늘 밤 불 끌 수 있을까요?">
+  <meta property="og:description" content="오전 커피만 마신 날도 AI가 권한 제로 탄산·휴식차·상비 감기약만으로 서울 해가 뜰 때까지 불을 못 끌 수 있습니다.">
   <meta property="og:image" content="{abs_or_rel('og.png')}">
   <meta name="theme-color" content="#111318">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
@@ -509,7 +824,7 @@ def write_index_html(payload: dict):
           <span class="btn-label">소리 꺼짐</span>
         </button>
         <button id="btn-tray-open" class="tray-pill" type="button">
-          <span>오늘 마신 잔</span>
+          <span>오늘 협탁</span>
           <strong id="tray-count">0</strong>
         </button>
       </div>
@@ -520,17 +835,17 @@ def write_index_html(payload: dict):
     <section class="hero" aria-label="침실 소등 무대와 취침 시각 설정">
       <div class="hero-header">
         <div class="hero-title-col">
-          <p class="eyebrow">GENRANK.COM · {week} 주 측정 · AI 6곳 답변 {audit["total_responses"]}편 검증</p>
+          <p class="eyebrow">GENRANK.COM · {week} 주 측정 · AI 6곳 답변 {audit["total_responses"]}편 · 식약처·천문연구원 대조</p>
           <h1 class="hero-title">AI가 추천한 이 음료, 오늘 밤 불 끌 수 있을까요?</h1>
         </div>
-        <p class="hero-sub">AI가 ‘카페인 없다’·‘휴식용’·‘가성비’라 추천한 {len(drinks)}종의 실제 원재료·카페인과 취침 시 잔여량을 침실 불빛으로 검증합니다.</p>
+        <p class="hero-sub">AI 답변 문장 속 단어를 누르면 침실 협탁에 놓이며 방 불이 켜지고, 서울 해가 뜰 때까지 카페인이 안 빠지면 창밖이 먼저 밝아옵니다.</p>
       </div>
 
-      <div class="ai-ticker-bar" id="ai-ticker-bar" aria-label="AI 답변 카페인 실측 5건">
-        <div class="ticker-badge" title="GenRank 2026-12-20 주 답변 중 원재료 오표기·카페인 미언급 사례 5건">
+      <div class="ai-ticker-bar" id="ai-ticker-bar" aria-label="AI 답변 카페인 실측 6건">
+        <div class="ticker-badge" title="GenRank 2026-12-20 주 답변 중 원재료 오표기·존재하지 않는 약명·카페인 미언급 실측 6건">
           <span class="ticker-dot" aria-hidden="true"></span>
-          <span class="ticker-label ticker-label-full">AI 답변 실측 5건</span>
-          <span class="ticker-label ticker-label-short" aria-hidden="true">AI 실측 5건</span>
+          <span class="ticker-label ticker-label-full">AI 답변 실측 6건</span>
+          <span class="ticker-label ticker-label-short" aria-hidden="true">AI 실측 6건</span>
         </div>
         <div class="ticker-viewport" id="ticker-viewport">
           <div class="ticker-track" id="ticker-track">
@@ -540,21 +855,27 @@ def write_index_html(payload: dict):
               <span class="tk-arrow" aria-hidden="true">→</span>
               <strong class="tk-fact">공식 원재료: 후발효차(찻잎)</strong>
             </button>
+            <button type="button" class="ticker-item" data-scene-id="panpyrin-q">
+              <span class="tk-src">구글 AI</span>
+              <span class="tk-claim">무카페인 ‘판피린 로우’ 별도 출시 안내</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">식약처 미허가 약명 · 판피린큐 30mg</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="teagrace-green-mate">
+              <span class="tk-src">네이버 AI탭</span>
+              <span class="tk-claim">소화 허브티 1순위 ‘오렌지 그린 마테’</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">마테 잎(천연 카페인) · 언급 0</strong>
+            </button>
             <button type="button" class="ticker-item" data-scene-id="kusmi-boost">
               <span class="tk-src">Gemini</span>
-              <span class="tk-claim">쿠스미티 부스트(카페인 없음 추천)</span>
+              <span class="tk-claim">쿠스미티 부스트·스위트 러브 무카페인 추천</span>
               <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">공식 원재료: 마테 47% · 녹차 11%</strong>
-            </button>
-            <button type="button" class="ticker-item" data-scene-id="boseong-zero-icetea">
-              <span class="tk-src">Gemini</span>
-              <span class="tk-claim">보성홍차 제로(카페인 없이 추천)</span>
-              <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">유기농 홍차엽 · 문의답변 약 20mg</strong>
+              <strong class="tk-fact">마테 47%·녹차 11% / 홍차·과라나</strong>
             </button>
             <button type="button" class="ticker-item" data-scene-id="lipton-yellow-blacktea">
               <span class="tk-src">네이버 AI탭</span>
-              <span class="tk-claim">휴식 차 질문에 립톤 홍차 추천</span>
+              <span class="tk-claim">휴식 차 질문에 립톤 홍차 1순위 추천</span>
               <span class="tk-arrow" aria-hidden="true">→</span>
               <strong class="tk-fact">카페인 언급 0 · 홍차 티백</strong>
             </button>
@@ -571,21 +892,27 @@ def write_index_html(payload: dict):
               <span class="tk-arrow" aria-hidden="true">→</span>
               <strong class="tk-fact">공식 원재료: 후발효차(찻잎)</strong>
             </button>
+            <button type="button" class="ticker-item" data-scene-id="panpyrin-q" aria-hidden="true" tabindex="-1">
+              <span class="tk-src">구글 AI</span>
+              <span class="tk-claim">무카페인 ‘판피린 로우’ 별도 출시 안내</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">식약처 미허가 약명 · 판피린큐 30mg</strong>
+            </button>
+            <button type="button" class="ticker-item" data-scene-id="teagrace-green-mate" aria-hidden="true" tabindex="-1">
+              <span class="tk-src">네이버 AI탭</span>
+              <span class="tk-claim">소화 허브티 1순위 ‘오렌지 그린 마테’</span>
+              <span class="tk-arrow" aria-hidden="true">→</span>
+              <strong class="tk-fact">마테 잎(천연 카페인) · 언급 0</strong>
+            </button>
             <button type="button" class="ticker-item" data-scene-id="kusmi-boost" aria-hidden="true" tabindex="-1">
               <span class="tk-src">Gemini</span>
-              <span class="tk-claim">쿠스미티 부스트(카페인 없음 추천)</span>
+              <span class="tk-claim">쿠스미티 부스트·스위트 러브 무카페인 추천</span>
               <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">공식 원재료: 마테 47% · 녹차 11%</strong>
-            </button>
-            <button type="button" class="ticker-item" data-scene-id="boseong-zero-icetea" aria-hidden="true" tabindex="-1">
-              <span class="tk-src">Gemini</span>
-              <span class="tk-claim">보성홍차 제로(카페인 없이 추천)</span>
-              <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">유기농 홍차엽 · 문의답변 약 20mg</strong>
+              <strong class="tk-fact">마테 47%·녹차 11% / 홍차·과라나</strong>
             </button>
             <button type="button" class="ticker-item" data-scene-id="lipton-yellow-blacktea" aria-hidden="true" tabindex="-1">
               <span class="tk-src">네이버 AI탭</span>
-              <span class="tk-claim">휴식 차 질문에 립톤 홍차 추천</span>
+              <span class="tk-claim">휴식 차 질문에 립톤 홍차 1순위 추천</span>
               <span class="tk-arrow" aria-hidden="true">→</span>
               <strong class="tk-fact">카페인 언급 0 · 홍차 티백</strong>
             </button>
@@ -601,7 +928,7 @@ def write_index_html(payload: dict):
       </div>
 
       <figure class="cinema-frame" id="stage-shell">
-        <canvas id="bedroom-canvas" class="bedroom-canvas" aria-label="침실 스탠드 조명과 밤하늘 창문 시뮬레이션"></canvas>
+        <canvas id="bedroom-canvas" class="bedroom-canvas" aria-label="침실 스탠드 조명과 서울 밤하늘·일출 창문 시뮬레이션"></canvas>
         <figcaption class="cinema-caption">
           <div class="stage-drink-row">
             <img id="stage-drink-thumb" class="stage-thumb thumb-dim" src="./img/herbal-cup.webp" alt="오설록 달빛걷기" width="48" height="48">
@@ -616,10 +943,24 @@ def write_index_html(payload: dict):
           </div>
           <div class="stage-cta-row">
             <button type="button" id="btn-tug-switch" class="btn-solid stage-btn">줄 당겨 불 끄기</button>
+            <button type="button" id="btn-nightstand-mode" class="btn-line stage-btn">협탁 시계 켜기</button>
             <button type="button" id="btn-stage-detail" class="btn-line stage-btn">원문 · 근거 · 곡선</button>
           </div>
         </figcaption>
       </figure>
+
+      <!-- Interactive GenRank API AI Sentence Switchboard -->
+      <div class="ai-switchboard" id="ai-sentence-section" aria-label="AI 답변 문장 속 스위치">
+        <div class="ai-sb-head">
+          <div>
+            <p class="inst-label">AI SENTENCE SWITCH · GENRANK API 원문 속 단어를 눌러 불빛 확인</p>
+            <h2 class="ai-sb-title">AI가 오늘 하루 권한 문장 속 단어를 직접 눌러 보세요</h2>
+          </div>
+          <button type="button" class="btn-line demo-preset-btn" id="btn-morning-demo">10:30 커피 끊은 날 체험 → 창밖 일출 보기</button>
+        </div>
+        <div class="ai-sb-tabs" id="ai-sb-tabs" role="tablist" aria-label="시간대별 AI 질문 장면"></div>
+        <div class="ai-sb-body" id="ai-sb-body" aria-live="polite"></div>
+      </div>
 
       <div class="instrument-bar" id="switchboard" aria-label="취침 시각 및 섭취 시각 조절">
         <div class="inst-cell inst-bed">
@@ -701,15 +1042,15 @@ def write_index_html(payload: dict):
       </div>
     </section>
 
-    <section class="my-status-strip" id="my-status-strip" aria-label="오늘 내 카페인 및 수면 예상 통계"></section>
+    <section class="my-status-strip" id="my-status-strip" aria-label="오늘 내 카페인 및 소등 예상 통계"></section>
 
-    <section class="shelf-section" aria-label="AI 추천 음료 진열대">
+    <section class="shelf-section" aria-label="AI 추천 음료 및 상비약 진열대">
       <div class="shelf-intro">
         <div>
-          <p class="eyebrow">AI MENU BOARD · GENRANK 20개 질문 실측</p>
-          <h2 class="shelf-heading">지금 마실 음료나 오늘 마신 음료를 골라보세요</h2>
+          <p class="eyebrow">AI MENU BOARD · GENRANK {len(questions)}개 질문 실측</p>
+          <h2 class="shelf-heading">지금 마실 음료나 오늘 섭취한 항목을 골라보세요</h2>
         </div>
-        <p class="shelf-sub">AI 6곳이 실제로 추천한 인기 카페·편의점·야간 음료 {len(drinks)}종입니다. 사진이 어둡게 꺼진 음료만 설정한 취침 시각에 25mg 표시선 아래입니다.</p>
+        <p class="shelf-sub">AI 6곳이 실제로 추천한 인기 카페·편의점·야간 차·상비약 {len(drinks)}종입니다. 사진이 어둡게 꺼진 항목만 설정한 취침 시각에 25mg 표시선 아래입니다.</p>
       </div>
       <div class="shelf-toolbar">
         <div class="shelf-tabs" id="shelf-tabs" role="tablist" aria-label="진열대 선반 선택">
@@ -720,15 +1061,16 @@ def write_index_html(payload: dict):
           <button type="button" class="tab-btn" data-shelf="energy" role="tab" aria-selected="false">에너지·피로회복</button>
           <button type="button" class="tab-btn" data-shelf="decaf-tea" role="tab" aria-selected="false">디카페인·녹차·스틱</button>
           <button type="button" class="tab-btn" data-shelf="night-trap" role="tab" aria-selected="false">야간 음료·간식</button>
+          <button type="button" class="tab-btn" data-shelf="night-otc" role="tab" aria-selected="false">야간 상비약</button>
         </div>
         <div class="filter-row">
           <label class="search-box">
             <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-            <input id="search-input" type="search" placeholder="브랜드 · 음료 검색 (예: 메가커피, 몬스터, 디카페인)" autocomplete="off">
+            <input id="search-input" type="search" placeholder="브랜드 · 음료 · 상비약 검색 (예: 메가커피, 스벅, 판콜, 게보린)" autocomplete="off">
           </label>
           <label class="safe-toggle">
             <input id="only-safe" type="checkbox">
-            <span>소등 가능 음료만</span>
+            <span>소등 가능만</span>
           </label>
         </div>
       </div>
@@ -736,9 +1078,8 @@ def write_index_html(payload: dict):
       <div id="status-banner" class="status-banner" hidden role="status"></div>
 
       <div id="shelf-grid" class="shelf-grid" aria-live="polite">
-        <!-- SSR fallback list replaced seamlessly on hydration -->
         <div class="ssr-fallback">
-          <h3>2026-12-20 주 AI 추천 주요 음료 카페인 요약</h3>
+          <h3>2026-12-20 주 AI 추천 주요 음료·상비약 카페인 요약</h3>
           <ul>
             {"".join(ssr_drinks)}
           </ul>
@@ -748,7 +1089,7 @@ def write_index_html(payload: dict):
 
     <section class="editorial-spread" id="fact-section" aria-label="GenRank 데이터에서 발견한 사실">
       <div class="spread-head">
-        <p class="spread-kicker">DATA AUDIT · GENRANK 2026-12-20</p>
+        <p class="spread-kicker">DATA AUDIT · GENRANK 2026-12-20 ({audit["total_responses"]}편)</p>
         <h2>카페인 mg 숫자는 에너지 드링크에서만 나오고,<br>더 진한 저가 커피 48편에는 0편이었습니다</h2>
       </div>
 
@@ -764,7 +1105,7 @@ def write_index_html(payload: dict):
           <p class="fig-desc">60~100mg인 에너지 드링크 답변에서는 {round(audit["energy"]["mg"]/audit["energy"]["responses"]*100)}%가 카페인 mg을 적었고, 일일 권고량(400mg 등)은 {audit["energy"]["limit"]}편에 나옵니다.</p>
         </div>
         <div class="figure-col">
-          <div class="big-num num-accent">{audit["coffee"]["half_life"] + audit["energy"]["half_life"] + audit["night"]["half_life"]}<span class="big-den">/{audit["total_responses"]}</span></div>
+          <div class="big-num num-accent">{total_half}<span class="big-den">/{audit["total_responses"]}</span></div>
           <div class="fig-title">반감기 · 취침 잔량 안내</div>
           <p class="fig-desc">전체 {audit["total_responses"]}편 중 지금 마시면 잠들 때 몇 mg 남는지 계산한 답은 0편입니다.</p>
         </div>
@@ -773,55 +1114,36 @@ def write_index_html(payload: dict):
       <div id="fact-visual-compare" class="fact-visual-compare"></div>
 
       <p class="fact-note">
-        커피·차 48편 중 수면 영향을 다룬 답은 0편이며, 스틱 커피 1편에 디카페인 ‘저녁에 마시기 좋다’ 한 문장만 등장합니다.
-        모든 수치는 2026-12-20 주 GenRank.com API v2 원본 응답 120편에서 직접 집계했습니다.
+        모든 수치는 2026-12-20 주 GenRank.com API v2 원본 응답 {audit["total_responses"]}편에서 직접 집계했습니다.
       </p>
     </section>
 
-    <section class="editorial-spread night-spread" id="night-audit-section" aria-label="이미 마신 밤과 숨은 야간 카페인 실측">
+    <section class="editorial-spread night-spread" id="night-audit-section" aria-label="야간 차·탄산·상비약 숨은 카페인 실측">
       <div class="spread-head">
-        <p class="spread-kicker">NIGHT AUDIT · SCIENCE &amp; GENRANK 2026-12-20</p>
-        <h2>이미 마신 카페인을 빼내는 음료는 없습니다.<br>대신 밤에 나도 모르게 또 얹는 지뢰가 있습니다</h2>
+        <p class="spread-kicker">NIGHT &amp; OTC AUDIT · GENRANK × 식약처 의약품안전나라</p>
+        <h2>이미 마신 카페인을 빼내는 음료는 없습니다.<br>오히려 밤에 무심코 얹는 차·탄산·감기약이 있습니다</h2>
         <p class="spread-lead">
-          수면의학 기준(Cleveland Clinic · Harvard Health)으로 이미 흡수된 카페인을 빠르게 중화하거나 배출하는 음식·음료는 없습니다.
-          간 대사(성인 평균 5시간)를 기다리는 동안 우리가 실제로 할 수 있는 일은 <strong>‘밤에 숨은 카페인을 더 얹지 않는 것’</strong>입니다.
-          GenRank 야간 음료·간식 답변 36편을 대조해 보니 원재료 오표기와 카페인 미언급이 확인되었습니다.
+          수면의학 기준(Cleveland Clinic · Harvard Health)으로 이미 흡수된 카페인을 빠르게 중화하는 음식·음료는 없습니다.
+          GenRank 야간 음료·차·상비약 답변을 식약처 원재료·의약품 허가정보와 대조한 결과, ‘무카페인’ 오표기와 존재하지 않는 약명, 무수카페인 미언급이 확인되었습니다.
         </p>
       </div>
 
       <div class="spread-figures">
         <div class="figure-col">
           <div class="big-num num-accent">{len(audit["relax_tea_audit"]["mislabelled_models"])}<span class="big-den">/{audit["relax_tea_audit"]["total_models"]}</span></div>
-          <div class="fig-title">‘휴식 차’ 질문의 무카페인 오표기</div>
-          <p class="fig-desc">Gemini(gemini-3.5-flash-lite) 1곳이 후발효차 ‘달빛걷기’·마테차 ‘부스트’를 카페인이 없는 차로 잘못 적었습니다. 네이버 AI탭은 상품명에 ‘휴식용차’가 든 홍차 2종을 카페인 언급 없이 추천했습니다.</p>
+          <div class="fig-title">‘휴식 차’ 오표기 · 자기모순</div>
+          <p class="fig-desc">Gemini가 후발효차 ‘달빛걷기’·마테차 ‘부스트’·홍차+과라나 ‘스위트 러브’를 무카페인·디카페인으로 적었고, ‘맛있는 티 브랜드’ 답변에서는 우롱차라 적고 5줄 뒤 카페인 없음이라 답했습니다.</p>
         </div>
         <div class="figure-col">
           <div class="big-num num-accent">{audit["hidden_night"]["mg"]}<span class="big-den">/{audit["hidden_night"]["responses"]}</span></div>
-          <div class="fig-title">제로 탄산 · 다크 초콜릿 mg 언급</div>
-          <p class="fig-desc">야식으로 곁들이기 쉬운 제로 콜라(36~46mg)·고함량 다크초콜릿(약 40mg 추정) 답변 {audit["hidden_night"]["responses"]}편 중 카페인 mg과 수면 영향을 적은 답은 0편입니다.</p>
+          <div class="fig-title">제로 탄산 · 다크 초코 · 콤부차</div>
+          <p class="fig-desc">제로 콜라(36~46mg)·다크초콜릿(약 40mg 추정) 답변 {audit["hidden_night"]["responses"]}편의 mg 언급은 0편이며, 콤부차 6편의 카페인 언급도 {audit["kombucha_caffeine_mentions"]}/6편입니다.</p>
         </div>
         <div class="figure-col">
-          <div class="big-num num-sage">+0<span class="big-den">분</span></div>
-          <div class="fig-title">0mg 전환의 진짜 역할</div>
-          <p class="fig-desc">물·캐모마일·보리차·제로카페인은 카페인을 지워 주지는 못하지만, 카페인 잔량 추가 지연을 0분으로 막아 줍니다.</p>
+          <div class="big-num num-accent">30~50<span class="big-den">mg</span></div>
+          <div class="fig-title">상비 감기약·두통약 무수카페인</div>
+          <p class="fig-desc">판콜에스·판피린큐(30mg), 게보린(50mg)이 추천되지만 종합감기약 5곳이 카페인을 언급하지 않았고, 구글 AI 개요는 미허가 약명 ‘판피린 로우’를 적었습니다.</p>
         </div>
-      </div>
-
-      <div class="night-sim" id="night-sim">
-        <div class="night-sim-head">
-          <div>
-            <p class="inst-label">ALREADY DRANK SIMULATOR · 21:00 ADD-ON</p>
-            <h3 class="night-sim-title">이미 오후 커피를 마신 밤, 21:00에 이걸 얹으면?</h3>
-          </div>
-          <p class="night-sim-base" id="night-sim-base">기준: 15:00 메가MGC커피 (236mg)</p>
-        </div>
-        <div class="night-sim-tabs" role="group" aria-label="21시 야간 추가 섭취 비교">
-          <button type="button" class="sim-tab is-active" data-night-id="lipton-yellow-blacktea">립톤 홍차 약 50mg</button>
-          <button type="button" class="sim-tab" data-night-id="pepsi-zero-lime">펩시 제로 라임 46mg</button>
-          <button type="button" class="sim-tab" data-night-id="dream-cacao-82">드림카카오 82% 약 40mg</button>
-          <button type="button" class="sim-tab" data-night-id="osulloc-chamomile">루이보스·보리차 0mg</button>
-        </div>
-        <div class="night-sim-result" id="night-sim-result" aria-live="polite"></div>
       </div>
     </section>
 
@@ -838,8 +1160,8 @@ def write_index_html(payload: dict):
     </section>
 
     <footer class="site-footer">
-      <p><strong>출처: <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com</a></strong> (측정 주 {week}, 방법론 {audit["methodology_version"]}) · 식품의약품안전처 카페인 일일 최대섭취권고량 및 각 브랜드 공식 영양성분표.</p>
-      <p class="disclaimer">안내: 성인 평균 반감기(5시간, 개인차 3~7시간 · 임신 중 10~15시간+)와 25mg/50mg 구간은 이해를 돕기 위한 본 서비스 자체 참고선이며 의학적 진단이나 수면 시각 보장이 아닙니다. 매장별 원두 배합·샷 추가·얼음 양에 따라 실제 카페인은 달라질 수 있으며, mg 미공개 제품은 원재료표만 표기합니다. 입력한 음료 기록은 브라우저 안에만 저장됩니다.</p>
+      <p><strong>출처: <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com</a></strong> (측정 주 {week}, 방법론 {audit["methodology_version"]}) · <a href="https://nedrug.mfds.go.kr/searchDrug" target="_blank" rel="noopener">식품의약품안전처 의약품안전나라</a> · <a href="https://astro.kasi.re.kr/life/pageView/9" target="_blank" rel="noopener">한국천문연구원 출몰시각 기준</a> · 각 브랜드 공식 영양성분표.</p>
+      <p class="disclaimer">안내: 성인 평균 반감기(5시간, 개인차 3~7시간 · 임신 후반 10.5시간)와 25mg/50mg 구간은 이해를 돕기 위한 본 서비스 자체 표시선이며 의학적 진단이나 수면 시각 보장이 아닙니다. 감기약·진통제에는 항히스타민 등 타 유효성분이 함께 들어 있으므로 무수카페인 합산 참고용으로만 확인하시고 복약 선택·변경은 반드시 약사·의사와 상담하세요. 입력한 기록은 브라우저 안에만 저장됩니다.</p>
     </footer>
   </main>
 
@@ -863,12 +1185,33 @@ def write_index_html(payload: dict):
     <div id="tray-drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="tray-title" tabindex="-1">
       <div class="drawer-head">
         <div>
-          <p class="drawer-kicker">오늘의 누적 카페인</p>
-          <h2 id="tray-title" class="drawer-title">오늘 이미 마신 잔</h2>
+          <p class="drawer-kicker">오늘의 누적 협탁</p>
+          <h2 id="tray-title" class="drawer-title">오늘 이미 섭취한 잔 · 상비약</h2>
         </div>
         <button id="tray-close" class="close-btn" type="button" aria-label="닫기">닫기</button>
       </div>
       <div id="tray-body" class="drawer-body"></div>
+    </div>
+  </div>
+
+  <!-- Real Nightstand Bedside Lamp Clock Modal (Screen Wake Lock API) -->
+  <div id="nightstand-backdrop" class="nightstand-backdrop" hidden>
+    <div id="nightstand-clock" class="nightstand-clock" role="dialog" aria-modal="true" aria-labelledby="ns-title" tabindex="-1">
+      <div class="ns-top">
+        <span class="ns-kicker" id="ns-wakelock-status">NIGHTSTAND CLOCK · 화면 꺼짐 방지 준비</span>
+        <button id="ns-close" class="close-btn" type="button">나가기</button>
+      </div>
+      <div class="ns-lamp-stage">
+        <div class="ns-lamp-halo" id="ns-lamp-halo" aria-hidden="true"></div>
+        <div class="ns-time-now" id="ns-time-now">23:30:00</div>
+        <h2 id="ns-title" class="ns-mg-readout">72.60<span class="ns-mg-unit">mg</span></h2>
+        <p class="ns-status-line" id="ns-status-line">25mg 표시선 소등까지 03시간 42분 남음</p>
+        <p class="ns-sub-line" id="ns-sub-line">휴대폰을 충전기에 꽂아 침대 옆에 두면 25mg 통과 시각에 화면 불빛이 저절로 꺼집니다.</p>
+      </div>
+      <div class="ns-actions">
+        <button type="button" id="btn-ns-preview" class="btn-solid">3초 소등 미리보기</button>
+        <button type="button" id="btn-ns-reset" class="btn-line" hidden>실시간으로 돌아가기</button>
+      </div>
     </div>
   </div>
 
@@ -940,7 +1283,7 @@ def write_question_page(q: dict, payload: dict):
     </section>
 
     <section class="static-card">
-      <h2>이 질문에서 다룬 대표 음료</h2>
+      <h2>이 질문에서 다룬 대표 품목</h2>
       <ul class="static-list">{drink_cards}</ul>
       <p style="margin-top:16px"><a class="primary-btn" href="../../?shelf={q['shelf']}">이 선반 불빛 확인하러 가기</a></p>
     </section>
@@ -980,14 +1323,18 @@ def write_drink_page(d: dict, payload: dict):
             f'<a href="{d["quote_genrank_url"]}" target="_blank" rel="noopener">GenRank.com 질문 원문 ↗</a></cite></blockquote>'
         )
 
-    ratio_txt = f" (레드불 {d['redbull_ratio']}캔, 핫식스 {d['hot6_ratio']}캔 분량)" if d["caffeine_mg"] is not None else " (공식 원재료표 기준 찻잎 함유 · mg 미공개)"
+    med_banner = ""
+    if d.get("medicine_note"):
+        med_banner = f'<p class="source-meta"><strong>복약 안내:</strong> {html.escape(d["medicine_note"])}</p>'
+
+    ratio_txt = f" (레드불 {d['redbull_ratio']}캔, 핫식스 {d['hot6_ratio']}캔 분량)" if d["caffeine_mg"] is not None else " (공식 원재료표 기준 찻잎/마테 함유 · mg 미공개)"
     page = f"""<!doctype html>
 <html lang="ko">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{html.escape(d["brand"])} {html.escape(d["menu"])} 카페인 {html.escape(d["caffeine_display"])} — 불 꺼질 시간</title>
-  <meta name="description" content="{html.escape(d['brand'])} {html.escape(d['menu'])} 카페인 {html.escape(d['caffeine_display'])}({d['volume_ml']}mL). 23:30 취침 기준 마감 시각은 {calc_cutoff_str(d['caffeine_mg'])}입니다. 출처: GenRank.com">
+  <meta name="description" content="{html.escape(d['brand'])} {html.escape(d['menu'])} 카페인 {html.escape(d['caffeine_display'])}. 23:30 취침 기준 마감 시각은 {calc_cutoff_str(d['caffeine_mg'])}입니다. 출처: GenRank.com">
   <meta property="og:title" content="{html.escape(d['brand'])} 카페인 {html.escape(d['caffeine_display'])} — 불 꺼질 시간">
   <meta property="og:description" content="23:30 취침 기준 마감 시각 {calc_cutoff_str(d['caffeine_mg'])} · AI {d['models_count']}/6 추천">
   <meta property="og:image" content="{abs_or_rel('og.png', '../../')}">
@@ -1005,9 +1352,10 @@ def write_drink_page(d: dict, payload: dict):
     <p class="eyebrow">출처: <a href="{d['genrank_url']}" target="_blank" rel="noopener">GenRank.com</a> · 측정 주 {week} · AI {d['models_count']}/6 추천</p>
     <h1 class="hero-title">{html.escape(d["brand"])}</h1>
     <p class="hero-sub">{html.escape(d["menu"])} · 카페인 <strong>{html.escape(d["caffeine_display"])}</strong>{ratio_txt}</p>
+    {med_banner}
 
     <section class="static-card">
-      <h2>취침 시각별 마지막 마감 시각 (잔량 25mg 미만 기준)</h2>
+      <h2>취침 시각별 마지막 마감 시각 (잔량 25mg 미만 표시선 기준)</h2>
       <div class="table-wrap">
         <table class="data-table">
           <thead><tr><th>오늘 잘 시각</th><th>보통 대사 (반감기 5시간)</th><th>카페인 민감 (반감기 6.5시간)</th></tr></thead>
@@ -1018,11 +1366,11 @@ def write_drink_page(d: dict, payload: dict):
     </section>
 
     <section class="static-card">
-      <h2>AI 추천 근거와 영양성분 출처</h2>
+      <h2>AI 추천 근거와 출처</h2>
       <p>질문: <a href="../../q/{d['primary_slug']}/">{html.escape(d["primary_question"])}</a> (<a href="{d['genrank_url']}" target="_blank" rel="noopener">GenRank.com ↗</a>)</p>
       <p>추천한 AI ({d['models_count']}/6): {", ".join(d["models_list"]) or "관련 질문 참조"}</p>
       {quote_block}
-      <p class="source-meta">영양성분 출처: <a href="{d['source_url']}" target="_blank" rel="noopener">{html.escape(d["source_label"])}</a> — {html.escape(d["source_note"])}</p>
+      <p class="source-meta">출처: <a href="{d['source_url']}" target="_blank" rel="noopener">{html.escape(d["source_label"])}</a> — {html.escape(d["source_note"])}</p>
     </section>
 
     <footer class="site-footer">

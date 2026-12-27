@@ -104,3 +104,23 @@ test("dailyLimitMg and pregnant effectiveHalfLife follow verified standards", ()
   assert.equal(Calc.effectiveHalfLife("adult", 5.0), 5.0);
   assert.equal(Calc.effectiveHalfLife("pregnant", 5.0), 10.5);
 });
+
+test("seoulSunTimes and dawnWindowProgress accurately detect sunrise crossing", () => {
+  const dec = Calc.seoulSunTimes(new Date(2026, 11, 28));
+  assert.ok(dec.sunriseMin >= 464 && dec.sunriseMin <= 469, `Dec 28 Seoul sunrise ~07:46, got ${dec.sunriseStr}`);
+  assert.ok(dec.twilightMin >= 434 && dec.twilightMin <= 440, `Dec 28 Seoul twilight ~07:16, got ${dec.twilightStr}`);
+
+  // 04:40 clear time is dark night (dawnLevel = 0)
+  const dark = Calc.dawnWindowProgress({ dayOffset: 1, clearMin: 280, alreadyClear: false }, "on", new Date(2026, 11, 27));
+  assert.equal(dark.dawnLevel, 0);
+  assert.equal(dark.pastSunrise, false);
+
+  // 10:32 clear time crosses sunrise (dawnLevel >= 0.65, pastSunrise = true)
+  const sunny = Calc.dawnWindowProgress({ dayOffset: 1, clearMin: 632, alreadyClear: false }, "on", new Date(2026, 11, 27));
+  assert.equal(sunny.pastSunrise, true);
+  assert.ok(sunny.dawnLevel >= 0.65);
+
+  // When lights can turn off at bedtime, window always stays night
+  const off = Calc.dawnWindowProgress({ dayOffset: 1, clearMin: 632, alreadyClear: false }, "off", new Date(2026, 11, 27));
+  assert.equal(off.dawnLevel, 0);
+});

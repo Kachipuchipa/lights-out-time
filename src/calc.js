@@ -452,6 +452,94 @@
     ].join("\r\n");
   }
 
+  /**
+   * Deterministic solar civil-twilight & sunrise time for Seoul (37.5665°N, 126.9780°E, KST UTC+9)
+   * using NOAA solar declination & hour-angle equations (matches KASI 출몰시각 within ~1 min, 0 runtime API cost).
+   */
+  function seoulSunTimes(date = new Date(), latDeg = 37.5665, lonDeg = 126.978) {
+    const startOfYear = new Date(date.getFullYear(), 0, 0);
+    const dayOfYear = Math.floor((date - startOfYear) / 86400000);
+    const gamma = (2 * Math.PI / 365) * (dayOfYear - 1);
+    const eqtime =
+      229.18 *
+      (0.000075 +
+        0.001868 * Math.cos(gamma) -
+        0.032077 * Math.sin(gamma) -
+        0.014615 * Math.cos(2 * gamma) -
+        0.040849 * Math.sin(2 * gamma));
+    const decl =
+      0.006918 -
+      0.399912 * Math.cos(gamma) +
+      0.070257 * Math.sin(gamma) -
+      0.006758 * Math.cos(2 * gamma) +
+      0.000907 * Math.sin(2 * gamma) -
+      0.002697 * Math.cos(3 * gamma) +
+      0.00148 * Math.sin(3 * gamma);
+
+    const latRad = (latDeg * Math.PI) / 180;
+    const calcZenithMin = (zenithDeg) => {
+      const zenRad = (zenithDeg * Math.PI) / 180;
+      const cosH =
+        (Math.cos(zenRad) - Math.sin(latRad) * Math.sin(decl)) /
+        (Math.cos(latRad) * Math.cos(decl));
+      const clamped = Math.max(-1, Math.min(1, cosH));
+      const haDeg = (Math.acos(clamped) * 180) / Math.PI;
+      // UTC minutes + KST(+540)
+      const utcMin = 720 - 4 * (lonDeg + haDeg) - eqtime;
+      return Math.round(utcMin + 540);
+    };
+
+    const twilightMin = calcZenithMin(96.0); // Civil twilight (시민박명)
+    const sunriseMin = calcZenithMin(90.833); // Official sunrise (일출)
+    return {
+      twilightMin,
+      sunriseMin,
+      twilightStr: formatTime24(twilightMin),
+      sunriseStr: formatTime24(sunriseMin),
+    };
+  }
+
+  /**
+   * Map 25mg clear time against tomorrow's Seoul twilight & sunrise to drive the bedroom window dawn effect.
+   * Returns { dawnLevel: 0..1, pastDawn: bool, pastSunrise: bool, sunriseStr, twilightStr }.
+   */
+  function dawnWindowProgress(clearInfo, status, date = new Date()) {
+    const tomorrow = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+    const sun = seoulSunTimes(tomorrow);
+    if (!clearInfo || clearInfo.alreadyClear || status === "off") {
+      return { dawnLevel: 0, pastDawn: false, pastSunrise: false, ...sun };
+    }
+    const dayOff = clearInfo.dayOffset || (clearInfo.nextDay ? 1 : 0);
+    if (dayOff >= 2) {
+      return { dawnLevel: 1, pastDawn: true, pastSunrise: true, ...sun };
+    }
+    if (dayOff === 0) {
+      return { dawnLevel: 0, pastDawn: false, pastSunrise: false, ...sun };
+    }
+    const m = clearInfo.clearMin;
+    const preDawnStart = sun.twilightMin - 30;
+    if (m < preDawnStart) {
+      return { dawnLevel: 0, pastDawn: false, pastSunrise: false, ...sun };
+    }
+    if (m < sun.sunriseMin) {
+      const frac = (m - preDawnStart) / Math.max(1, sun.sunriseMin - preDawnStart);
+      return {
+        dawnLevel: Math.max(0.15, Math.min(0.55, frac * 0.55)),
+        pastDawn: true,
+        pastSunrise: false,
+        ...sun,
+      };
+    }
+    // Past official sunrise -> warm morning light fills the window!
+    const afterFrac = Math.min(1, (m - sun.sunriseMin) / 90);
+    return {
+      dawnLevel: 0.65 + afterFrac * 0.35,
+      pastDawn: true,
+      pastSunrise: true,
+      ...sun,
+    };
+  }
+
   return {
     SAFE_MG,
     CAUTION_MG,
@@ -486,5 +574,7 @@
     actualClearTime,
     nightAddonDelay,
     buildCutoffICS,
+    seoulSunTimes,
+    dawnWindowProgress,
   };
 });

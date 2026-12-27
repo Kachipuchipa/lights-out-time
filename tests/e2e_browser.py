@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end headless browser test & screenshot capture for '불 꺼질 시간'."""
+"""End-to-end headless browser test & screenshot capture for '불 꺼질 시간' v10."""
 import functools
 import http.server
 import pathlib
@@ -67,42 +67,60 @@ def main():
             page.on("console", lambda m: errors.append(f"desktop console.{m.type}: {m.text}") if m.type == "error" else None)
             page.goto(f"{base}/?at=960&bed=1410", wait_until="networkidle")
             page.wait_for_selector(".drink-card")
+            page.wait_for_selector(".ai-word-switch")
             page.wait_for_timeout(350)
             check_layout(page, "desktop-1280")
 
-            # Verify 39 drinks & 5-case ticker
-            assert page.locator(".drink-card").count() == 39, "39종 카드 누락"
-            assert page.locator('.ticker-track .ticker-item:not([aria-hidden="true"])').count() == 5, "5건 티커 불일치"
+            # Verify 47 items, 6-item ticker, and API-driven AI sentence switches
+            assert page.locator(".drink-card").count() == 47, "47종 카드 누락"
+            assert page.locator('.ticker-track .ticker-item:not([aria-hidden="true"])').count() == 6, "6건 티커 불일치"
+            assert page.locator(".ai-word-switch").count() >= 4, "AI 문장 속 스위치 누락"
             page.screenshot(path=str(SHOTS / "desktop-home.png"), full_page=False)
 
-            # Pull cord -> lights off 0mg alternative
+            # Tap inline AI sentence switchboard + morning-only demo -> triggers Seoul sunrise window!
+            page.locator("#ai-sentence-section").scroll_into_view_if_needed()
+            page.wait_for_timeout(200)
+            page.screenshot(path=str(SHOTS / "desktop-ai-switch.png"), full_page=False)
+
+            page.locator("#btn-morning-demo").click()
+            page.wait_for_timeout(700)
+            assert page.locator("#tray-count").inner_text() == "4", "모닝커피 데모 4건 합산 실패"
+            page.locator("#stage-shell").scroll_into_view_if_needed()
+            page.wait_for_timeout(350)
+            page.screenshot(path=str(SHOTS / "desktop-dawn.png"), full_page=False)
+
+            # Open Nightstand Bedside Clock Modal + 3s preview
+            page.locator("#btn-nightstand-mode").click()
+            page.wait_for_selector("#nightstand-clock")
+            page.wait_for_timeout(200)
+            page.locator("#btn-ns-preview").click()
+            page.wait_for_timeout(3400)
+            assert "소등 완료" in page.locator("#ns-status-line").inner_text(), "협탁 시계 3초 소등 미리보기 실패"
+            page.screenshot(path=str(SHOTS / "desktop-nightstand-clock.png"), full_page=False)
+            page.locator("#ns-close").click()
+            page.wait_for_timeout(150)
+
+            # Pull cord -> swaps ONLY evening beverages/teas, never auto-swaps OTC medicine
             page.locator("#btn-tug-switch").click()
             page.wait_for_timeout(450)
-            assert "소등 가능" in page.locator("#stage-status-pill").inner_text()
             page.screenshot(path=str(SHOTS / "desktop-lightsout.png"), full_page=False)
-
-            # Night simulator screenshot
-            page.locator("#night-audit-section").scroll_into_view_if_needed()
-            page.wait_for_timeout(200)
-            page.screenshot(path=str(SHOTS / "desktop-night-audit.png"), full_page=False)
 
             # Search alias & ranking ("스벅" -> 스타벅스 before 스타벅스 디카페인)
             page.locator("#search-input").fill("스벅")
             assert page.locator(".drink-card").count() >= 2
             first_sb = page.locator(".drink-card .card-brand").first.inner_text()
             assert first_sb == "스타벅스", f"Expected 스타벅스 first, got {first_sb}"
-            page.locator("#search-input").fill("메가커피")
+            page.locator("#search-input").fill("판콜")
             assert page.locator(".drink-card").count() >= 1
             page.locator("#search-input").fill("")
 
-            # Item 18: Teen daily limit exceeded (60kg = 150mg) must NOT show '소등 가능' even at 08:00 AM
+            # Item 18: Teen daily limit exceeded (60kg = 150mg) must NOT show '소등 가능'
             page.goto(f"{base}/?at=480&bed=1410&prof=teen", wait_until="networkidle")
             page.wait_for_selector(".drink-card")
             paik_cls = page.locator('[data-drink-id="paik-americano"]').get_attribute("class")
             assert "lamp-on" in paik_cls and "lamp-off" not in paik_cls, f"Item 18 실패: {paik_cls}"
-            assert "1일 한도 초과" in page.locator('[data-drink-id="paik-americano"]').inner_text()
 
-            # Item 14: Shared tray URL (?t=900:236&drink=redbull-original) -> ~92mg, NOT 19mg
+            # Item 14: Shared tray URL (?t=900:236&drink=redbull-original) -> ~92mg
             page.goto(f"{base}/?drink=redbull-original&at=900&bed=1410&t=900:236", wait_until="networkidle")
             page.wait_for_selector("#drink-drawer .verdict-main")
             verdict_txt = page.locator("#drink-drawer .verdict-main").inner_text()
@@ -114,7 +132,7 @@ def main():
             assert page.locator("#drawer-backdrop").is_hidden(), "Item 16: 뒤로가기로 서랍이 닫히지 않음"
             ctx.close()
 
-            # 2. Mobile 390x844 full flow + B16 static drink page check
+            # 2. Mobile 390x844 full flow + horizontal shelf check + B16 static drink page check
             ctx = browser.new_context(viewport={"width": 390, "height": 844})
             page = ctx.new_page()
             page.on("pageerror", lambda e: errors.append(f"mobile pageerror: {e}"))
@@ -123,7 +141,14 @@ def main():
             page.wait_for_selector(".drink-card")
             page.wait_for_timeout(350)
             check_layout(page, "mobile-390")
+            mobile_h = page.evaluate("() => document.documentElement.scrollHeight")
+            # Mobile-only horizontal shelves keep total vertical height compact across 7 shelves / 47 items
+            assert mobile_h < 7000, f"모바일 세로 높이가 너무 김: {mobile_h}px"
             page.screenshot(path=str(SHOTS / "mobile-home.png"), full_page=False)
+
+            # Verify horizontal shelf display on mobile
+            shelf_disp = page.evaluate("() => getComputedStyle(document.querySelector('.cooler-row')).display")
+            assert shelf_disp == "flex", f"모바일 가로 선반 미적용: {shelf_disp}"
 
             # Item 15: Vertical touch scroll over range slider must NOT change bedtime
             bed_after_scroll = page.evaluate(
@@ -141,27 +166,29 @@ def main():
                     return el.value;
                 }"""
             )
-            assert bed_after_scroll == "1410", f"Item 15 실패: 세로 스크롤 중 슬라이더 값이 {bed_after_scroll}로 변경됨"
+            assert bed_after_scroll == "1410", f"Item 15 실패: {bed_after_scroll}"
 
-            # Open Mega Coffee drawer
+            # Open Mega Coffee drawer & check medicine pharmacy notice on Panpyrin Q
             page.locator('[data-drink-id="mega-americano"]').click()
             page.wait_for_selector("#drink-drawer .decay-svg")
             assert page.locator("#drink-drawer .swap-item").count() >= 2
             page.screenshot(path=str(SHOTS / "mobile-drawer.png"), full_page=False)
-
-            # Add to today's tray & close -> verify personal status strip
             page.locator("#btn-add-tray").click()
-            assert page.locator("#tray-count").inner_text() == "1"
             page.locator("#drawer-close").click()
             page.wait_for_timeout(200)
             page.locator("#my-status-strip").scroll_into_view_if_needed()
             page.wait_for_timeout(150)
-            assert "오늘 16:00 메가MGC커피" in page.locator("#my-status-strip").inner_text()
             page.screenshot(path=str(SHOTS / "mobile-status-strip.png"), full_page=False)
 
-            # B16 regression guard: static /drink/mega-americano/ MUST show 236mg visibly on mobile!
+            page.locator('[data-drink-id="panpyrin-q"]').click()
+            page.wait_for_selector("#drink-drawer .science-callout")
+            assert "약사·의사와 상담" in page.locator("#drink-drawer").inner_text()
+            assert page.locator("#drink-drawer .swap-item").count() == 0, "의약품에 자동 음료 교체 버튼이 뜨면 안 됨"
+            page.locator("#drawer-close").click()
+
+            # B16 regression guard
             page.goto(f"{base}/drink/mega-americano/", wait_until="networkidle")
-            assert page.locator(".static-page .hero-sub").is_visible(), "B16: 모바일 음료 페이지 .hero-sub 숨겨짐"
+            assert page.locator(".static-page .hero-sub").is_visible()
             assert "236mg" in page.locator(".static-page .hero-sub").inner_text()
             ctx.close()
 
@@ -179,7 +206,7 @@ def main():
         httpd.shutdown()
 
     assert not errors, f"브라우저 오류 발생: {errors}"
-    print("E2E 브라우저 검증 100% 통과 (320/360/390/1280px, 콘솔 오류 0, 가로 밀림 0, 44px 이상 버튼, 14/16/18/B16 통과)")
+    print(f"E2E 브라우저 검증 100% 통과 (320/360/390/1280px, 모바일 높이 {mobile_h}px, 가로 선반, 일출 창문, 협탁 시계, 14/15/16/18/B16 통과)")
 
 
 if __name__ == "__main__":

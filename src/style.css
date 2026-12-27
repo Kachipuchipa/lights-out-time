@@ -792,3 +792,367 @@ code { font-family: var(--font-mono); font-size: 0.9em; color: var(--ink-2); }
   * { transition: none !important; animation: none !important; }
   .ticker-viewport { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
 }
+
+
+/* ===== v10 Interactive GenRank AI Sentence Switchboard ===== */
+.ai-switchboard {
+  margin-top: 20px;
+  padding: 20px 22px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-elev);
+}
+.ai-sb-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.ai-sb-title {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.demo-preset-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 13px;
+  border-color: var(--tungsten);
+  color: var(--tungsten);
+}
+.demo-preset-btn:hover {
+  background: rgba(223, 165, 84, 0.12);
+  color: var(--ink);
+}
+.ai-sb-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+}
+.ai-sb-tabs::-webkit-scrollbar { display: none; }
+.ai-sb-tab {
+  min-height: 44px;
+  padding: 0 14px;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.ai-sb-tab:hover { color: var(--ink); border-color: var(--line-strong); }
+.ai-sb-tab.is-active {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+  font-weight: 700;
+}
+.ai-q-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.ai-q-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--tungsten);
+  padding: 2px 8px;
+  border: 1px solid rgba(223, 165, 84, 0.4);
+}
+.ai-q-text { color: var(--ink); font-weight: 600; }
+.ai-src-link {
+  font-size: 12px;
+  color: var(--ink-2);
+  margin-left: auto;
+  white-space: nowrap;
+}
+.ai-excerpts-list {
+  display: grid;
+  gap: 10px;
+}
+.ai-excerpt-card {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.ai-excerpt-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.ai-model-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-2);
+  letter-spacing: 0.03em;
+}
+.ai-sentence-line {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.85;
+  color: #ded8cd;
+  word-break: keep-all;
+}
+.ai-word-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 10px;
+  margin: 2px 3px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-subtle);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+.ai-word-switch:hover { border-color: var(--ink); transform: translateY(-1px); }
+.ai-word-switch.sw-on { border-color: rgba(212, 105, 74, 0.72); color: #f6c2b2; }
+.ai-word-switch.sw-dim { border-color: rgba(223, 165, 84, 0.72); color: #f5d8a8; }
+.ai-word-switch.sw-off { border-color: rgba(126, 184, 160, 0.72); color: #b9e2d1; }
+.ai-word-switch.is-active {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+.sw-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.sw-on .sw-dot { background: var(--terracotta); }
+.sw-dim .sw-dot { background: var(--tungsten); }
+.sw-off .sw-dot { background: var(--sage); }
+.ai-cit-line {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.ai-cit-k {
+  font-family: var(--font-mono);
+  color: var(--tungsten);
+  margin-right: 6px;
+}
+.ai-finding-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+.ai-extra-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.ai-sb-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.ai-sb-picked { font-size: 13px; color: var(--ink-2); }
+.ai-sb-picked strong { color: var(--ink); }
+.ai-sb-action-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.ai-stack-btn { border-color: var(--tungsten); color: var(--tungsten); }
+
+/* ===== Real Nightstand Bedside Lamp Clock Modal (Screen Wake Lock) ===== */
+.nightstand-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: #040406;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.nightstand-backdrop[hidden] { display: none; }
+.nightstand-clock {
+  width: 100%;
+  max-width: 520px;
+  min-height: 72vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px;
+  border: 1px solid rgba(223, 165, 84, 0.22);
+  background: #070709;
+  transition: border-color 0.8s ease, background-color 0.8s ease;
+}
+.nightstand-clock:focus { outline: none; }
+.nightstand-clock.is-lights-out {
+  border-color: rgba(126, 184, 160, 0.28);
+  background: #030407;
+}
+.ns-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ns-kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--ink-2);
+}
+.ns-lamp-stage {
+  position: relative;
+  text-align: center;
+  padding: 40px 12px;
+}
+.ns-lamp-halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 280px;
+  height: 280px;
+  margin-left: -140px;
+  margin-top: -140px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(223, 165, 84, 0.28) 0%, rgba(212, 105, 74, 0.1) 48%, rgba(0, 0, 0, 0) 74%);
+  pointer-events: none;
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.ns-time-now {
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: 20px;
+  letter-spacing: 0.12em;
+  color: var(--ink-2);
+  margin-bottom: 10px;
+}
+.ns-mg-readout {
+  position: relative;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: clamp(46px, 11vw, 76px);
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--tungsten);
+  transition: color 0.8s ease;
+}
+.nightstand-clock.is-lights-out .ns-mg-readout { color: var(--sage); }
+.ns-mg-unit {
+  font-size: 0.38em;
+  font-weight: 500;
+  margin-left: 4px;
+  color: var(--ink-2);
+}
+.ns-status-line {
+  position: relative;
+  margin: 18px 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.ns-sub-line {
+  position: relative;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.ns-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ns-actions button { min-height: 44px; padding: 0 18px; }
+.ns-actions button[hidden] { display: none; }
+
+/* ===== Mobile-Only Compact Horizontal Studio Shelves (Desktop 721px+ stays full grid!) ===== */
+.mobile-swipe-hint { display: none; }
+
+@media (max-width: 720px) {
+  .ai-switchboard { padding: 14px 12px; margin-top: 14px; }
+  .ai-sb-head { margin-bottom: 10px; gap: 10px; }
+  .ai-sb-title { font-size: 16px; }
+  .ai-excerpt-card { padding: 11px 12px; }
+  .ai-sentence-line { font-size: 14px; line-height: 1.7; }
+  .demo-preset-btn { width: 100%; justify-content: center; }
+  .ai-src-link { margin-left: 0; }
+  .stage-cta-row { flex-wrap: wrap; }
+  .stage-cta-row .stage-btn { flex: 1 1 auto; }
+
+  .shelf-grid { gap: 18px; }
+  .cooler-head { margin-bottom: 8px; }
+  .cooler-desc { display: none; }
+  .editorial-spread { margin-top: 28px; padding-top: 22px; }
+  .spread-head { margin-bottom: 18px; }
+  .spread-figures {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 12px;
+    padding-bottom: 6px;
+  }
+  .figure-col {
+    flex: 0 0 245px;
+    scroll-snap-align: start;
+    padding: 14px;
+    border: 1px solid var(--line);
+  }
+  .ai-extra-note { display: none; }
+
+  .mobile-swipe-hint {
+    display: inline;
+    margin-left: 8px;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink-3);
+    letter-spacing: 0;
+  }
+  .cooler-shelf:not(.is-unified) .cooler-row {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    gap: 10px;
+    padding-bottom: 6px;
+  }
+  .cooler-shelf:not(.is-unified) .drink-card {
+    flex: 0 0 152px;
+    scroll-snap-align: start;
+  }
+  .cooler-shelf:not(.is-unified) .vessel-stage {
+    height: 104px;
+  }
+  .cooler-shelf:not(.is-unified) .shelf-plaque {
+    padding: 8px 10px 10px;
+  }
+  .cooler-shelf.is-unified .cooler-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
