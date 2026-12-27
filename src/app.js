@@ -480,7 +480,7 @@
     } else if (deltaMin > 0 && state.inspectOffsetMin >= capMin) {
       state.inspectOffsetMin = 0;
     } else {
-      state.inspectOffsetMin = Math.max(-180, Math.min(capMin, state.inspectOffsetMin + deltaMin));
+      state.inspectOffsetMin = Math.max(0, Math.min(capMin, state.inspectOffsetMin + deltaMin));
     }
 
     const after = getStageSnapshot();

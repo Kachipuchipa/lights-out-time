@@ -215,7 +215,7 @@
         py >= clockRect.y - pad &&
         py <= clockRect.y + clockRect.h + pad
       ) {
-        return px < clockRect.x + clockRect.w * 0.28 ? "prev" : "next";
+        return curOffsetMin > 0 && px < clockRect.x + clockRect.w * 0.28 ? "prev" : "next";
       }
       return null;
     }
@@ -494,13 +494,15 @@
       ctx.fillText(curClockStr, x + cw * 0.5, digitY);
       ctx.restore();
 
-      // 7. Subtle left/right interactive chevrons (< >)
-      const prevAlpha = hoverZone === "prev" ? 0.95 : 0.34;
+      // 7. Subtle left/right interactive chevrons (< only appears once stepped past bedtime)
       const nextAlpha = hoverZone === "next" ? 0.95 : 0.44 + 0.16 * (0.5 + 0.5 * Math.sin(t * 2.4));
       ctx.font = `700 ${isCompact ? 12 : 14}px sans-serif`;
       ctx.textAlign = "center";
-      ctx.fillStyle = `rgba(242, 237, 228, ${prevAlpha.toFixed(2)})`;
-      ctx.fillText("‹", x + 14, digitY - (isCompact ? 2 : 3));
+      if (curOffsetMin > 0) {
+        const prevAlpha = hoverZone === "prev" ? 0.95 : 0.38;
+        ctx.fillStyle = `rgba(242, 237, 228, ${prevAlpha.toFixed(2)})`;
+        ctx.fillText("‹", x + 14, digitY - (isCompact ? 2 : 3));
+      }
       ctx.fillStyle = isOff
         ? `rgba(158, 205, 185, ${nextAlpha.toFixed(2)})`
         : `rgba(246, 210, 148, ${nextAlpha.toFixed(2)})`;
