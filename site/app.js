@@ -22,7 +22,8 @@
     soundOn: false,
     tray: [], // [{ id, brand, menu, mg, timeMin, loggedAtMs, container, is_medicine }]
     selectedDrinkId: "osulloc-moonwalk",
-    activeSceneId: "scene-relax",
+    aiSimActive: false,
+    savedUserTray: null,
     openDrinkId: null,
     drawerMode: "plus",
   };
@@ -270,7 +271,7 @@
 
     let dawnLabel = "";
     if (dawn.pastSunrise) {
-      dawnLabel = `25mg 도달 ${clear25.dayPrefix}${Calc.formatTime24(clear25.clearMin)} · 불 끄기 전 서울 해(${dawn.sunriseStr})가 먼저 뜹니다`;
+      dawnLabel = `25mg 도달 ${clear25.dayPrefix}${Calc.formatTime24(clear25.clearMin)} · 서울 일출(${dawn.sunriseStr}) 이후 소등`;
     } else if (dawn.pastDawn) {
       dawnLabel = `25mg 도달 ${clear25.dayPrefix}${Calc.formatTime24(clear25.clearMin)} · 서울 새벽 박명(${dawn.twilightStr}) 무렵 소등`;
     }
@@ -296,7 +297,6 @@
         remMg: ev.totalRem,
         bedStr,
         hudLabel,
-        dawnLevel: dawn.dawnLevel,
         dawnLabel,
         nightstandItems,
         snap,
@@ -461,143 +461,12 @@
     }
   }
 
-  /* ===== Interactive GenRank API AI Sentence Switchboard ===== */
-  function renderAISwitchboard() {
-    if (!state.data || !Array.isArray(state.data.ai_scenes)) return;
-    const tabsEl = document.getElementById("ai-sb-tabs");
-    const bodyEl = document.getElementById("ai-sb-body");
-    if (!tabsEl || !bodyEl) return;
-
-    const scenes = state.data.ai_scenes;
-    const active = scenes.find((s) => s.id === state.activeSceneId) || scenes[0];
-
-    tabsEl.innerHTML = scenes
-      .map(
-        (sc) => `<button type="button" class="ai-sb-tab ${sc.id === active.id ? "is-active" : ""}" data-ai-scene="${esc(sc.id)}" role="tab" aria-selected="${sc.id === active.id ? "true" : "false"}">${esc(sc.tab_label)}</button>`
-      )
-      .join("");
-
-    const selected = getSelectedDrink();
-    const excerptsHtml = active.excerpts
-      .map((ex) => {
-        const sentenceHtml = ex.tokens
-          .map((tok) => {
-            if (!tok.drink_id) return esc(tok.text);
-            const d = findDrink(tok.drink_id);
-            if (!d) return esc(tok.text);
-            const ev = evalDrink(d, active.time_min);
-            const isSel = d.id === state.selectedDrinkId;
-            return `<button type="button" class="ai-word-switch sw-${ev.status}${isSel ? " is-active" : ""}" data-word-drink="${esc(d.id)}" data-word-time="${active.time_min}" title="${esc(d.brand)} (${esc(d.caffeine_display)}) 침실 불빛 확인"><span class="sw-dot" aria-hidden="true"></span>${esc(tok.text)}</button>`;
-          })
-          .join("");
-
-        const citHtml = ex.citation_title
-          ? `<p class="ai-cit-line"><span class="ai-cit-k">AI 인용 출처(citations)</span> “${esc(ex.citation_title)}”</p>`
-          : "";
-
-        return `<div class="ai-excerpt-card">
-          <div class="ai-excerpt-meta">
-            <span class="ai-model-tag">${esc(ex.model)}</span>
-            <a class="ai-src-link" href="${esc(ex.genrank_url)}" target="_blank" rel="noopener">GenRank.com 질문 원문 ↗</a>
-          </div>
-          <p class="ai-sentence-line">“${sentenceHtml}”</p>
-          ${citHtml}
-        </div>`;
-      })
-      .join("");
-
-    const extraHtml = active.extra_evidence
-      ? `<p class="ai-extra-note"><strong>다른 질문 자기모순:</strong> ${esc(active.extra_evidence)} (<a href="${esc(active.extra_url)}" target="_blank" rel="noopener">GenRank 원문 ↗</a>)</p>`
-      : "";
-
-    const canStackSelected = selected && selected.caffeine_mg !== null;
-    const actionBarHtml = selected
-      ? `<div class="ai-sb-action-bar">
-          <span class="ai-sb-picked">선택 중: <strong>${esc(selected.brand)}</strong> (${esc(selected.caffeine_display)})</span>
-          <div class="ai-sb-action-btns">
-            ${
-              canStackSelected
-                ? `<button type="button" class="mini-btn ai-stack-btn" id="btn-ai-stack">+ ${esc(active.time_label)} 협탁에 얹기</button>`
-                : ""
-            }
-            <button type="button" class="mini-btn" id="btn-ai-open-drawer">상세 근거·곡선</button>
-          </div>
-        </div>`
-      : "";
-
-    bodyEl.innerHTML = `
-      <div class="ai-q-header">
-        <span class="ai-q-badge">${esc(active.time_label)} 질문</span>
-        <span class="ai-q-text">“${esc(active.question_text)}”</span>
-        <a class="ai-src-link" href="${esc(active.genrank_url)}" target="_blank" rel="noopener">GenRank.com ↗</a>
-      </div>
-      <div class="ai-excerpts-list">${excerptsHtml}</div>
-      <p class="ai-finding-note">${esc(active.finding)}</p>
-      ${extraHtml}
-      ${actionBarHtml}
-    `;
-
-    tabsEl.querySelectorAll("[data-ai-scene]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.activeSceneId = btn.dataset.aiScene;
-        const nextSc = scenes.find((s) => s.id === state.activeSceneId);
-        if (nextSc) {
-          state.drinkTimeMin = nextSc.time_min;
-          if (nextSc.default_drink_id) state.selectedDrinkId = nextSc.default_drink_id;
-        }
-        saveState();
-        syncControls();
-        renderStageAndClock();
-        renderAISwitchboard();
-        renderShelf();
-      });
-    });
-
-    bodyEl.querySelectorAll("[data-word-drink]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const id = btn.dataset.wordDrink;
-        const tMin = Number(btn.dataset.wordTime);
-        const d = findDrink(id);
-        if (!d) return;
-        state.selectedDrinkId = id;
-        if (!Number.isNaN(tMin)) state.drinkTimeMin = tMin;
-        const ev = evalDrink(d);
-        playSwitchClick(ev.status === "off");
-        saveState();
-        syncControls();
-        renderStageAndClock();
-        renderAISwitchboard();
-        renderMyStatusStrip();
-        renderShelf();
-        if (d.caffeine_mg === null) {
-          showToast(`${d.brand}: AI는 무카페인/허브로 소개했지만 실제 원재료에 카페인 원료가 들어 있습니다.`);
-        } else if (d.is_medicine) {
-          showToast(`${d.brand}(식약처 무수카페인 ${d.caffeine_mg}mg)를 침실 무대에 올렸습니다. 복약은 약사 상담이 필요합니다.`);
-        } else {
-          showToast(`${d.brand}(${d.caffeine_mg}mg) — ${Calc.formatTime24(state.bedtimeMin)} 추정 잔량 ${Math.round(ev.totalRem)}mg`);
-        }
-      });
-    });
-
-    document.getElementById("btn-ai-stack")?.addEventListener("click", () => {
-      if (!selected || selected.caffeine_mg === null) return;
-      state.drinkTimeMin = active.time_min;
-      addDrinkToTray(selected);
-      syncControls();
-      renderStageAndClock();
-      renderAISwitchboard();
-      renderMyStatusStrip();
-      renderShelf();
-      showToast(`${active.time_label} ${selected.brand}(${selected.caffeine_mg}mg)를 오늘 협탁에 얹었습니다.`);
-    });
-
-    document.getElementById("btn-ai-open-drawer")?.addEventListener("click", () => {
-      if (selected) openDrinkDrawer(selected.id, "plus");
-    });
-  }
-
-  function runMorningCoffeeOnlyDemo() {
+  /* ===== Optional 1-Tap AI Recommendation Simulation inside Calculator ===== */
+  function enterAISimulation() {
     if (!state.data) return;
+    if (!state.aiSimActive) {
+      state.savedUserTray = state.tray.slice();
+    }
     const now = new Date();
     const spec = [
       { id: "starbucks-americano", timeMin: 10 * 60 + 30 },
@@ -605,6 +474,7 @@
       { id: "lipton-yellow-blacktea", timeMin: 21 * 60 + 30 },
       { id: "pancold-s", timeMin: 22 * 60 + 30 },
     ];
+    state.aiSimActive = true;
     state.bedtimeMin = 23 * 60 + 30;
     state.drinkTimeMin = 22 * 60 + 30;
     state.profile = "adult";
@@ -627,16 +497,30 @@
       })
       .filter(Boolean);
     state.selectedDrinkId = "pancold-s";
-    state.activeSceneId = "scene-otc";
     playSwitchClick(false);
+    syncControls();
+    renderStageAndClock();
+    renderMyStatusStrip();
+    renderShelf();
+    showToast("AI 추천 조합을 협탁에 적용했습니다. ‘내 기록으로 돌아가기’로 언제든 복귀할 수 있습니다.");
+  }
+
+  function exitAISimulation() {
+    if (!state.aiSimActive) return;
+    state.aiSimActive = false;
+    state.tray = Array.isArray(state.savedUserTray) ? state.savedUserTray.slice() : [];
+    state.savedUserTray = null;
+    state.selectedDrinkId = "osulloc-moonwalk";
     saveState();
     syncControls();
     renderStageAndClock();
-    renderAISwitchboard();
     renderMyStatusStrip();
     renderShelf();
-    document.getElementById("stage-shell")?.scrollIntoView({ behavior: "smooth", block: "center" });
-    showToast("10:30 커피만 마신 날 + 저녁 제로콜라·휴식차·감기약 합산(23:30 잔량 115mg) — 창밖 해가 뜰 때까지 불을 못 끕니다.");
+    showToast("내 계산 기록으로 돌아왔습니다.");
+  }
+
+  function renderAISwitchboard() {
+    // Integrated naturally into #my-status-strip and drink detail drawers
   }
 
   function renderFactVisual() {
@@ -964,13 +848,16 @@
         <div class="status-empty-row">
           <div>
             <p class="inst-label">TODAY'S NIGHTSTAND · 오늘 협탁 기록 없음</p>
-            <p class="status-empty-desc">이미 마신 음료·상비약을 기록하면 <strong>현재 체내 잔량(mg)</strong>, <strong>서울 일출 대비 소등 시각</strong>, <strong>협탁 소등 시계</strong>가 여기에 연동됩니다.</p>
+            <p class="status-empty-desc">이미 마신 음료·상비약을 기록하면 <strong>현재 체내 잔량(mg)</strong>과 <strong>소등 예상 시각</strong>이 집계됩니다.</p>
           </div>
-          ${
-            canQuickLog
-              ? `<button type="button" class="btn-line status-quick-btn" id="btn-quick-log">${esc(cur.brand)} (${cur.caffeine_mg}mg) 협탁에 기록</button>`
-              : `<button type="button" class="btn-line status-quick-btn" id="btn-quick-log">메가MGC커피 (236mg) 1잔 기록</button>`
-          }
+          <div class="status-empty-btns">
+            ${
+              canQuickLog
+                ? `<button type="button" class="btn-line status-quick-btn" id="btn-quick-log">${esc(cur.brand)} (${cur.caffeine_mg}mg) 기록</button>`
+                : `<button type="button" class="btn-line status-quick-btn" id="btn-quick-log">메가MGC커피 (236mg) 기록</button>`
+            }
+            <button type="button" class="btn-line status-sim-btn" id="btn-ai-sim-toggle">AI 추천 조합 넣어보기</button>
+          </div>
         </div>
       `;
       document.getElementById("btn-quick-log")?.addEventListener("click", () => {
@@ -979,11 +866,11 @@
         addDrinkToTray(target);
         syncControls();
         renderStageAndClock();
-        renderAISwitchboard();
         renderMyStatusStrip();
         renderShelf();
         showToast(`${target.brand} (${target.caffeine_mg}mg)를 오늘 협탁에 기록했습니다.`);
       });
+      document.getElementById("btn-ai-sim-toggle")?.addEventListener("click", enterAISimulation);
       return;
     }
 
@@ -1003,19 +890,33 @@
       ? "이미 25mg 미만"
       : `${st.clear25.dayPrefix}${Calc.formatTime24(st.clear25.clearMin)}`;
 
-    el.className = "my-status-strip has-intake";
+    const simNoteHtml = state.aiSimActive
+      ? `<div class="ai-sim-banner">
+          <span><strong>AI 추천 조합 체험 중:</strong> 오전 10:30 커피만 마셨는데(23:30 잔량 24.7mg · 소등 가능), 저녁에 AI가 카페인 언급 없이 권한 제로콜라·휴식용 홍차·상비 감기약이 얹히면 자정 직전 <strong>${st.bedRem}mg</strong>으로 뜁니다.</span>
+          <a href="https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko" target="_blank" rel="noopener">GenRank 원문 ↗</a>
+        </div>`
+      : "";
+
+    el.className = "my-status-strip has-intake" + (state.aiSimActive ? " is-ai-sim" : "");
     el.innerHTML = `
       <div class="my-status-head">
         <div class="my-status-title-row">
           <span class="lamp-dot ${st.bedStatus}" aria-hidden="true"></span>
-          <p class="inst-label">TODAY'S NIGHTSTAND · 오늘 내 카페인 &amp; 소등 예상 통계 (${state.tray.length}건)</p>
+          <p class="inst-label">${state.aiSimActive ? "AI RECOMMENDATION PREVIEW · AI 추천 조합 적용 상태" : `TODAY'S NIGHTSTAND · 오늘 내 카페인 &amp; 소등 예상 통계 (${state.tray.length}건)`}</p>
         </div>
         <div class="my-status-actions">
+          ${
+            state.aiSimActive
+              ? `<button type="button" class="inline-text-btn ai-sim-exit-btn" id="btn-ai-sim-exit">내 기록으로 돌아가기</button>`
+              : `<button type="button" class="inline-text-btn" id="btn-ai-sim-toggle">AI 추천 조합 체험</button>`
+          }
           <button type="button" class="inline-text-btn" id="btn-strip-clock">협탁 시계 켜기</button>
           <button type="button" class="inline-text-btn" id="btn-strip-manage">상세 관리</button>
-          <button type="button" class="inline-text-btn" id="btn-strip-clear">비우기</button>
+          ${state.aiSimActive ? "" : `<button type="button" class="inline-text-btn" id="btn-strip-clear">비우기</button>`}
         </div>
       </div>
+
+      ${simNoteHtml}
 
       <div class="my-status-grid">
         <div class="my-stat-cell">
@@ -1051,14 +952,15 @@
     el.querySelectorAll("[data-strip-del]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.tray.splice(Number(btn.dataset.stripDel), 1);
-        saveState();
+        if (!state.aiSimActive) saveState();
         syncControls();
         renderStageAndClock();
-        renderAISwitchboard();
         renderMyStatusStrip();
         renderShelf();
       });
     });
+    document.getElementById("btn-ai-sim-toggle")?.addEventListener("click", enterAISimulation);
+    document.getElementById("btn-ai-sim-exit")?.addEventListener("click", exitAISimulation);
     document.getElementById("btn-strip-clock")?.addEventListener("click", openNightstandMode);
     document.getElementById("btn-strip-manage")?.addEventListener("click", openTrayDrawer);
     const clearBtn = document.getElementById("btn-strip-clear");
@@ -1078,7 +980,6 @@
         saveState();
         syncControls();
         renderStageAndClock();
-        renderAISwitchboard();
         renderMyStatusStrip();
         renderShelf();
         showToast("협탁 기록을 모두 비웠습니다.");
@@ -2066,7 +1967,6 @@
       const d = getSelectedDrink();
       if (d) openDrinkDrawer(d.id);
     });
-    document.getElementById("btn-morning-demo")?.addEventListener("click", runMorningCoffeeOnlyDemo);
 
     document.getElementById("ns-close")?.addEventListener("click", () => closeNightstandMode(false));
     document.getElementById("nightstand-backdrop")?.addEventListener("click", (e) => {

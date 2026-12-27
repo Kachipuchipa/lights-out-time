@@ -67,26 +67,21 @@ def main():
             page.on("console", lambda m: errors.append(f"desktop console.{m.type}: {m.text}") if m.type == "error" else None)
             page.goto(f"{base}/?at=960&bed=1410", wait_until="networkidle")
             page.wait_for_selector(".drink-card")
-            page.wait_for_selector(".ai-word-switch")
             page.wait_for_timeout(350)
             check_layout(page, "desktop-1280")
 
-            # Verify 47 items, 6-item ticker, and API-driven AI sentence switches
+            # Verify 47 items & 6-item ticker
             assert page.locator(".drink-card").count() == 47, "47종 카드 누락"
             assert page.locator('.ticker-track .ticker-item:not([aria-hidden="true"])').count() == 6, "6건 티커 불일치"
-            assert page.locator(".ai-word-switch").count() >= 4, "AI 문장 속 스위치 누락"
             page.screenshot(path=str(SHOTS / "desktop-home.png"), full_page=False)
 
-            # Tap inline AI sentence switchboard + morning-only demo -> triggers Seoul sunrise window!
-            page.locator("#ai-sentence-section").scroll_into_view_if_needed()
-            page.wait_for_timeout(200)
-            page.screenshot(path=str(SHOTS / "desktop-ai-switch.png"), full_page=False)
-
-            page.locator("#btn-morning-demo").click()
-            page.wait_for_timeout(700)
-            assert page.locator("#tray-count").inner_text() == "4", "모닝커피 데모 4건 합산 실패"
+            # Optional 1-tap AI Recommendation Simulation inside Calculator Status Strip
+            page.locator("#btn-ai-sim-toggle").click()
+            page.wait_for_timeout(450)
+            assert page.locator("#tray-count").inner_text() == "4", "AI 추천 조합 4건 합산 실패"
+            assert "115mg" in page.locator("#my-status-strip").inner_text()
             page.locator("#stage-shell").scroll_into_view_if_needed()
-            page.wait_for_timeout(350)
+            page.wait_for_timeout(250)
             page.screenshot(path=str(SHOTS / "desktop-dawn.png"), full_page=False)
 
             # Open Nightstand Bedside Clock Modal + 3s preview
@@ -100,9 +95,15 @@ def main():
             page.locator("#ns-close").click()
             page.wait_for_timeout(150)
 
-            # Pull cord -> swaps ONLY evening beverages/teas, never auto-swaps OTC medicine
+            # Exit AI simulation -> cleanly restores previous user tray (0)
+            page.locator("#btn-ai-sim-exit").click()
+            page.wait_for_timeout(200)
+            assert page.locator("#tray-count").inner_text() == "0", "내 기록으로 돌아가기 복구 실패"
+
+            # Pull cord -> lights off 0mg alternative
             page.locator("#btn-tug-switch").click()
             page.wait_for_timeout(450)
+            assert "소등 가능" in page.locator("#stage-status-pill").inner_text()
             page.screenshot(path=str(SHOTS / "desktop-lightsout.png"), full_page=False)
 
             # Search alias & ranking ("스벅" -> 스타벅스 before 스타벅스 디카페인)
@@ -142,8 +143,8 @@ def main():
             page.wait_for_timeout(350)
             check_layout(page, "mobile-390")
             mobile_h = page.evaluate("() => document.documentElement.scrollHeight")
-            # Mobile-only horizontal shelves keep total vertical height compact across 7 shelves / 47 items
-            assert mobile_h < 7000, f"모바일 세로 높이가 너무 김: {mobile_h}px"
+            # Mobile-only horizontal shelves keep total vertical height super compact
+            assert mobile_h < 6000, f"모바일 세로 높이가 너무 김: {mobile_h}px"
             page.screenshot(path=str(SHOTS / "mobile-home.png"), full_page=False)
 
             # Verify horizontal shelf display on mobile

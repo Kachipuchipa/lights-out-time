@@ -24,8 +24,6 @@
 
     let targetBright = 1.0;
     let curBright = 1.0;
-    let targetDawn = 0.0;
-    let curDawn = 0.0;
     let curStatus = "off";
     let curRemMg = 0;
     let curBedStr = "23:30";
@@ -108,14 +106,13 @@
       draw(performance.now());
     }
 
-    function setState({ status, remMg, bedStr, hudLabel, dawnLevel, dawnLabel, nightstandItems, snap }) {
+    function setState({ status, remMg, bedStr, hudLabel, dawnLabel, nightstandItems, snap }) {
       const prev = curStatus;
       curStatus = status;
       curRemMg = typeof remMg === "number" ? remMg : curRemMg;
       curBedStr = bedStr || curBedStr;
       curHudLabel = typeof hudLabel === "string" ? hudLabel : "";
       targetBright = status === "on" ? 1.0 : status === "dim" ? 0.44 : 0.0;
-      targetDawn = typeof dawnLevel === "number" ? Math.max(0, Math.min(1, dawnLevel)) : 0;
       curDawnLabel = typeof dawnLabel === "string" ? dawnLabel : "";
       if (Array.isArray(nightstandItems)) {
         curNightstand = nightstandItems.slice(-4);
@@ -126,7 +123,6 @@
       }
       if (snap || reduced) {
         curBright = targetBright;
-        curDawn = targetDawn;
         draw(performance.now());
       }
     }
@@ -158,58 +154,6 @@
     canvas.addEventListener("pointercancel", () => {
       downPt = null;
     });
-
-    function drawWindowDawn(rect, d) {
-      if (d <= 0.02) return;
-      // Pixel-verified apartment window glass bounds inside room-off.webp (nx: 0..0.363, ny: 0..0.680)
-      const winX = rect.dx + rect.dw * 0.0;
-      const winY = rect.dy + rect.dh * 0.0;
-      const winW = rect.dw * 0.363;
-      const winH = rect.dh * 0.68;
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(winX, winY, winW, winH);
-      ctx.clip();
-
-      // Atmospheric pre-dawn indigo -> morning horizon peach/gold
-      ctx.globalCompositeOperation = "screen";
-      const sky = ctx.createLinearGradient(winX, winY, winX, winY + winH);
-      const sunAmt = Math.max(0, (d - 0.35) / 0.65);
-      sky.addColorStop(0, `rgba(62, 114, 188, ${(d * 0.48).toFixed(3)})`);
-      sky.addColorStop(0.58, `rgba(${Math.round(118 + sunAmt * 114)}, ${Math.round(146 + sunAmt * 46)}, ${Math.round(204 - sunAmt * 66)}, ${(d * 0.54).toFixed(3)})`);
-      sky.addColorStop(1, `rgba(${Math.round(166 + sunAmt * 84)}, ${Math.round(150 + sunAmt * 42)}, ${Math.round(164 - sunAmt * 70)}, ${(d * 0.64).toFixed(3)})`);
-      ctx.fillStyle = sky;
-      ctx.fillRect(winX, winY, winW, winH);
-
-      // Rising morning sun orb glow just above the Seoul skyline when past sunrise
-      if (sunAmt > 0.05) {
-        const sunX = winX + winW * 0.66;
-        const sunY = winY + winH * (0.86 - sunAmt * 0.16);
-        const sunGlow = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, winW * 0.72);
-        sunGlow.addColorStop(0, `rgba(255, 244, 214, ${(sunAmt * 0.66).toFixed(3)})`);
-        sunGlow.addColorStop(0.35, `rgba(255, 188, 114, ${(sunAmt * 0.36).toFixed(3)})`);
-        sunGlow.addColorStop(1, "rgba(255, 160, 90, 0)");
-        ctx.fillStyle = sunGlow;
-        ctx.fillRect(winX, winY, winW, winH);
-      }
-      ctx.restore();
-
-      // Soft feathered sunlight spill across the pillow edge (radial, zero hard box edges)
-      if (d > 0.45) {
-        const spill = (d - 0.45) / 0.55;
-        ctx.save();
-        ctx.globalCompositeOperation = "screen";
-        const beamX = winX + winW * 0.55;
-        const beamY = winY + winH * 0.96;
-        const beam = ctx.createRadialGradient(beamX, beamY, 8, beamX, beamY, winW * 1.05);
-        beam.addColorStop(0, `rgba(255, 214, 168, ${(spill * 0.16).toFixed(3)})`);
-        beam.addColorStop(1, "rgba(255, 214, 168, 0)");
-        ctx.fillStyle = beam;
-        ctx.fillRect(rect.dx, rect.dy, rect.dw, rect.dh);
-        ctx.restore();
-      }
-    }
 
     function drawNightstandItems(rect, w, h) {
       if (!curNightstand || curNightstand.length === 0) return;
@@ -259,7 +203,6 @@
       const w = width;
       const h = height;
       const b = curBright;
-      const d = curDawn;
 
       ctx.fillStyle = "#0a0e18";
       ctx.fillRect(0, 0, w, h);
@@ -277,10 +220,7 @@
         ctx.restore();
       }
 
-      // 2. Real astronomical Seoul dawn/sunrise outside the apartment window
-      drawWindowDawn(rect, d);
-
-      // 3. Subtle warm cinematic bloom around lamp when brightly ON
+      // 2. Subtle warm cinematic bloom around lamp when brightly ON
       const lampX = rect.dx + rect.dw * 0.808;
       const lampY = rect.dy + rect.dh * 0.36;
       if (b > 0.05) {
@@ -302,9 +242,9 @@
         }
       }
 
-      // 4. Twinkling stars inside the window when dark (fade out as dawn breaks!)
-      const nightVis = (1 - b) * (1 - d * 0.95);
-      if (nightVis > 0.12) {
+      // 3. Twinkling stars inside the Seoul apartment window when dark
+      const nightVis = 1 - b;
+      if (nightVis > 0.15) {
         for (const s of stars) {
           const sx = rect.dx + s.nx * rect.dw;
           const sy = rect.dy + s.ny * rect.dh;
@@ -316,10 +256,10 @@
         }
       }
 
-      // 5. Nightstand stacked items (when user has items on tonight's nightstand)
+      // 4. Nightstand stacked items (when user has items on tonight's nightstand)
       drawNightstandItems(rect, w, h);
 
-      // 6. Minimal precision hairline circle right on the real brass pull-chain bead
+      // 5. Minimal precision hairline circle right on the real brass pull-chain bead
       const chainX = rect.dx + rect.dw * 0.791;
       const chainY = rect.dy + rect.dh * 0.564;
       cordHit = { x: chainX, y: chainY, r: 36 };
@@ -335,8 +275,8 @@
       ctx.arc(chainX, chainY, ringR, 0, Math.PI * 2);
       ctx.stroke();
 
-      // 7. Top-left dawn glass badge when 25mg clear time crosses Seoul dawn/sunrise
-      if (d > 0.18 && curDawnLabel) {
+      // 6. Clean top-left hairline badge only when 25mg clear time crosses Seoul sunrise
+      if (curDawnLabel) {
         ctx.save();
         ctx.font = w < 460 ? "600 10.5px sans-serif" : "600 11.5px sans-serif";
         const tw = ctx.measureText(curDawnLabel).width;
@@ -344,12 +284,12 @@
         const by = 14;
         const bw = Math.min(w - 28, tw + 22);
         const bh = 26;
-        ctx.fillStyle = d >= 0.6 ? "rgba(18, 14, 12, 0.78)" : "rgba(11, 16, 28, 0.78)";
+        ctx.fillStyle = "rgba(11, 11, 14, 0.82)";
         ctx.fillRect(bx, by, bw, bh);
-        ctx.strokeStyle = d >= 0.6 ? "rgba(255, 198, 124, 0.58)" : "rgba(130, 174, 232, 0.5)";
+        ctx.strokeStyle = "rgba(223, 165, 84, 0.55)";
         ctx.lineWidth = 1;
         ctx.strokeRect(bx, by, bw, bh);
-        ctx.fillStyle = d >= 0.6 ? "#ffd9a0" : "#bfd7f7";
+        ctx.fillStyle = "#f0cb8b";
         ctx.fillText(curDawnLabel, bx + 11, by + 17, bw - 20);
         ctx.restore();
       }
@@ -379,7 +319,6 @@
     let rafId = 0;
     function tick(now) {
       curBright += (targetBright - curBright) * 0.085;
-      curDawn += (targetDawn - curDawn) * 0.065;
       cordPulse *= 0.88;
       if (cordPulse < 0.01) cordPulse = 0;
 

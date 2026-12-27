@@ -838,7 +838,7 @@ def write_index_html(payload: dict):
           <p class="eyebrow">GENRANK.COM · {week} 주 측정 · AI 6곳 답변 {audit["total_responses"]}편 · 식약처·천문연구원 대조</p>
           <h1 class="hero-title">AI가 추천한 이 음료, 오늘 밤 불 끌 수 있을까요?</h1>
         </div>
-        <p class="hero-sub">AI 답변 문장 속 단어를 누르면 침실 협탁에 놓이며 방 불이 켜지고, 서울 해가 뜰 때까지 카페인이 안 빠지면 창밖이 먼저 밝아옵니다.</p>
+        <p class="hero-sub">AI가 ‘카페인 없다’·‘휴식용’·‘가성비’라 추천한 {len(drinks)}종의 실제 원재료·카페인과 취침 시 잔여량을 침실 불빛으로 확인합니다.</p>
       </div>
 
       <div class="ai-ticker-bar" id="ai-ticker-bar" aria-label="AI 답변 카페인 실측 6건">
@@ -948,19 +948,6 @@ def write_index_html(payload: dict):
           </div>
         </figcaption>
       </figure>
-
-      <!-- Interactive GenRank API AI Sentence Switchboard -->
-      <div class="ai-switchboard" id="ai-sentence-section" aria-label="AI 답변 문장 속 스위치">
-        <div class="ai-sb-head">
-          <div>
-            <p class="inst-label">AI SENTENCE SWITCH · GENRANK API 원문 속 단어를 눌러 불빛 확인</p>
-            <h2 class="ai-sb-title">AI가 오늘 하루 권한 문장 속 단어를 직접 눌러 보세요</h2>
-          </div>
-          <button type="button" class="btn-line demo-preset-btn" id="btn-morning-demo">10:30 커피 끊은 날 체험 → 창밖 일출 보기</button>
-        </div>
-        <div class="ai-sb-tabs" id="ai-sb-tabs" role="tablist" aria-label="시간대별 AI 질문 장면"></div>
-        <div class="ai-sb-body" id="ai-sb-body" aria-live="polite"></div>
-      </div>
 
       <div class="instrument-bar" id="switchboard" aria-label="취침 시각 및 섭취 시각 조절">
         <div class="inst-cell inst-bed">
