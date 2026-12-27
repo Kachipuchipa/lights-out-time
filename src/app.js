@@ -1,0 +1,1283 @@
+/* 불 꺼질 시간 v2 — Living Bedroom Stage + Radial Night Clock + Illuminated Cooler Shelves */
+(function () {
+  "use strict";
+  const Calc = window.CaffeineCalc;
+  const Vessels = window.CaffeineVessels;
+  const StageMod = window.BedroomStage;
+  if (!Calc || !Vessels) return;
+
+  const STORAGE_KEY = "lightsout_caffeine_v2";
+
+  const state = {
+    data: null,
+    bedtimeMin: 23 * 60 + 30, // 1410 (1260..1620 -> 21:00..03:00)
+    drinkTimeMin: getDefaultDrinkMin(),
+    halfLife: 5.0,
+    profile: "adult",
+    teenWeight: 60,
+    shelf: "all",
+    query: "",
+    onlySafe: false,
+    soundOn: false,
+    tray: [], // [{ id, brand, menu, mg, timeMin }]
+    selectedDrinkId: "mega-americano",
+    openDrinkId: null,
+    drawerMode: "plus", // "plus" (tray + this drink) | "tray" (tray only, right after logging)
+    nightSimId: "lipton-yellow-blacktea",
+  };
+
+  let audioCtx = null;
+  let stage = null;
+
+  function getDefaultDrinkMin() {
+    const now = new Date();
+    const m = now.getHours() * 60 + now.getMinutes();
+    return (Math.round(m / 5) * 5) % 1440;
+  }
+
+  function loadSaved() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (typeof saved.bedtimeMin === "number") state.bedtimeMin = saved.bedtimeMin;
+      if ([3.5, 5, 6.5].includes(saved.halfLife)) state.halfLife = saved.halfLife;
+      if (["adult", "pregnant", "teen"].includes(saved.profile)) state.profile = saved.profile;
+      if (typeof saved.teenWeight === "number") state.teenWeight = saved.teenWeight;
+      if (typeof saved.selectedDrinkId === "string") state.selectedDrinkId = saved.selectedDrinkId;
+      const todayKey = new Date().toISOString().slice(0, 10);
+      if (saved.trayDate === todayKey && Array.isArray(saved.tray)) {
+        state.tray = saved.tray;
+      }
+    } catch (_) {}
+  }
+
+  function saveState() {
+    try {
+      const todayKey = new Date().toISOString().slice(0, 10);
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          bedtimeMin: state.bedtimeMin,
+          halfLife: state.halfLife,
+          profile: state.profile,
+          teenWeight: state.teenWeight,
+          selectedDrinkId: state.selectedDrinkId,
+          trayDate: todayKey,
+          tray: state.tray,
+        })
+      );
+    } catch (_) {}
+  }
+
+  function applyQueryParams() {
+    const sp = new URLSearchParams(window.location.search);
+    const shelf = sp.get("shelf");
+    if (shelf && ["all", "low-cafe", "franchise", "rtd", "energy", "decaf-tea", "night-trap"].includes(shelf)) {
+      state.shelf = shelf;
+    }
+    const bed = parseInt(sp.get("bed"), 10);
+    if (!Number.isNaN(bed) && bed >= 1260 && bed <= 1620) state.bedtimeMin = bed;
+    const at = parseInt(sp.get("at"), 10);
+    if (!Number.isNaN(at) && at >= 0 && at < 1440) state.drinkTimeMin = at;
+    const drink = sp.get("drink");
+    if (drink) {
+      state.selectedDrinkId = drink;
+      state.openDrinkId = drink;
+    }
+  }
+
+  function playSwitchClick(isOff) {
+    if (!state.soundOn) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(isOff ? 310 : 590, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(isOff ? 140 : 260, audioCtx.currentTime + 0.05);
+      gain.gain.setValueAtTime(0.09, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.06);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.065);
+    } catch (_) {}
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => {
+      el.hidden = true;
+    }, 2600);
+  }
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function bedtimeNormalized() {
+    return state.bedtimeMin % 1440;
+  }
+
+  function evalDrink(drink) {
+    const bedNorm = bedtimeNormalized();
+    const trayItems = state.tray.map((t) => ({ mg: t.mg, timeMin: t.timeMin }));
+    const withDrink = trayItems.concat([{ mg: drink.caffeine_mg, timeMin: state.drinkTimeMin }]);
+    const onlyRem = Calc.remainingMg(
+      drink.caffeine_mg,
+      Calc.hoursBetween(state.drinkTimeMin, bedNorm),
+      state.halfLife
+    );
+    const totalRem = Calc.totalRemainingAtBedtime(withDrink, bedNorm, state.halfLife);
+    const status = Calc.lampStatus(totalRem);
+    const cutoff = Calc.latestCutoffTime(drink.caffeine_mg, bedNorm, state.halfLife, Calc.SAFE_MG);
+    return {
+      onlyRem: Math.round(onlyRem * 10) / 10,
+      totalRem: Math.round(totalRem * 10) / 10,
+      status,
+      cutoff,
+    };
+  }
+
+  function getSelectedDrink() {
+    if (!state.data) return null;
+    return state.data.drinks.find((d) => d.id === state.selectedDrinkId) || state.data.drinks[0];
+  }
+
+  function renderStageAndClock(snap = false) {
+    const drink = getSelectedDrink();
+    if (!drink) return;
+    const ev = evalDrink(drink);
+    const bedStr = Calc.formatTime24(state.bedtimeMin);
+
+    // Sync ambient body tone
+    document.body.classList.remove("room-lit", "room-dim", "room-off");
+    document.body.classList.add(ev.status === "on" ? "room-lit" : ev.status === "dim" ? "room-dim" : "room-off");
+
+    if (stage) {
+      stage.setState({
+        status: ev.status,
+        brand: drink.brand,
+        remMg: ev.totalRem,
+        bedStr,
+        container: drink.container,
+        snap,
+      });
+    }
+
+    const pill = document.getElementById("stage-status-pill");
+    const nameEl = document.getElementById("stage-drink-name");
+    const subEl = document.getElementById("stage-drink-sub");
+    const tugBtn = document.getElementById("btn-tug-switch");
+    const thumbEl = document.getElementById("stage-drink-thumb");
+
+    if (thumbEl) {
+      thumbEl.src = `./img/${drink.container}.webp`;
+      thumbEl.alt = drink.brand;
+      thumbEl.className = `stage-thumb thumb-${ev.status}`;
+    }
+
+    if (pill) {
+      pill.className = "status-word " + (ev.status === "on" ? "word-on" : ev.status === "dim" ? "word-dim" : "word-off");
+      pill.textContent = ev.status === "on" ? "불 못 끔" : ev.status === "dim" ? "애매함" : "소등 가능";
+    }
+    if (nameEl) nameEl.textContent = `${drink.brand} · ${drink.menu}`;
+    if (subEl) {
+      const equiv = ev.status === "off" ? "수면 참고선(25mg) 아래" : Calc.familiarEquivalent(ev.totalRem);
+      const cutTxt = ev.cutoff.alwaysSafe ? "언제든 가능" : `마감 ${Calc.formatTime24(ev.cutoff.cutoffMin)}`;
+      subEl.textContent = `${bedStr} 잔량 ${Math.round(ev.totalRem)}mg · ${equiv} · ${cutTxt}`;
+    }
+    if (tugBtn) {
+      tugBtn.textContent = ev.status === "off" ? "고카페인과 다시 비교" : "줄 당겨 불 끄기";
+    }
+  }
+
+  function handlePullCordToggle() {
+    if (!state.data) return;
+    const cur = getSelectedDrink();
+    const curEv = evalDrink(cur);
+    if (curEv.status !== "off") {
+      // Find the #1 safest popular GenRank drink (e.g., Starbucks Decaf / Osulloc / Compose Decaf)
+      const safe = state.data.drinks
+        .map((d) => ({ d, ev: evalDrink(d) }))
+        .filter((x) => x.ev.onlyRem < Calc.SAFE_MG)
+        .sort((a, b) => b.d.models_count - a.d.models_count || a.d.caffeine_mg - b.d.caffeine_mg)[0];
+      if (safe) {
+        state.selectedDrinkId = safe.d.id;
+        playSwitchClick(true);
+        saveState();
+        renderStageAndClock();
+        renderMyStatusStrip();
+        renderShelf();
+        showToast(`${safe.d.brand}(${safe.d.caffeine_mg}mg)로 갈아타고 불을 껐습니다.`);
+      }
+    } else {
+      state.selectedDrinkId = "mega-americano";
+      playSwitchClick(false);
+      saveState();
+      renderStageAndClock();
+      renderMyStatusStrip();
+      renderShelf();
+      showToast("메가MGC커피(236mg)를 협탁에 다시 올렸습니다.");
+    }
+  }
+
+  function formatDelayKo(mins) {
+    if (mins <= 0) return "+0분 (추가 지연 없음)";
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (h === 0) return `+${m}분 밀림`;
+    return m === 0 ? `+${h}시간 밀림` : `+${h}시간 ${m}분 밀림`;
+  }
+
+  function renderNightSimulator() {
+    if (!state.data) return;
+    const baseEl = document.getElementById("night-sim-base");
+    const resEl = document.getElementById("night-sim-result");
+    if (!resEl) return;
+
+    // Determine afternoon baseline: user's tray if non-empty, else selected caffeinated drink, else 15:00 Mega Coffee (236mg)
+    let baseItems = [];
+    let baseLabel = "";
+    const cur = getSelectedDrink();
+    if (state.tray.length > 0) {
+      baseItems = state.tray.map((t) => ({ mg: t.mg, timeMin: t.timeMin }));
+      const sum = state.tray.reduce((a, b) => a + b.mg, 0);
+      baseLabel = `기준: 오늘 마신 잔 ${state.tray.length}잔 (누적 ${sum}mg · 반감기 ${state.halfLife}h)`;
+    } else if (cur && cur.caffeine_mg >= 60 && state.drinkTimeMin < 21 * 60) {
+      baseItems = [{ mg: cur.caffeine_mg, timeMin: state.drinkTimeMin }];
+      baseLabel = `기준: ${Calc.formatTime24(state.drinkTimeMin)} ${cur.brand} (${cur.caffeine_mg}mg · 반감기 ${state.halfLife}h)`;
+    } else {
+      baseItems = [{ mg: 236, timeMin: 15 * 60 }];
+      baseLabel = `기준: 15:00 메가MGC커피 아메리카노 (236mg · 반감기 ${state.halfLife}h)`;
+    }
+    if (baseEl) baseEl.textContent = baseLabel;
+
+    document.querySelectorAll("[data-night-id]").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.nightId === state.nightSimId);
+    });
+
+    const addon = state.data.drinks.find((d) => d.id === state.nightSimId) || state.data.drinks[0];
+    const addonMin = 21 * 60; // 21:00
+    const delay50 = Calc.nightAddonDelay(baseItems, addon.caffeine_mg, addonMin, state.halfLife, Calc.CAUTION_MG);
+    const delay25 = Calc.nightAddonDelay(baseItems, addon.caffeine_mg, addonMin, state.halfLife, Calc.SAFE_MG);
+
+    const baseAt21 = Math.round(Calc.totalRemainingAtBedtime(baseItems, addonMin, state.halfLife));
+    const afterAt21 = baseAt21 + addon.caffeine_mg;
+    const isZero = addon.caffeine_mg === 0;
+    const cleanQuote = (addon.quote_text || "").replace(/\*\*/g, "");
+
+    resEl.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-metric">
+          <span class="sim-k">21:00 체내 카페인</span>
+          <strong class="sim-v">${baseAt21}mg → <span class="${isZero ? "v-sage" : "v-terra"}">${afterAt21}mg</span></strong>
+        </div>
+        <div class="sim-metric">
+          <span class="sim-k">각성선(50mg) 해제</span>
+          <strong class="sim-v">${Calc.formatTime24(delay50.baseClear.clearMin)} → <span class="${isZero ? "v-sage" : "v-terra"}">${Calc.formatTime24(delay50.withAddon.clearMin)}</span></strong>
+        </div>
+        <div class="sim-metric">
+          <span class="sim-k">수면 추가 지연</span>
+          <strong class="sim-v ${isZero ? "v-sage" : "v-terra"}">${formatDelayKo(delay50.delayMins)}</strong>
+          <span class="sim-sub">완전 소등(25mg): ${Calc.formatTime24(delay25.withAddon.clearMin)}</span>
+        </div>
+      </div>
+      <div class="sim-detail-row">
+        <p class="sim-note">
+          <strong>${esc(addon.brand)} (${addon.caffeine_mg}mg)</strong> — ${esc(addon.source_note)}
+          ${cleanQuote ? `<br><span class="sim-quote">AI 원문 (${esc(addon.quote_model || "AI")}): “${esc(cleanQuote)}”</span>` : ""}
+        </p>
+        <button type="button" class="btn-line sim-open-btn" data-open-night="${esc(addon.id)}">상세 곡선 보기</button>
+      </div>
+    `;
+
+    resEl.querySelector("[data-open-night]")?.addEventListener("click", (e) => {
+      openDrinkDrawer(e.currentTarget.dataset.openNight);
+    });
+  }
+
+  function renderFactVisual() {
+    const box = document.getElementById("fact-visual-compare");
+    if (!box || !state.data) return;
+    const paik = state.data.drinks.find((d) => d.id === "paik-americano") || state.data.drinks[0];
+    box.innerHTML = `
+      ${Vessels.ratioComparisonSVG(paik, "on")}
+      <div class="compare-caption">
+        <strong>빽다방·메가커피 1잔(236~237mg) = 레드불 3.8캔 = 핫식스 3.9캔.</strong><br>
+        AI 6곳은 오른쪽 에너지 드링크를 추천할 때는 <strong>36편 중 22편(61%)</strong>에서 카페인 mg을 경고했지만,
+        왼쪽 저가 커피·컵커피 추천 <strong>48편에서는 단 0편(0%)</strong>만 카페인을 말했습니다.
+      </div>
+    `;
+  }
+
+  function syncControls() {
+    const bedRange = document.getElementById("bed-range");
+    const bedDisp = document.getElementById("bed-display");
+    const drinkInput = document.getElementById("drink-time");
+    const drinkDisp = document.getElementById("drink-time-display");
+
+    if (bedRange) bedRange.value = String(state.bedtimeMin);
+    if (bedDisp) bedDisp.textContent = Calc.formatTime24(state.bedtimeMin);
+    if (drinkInput) drinkInput.value = Calc.formatTime24(state.drinkTimeMin);
+    if (drinkDisp) drinkDisp.textContent = Calc.formatTime24(state.drinkTimeMin);
+
+    document.querySelectorAll("[data-bed]").forEach((b) => {
+      b.classList.toggle("is-active", Number(b.dataset.bed) === state.bedtimeMin);
+    });
+    document.querySelectorAll("[data-now]").forEach((b) => {
+      if (b.dataset.now === "now") {
+        b.classList.toggle("is-active", Math.abs(state.drinkTimeMin - getDefaultDrinkMin()) <= 5);
+      } else {
+        b.classList.toggle("is-active", Number(b.dataset.now) === state.drinkTimeMin);
+      }
+    });
+    document.querySelectorAll("[data-hl]").forEach((b) => {
+      b.classList.toggle("is-active", Number(b.dataset.hl) === state.halfLife);
+    });
+    document.querySelectorAll("[data-prof]").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.prof === state.profile);
+    });
+    const tw = document.getElementById("teen-weight-wrap");
+    if (tw) tw.hidden = state.profile !== "teen";
+    const twIn = document.getElementById("teen-weight");
+    if (twIn) twIn.value = String(state.teenWeight);
+
+    const profSumText = document.getElementById("profile-summary-text");
+    if (profSumText) {
+      const pLbl =
+        state.profile === "pregnant"
+          ? "임산부 300mg"
+          : state.profile === "teen"
+          ? `청소년 ${Calc.dailyLimitMg("teen", state.teenWeight)}mg`
+          : "성인 400mg";
+      profSumText.textContent = `내 기준: 반감기 ${state.halfLife}h · ${pLbl}`;
+    }
+
+    document.querySelectorAll("[data-shelf]").forEach((b) => {
+      const act = b.dataset.shelf === state.shelf;
+      b.classList.toggle("is-active", act);
+      b.setAttribute("aria-selected", act ? "true" : "false");
+    });
+
+    const trayBtn = document.getElementById("btn-tray-open");
+    const trayCnt = document.getElementById("tray-count");
+    if (trayCnt) trayCnt.textContent = String(state.tray.length);
+    if (trayBtn) trayBtn.classList.toggle("has-items", state.tray.length > 0);
+  }
+
+  function renderShelf() {
+    if (!state.data) return;
+    const allDrinks = state.data.drinks;
+    const evaluatedAll = allDrinks.map((d) => ({ drink: d, ev: evalDrink(d) }));
+    const safeCount = evaluatedAll.filter((x) => x.ev.status === "off").length;
+
+    const sumEl = document.getElementById("live-summary");
+    const sumText = document.getElementById("live-summary-text");
+    if (sumEl && sumText) {
+      const dot = sumEl.querySelector(".lamp-dot");
+      const traySum = state.tray.reduce((a, b) => a + b.mg, 0);
+      const trayNote = state.tray.length > 0 ? ` (누적 ${traySum}mg 합산)` : "";
+      sumText.innerHTML = `<strong>${Calc.formatTime24(state.drinkTimeMin)}</strong> 섭취 → <strong>${Calc.formatTime24(state.bedtimeMin)}</strong> 불 끌 수 있는 음료 <strong>${safeCount} / ${allDrinks.length}종</strong>${trayNote}`;
+      if (dot) {
+        dot.className = "lamp-dot " + (safeCount >= 8 ? "off" : safeCount >= 3 ? "dim" : "on");
+      }
+    }
+
+    const q = state.query.trim().toLowerCase();
+    let list = evaluatedAll;
+    if (state.shelf !== "all") {
+      list = list.filter((x) => x.drink.shelf === state.shelf);
+    }
+    if (state.onlySafe) {
+      list = list.filter((x) => x.ev.status === "off");
+    }
+    if (q) {
+      list = list.filter((x) => {
+        const hay = `${x.drink.brand} ${x.drink.menu} ${x.drink.shelf} ${x.drink.primary_question}`.toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    const banner = document.getElementById("status-banner");
+    const grid = document.getElementById("shelf-grid");
+    if (!grid) return;
+
+    if (list.length === 0) {
+      grid.innerHTML = "";
+      if (banner) {
+        banner.hidden = false;
+        banner.innerHTML = `<span>조건에 맞는 음료가 없습니다. 검색어나 ‘불 꺼진 음료만’ 조건을 풀어 보세요.</span>
+          <button type="button" class="mini-btn" id="btn-reset-filter">조건 초기화</button>`;
+        document.getElementById("btn-reset-filter")?.addEventListener("click", () => {
+          state.shelf = "all";
+          state.query = "";
+          state.onlySafe = false;
+          const si = document.getElementById("search-input");
+          if (si) si.value = "";
+          const os = document.getElementById("only-safe");
+          if (os) os.checked = false;
+          syncControls();
+          renderShelf();
+        });
+      }
+      return;
+    }
+
+    if (banner) banner.hidden = true;
+
+    // Group drinks into clean borderless studio gallery index
+    const shelvesToShow = state.data.shelves.filter((sh) => list.some((x) => x.drink.shelf === sh.id));
+    grid.innerHTML = shelvesToShow
+      .map((sh, sIdx) => {
+        const items = list.filter((x) => x.drink.shelf === sh.id);
+        const cardsHtml = items
+          .map(({ drink: d, ev }) => {
+            const selectedCls = d.id === state.selectedDrinkId ? " is-selected" : "";
+            const remLabel = state.tray.length > 0 ? `합산 ${Math.round(ev.totalRem)}mg` : `취침 ${Math.round(ev.totalRem)}mg`;
+            const tagHtml =
+              d.night_tag === "trap"
+                ? `<span class="night-tag tag-trap">숨은 야간 카페인</span>`
+                : d.night_tag === "safe"
+                ? `<span class="night-tag tag-safe">0mg · 지연 0분</span>`
+                : "";
+            return `<button type="button" class="drink-card lamp-${ev.status}${selectedCls}" data-drink-id="${esc(d.id)}">
+              <div class="vessel-stage">
+                <img class="vessel-photo" src="./img/${esc(d.container)}.webp" alt="${esc(d.brand)}" loading="lazy" decoding="async" width="220" height="220">
+              </div>
+              <div class="shelf-plaque">
+                <div class="plaque-top">
+                  <span class="status-dot" aria-hidden="true"></span>
+                  <span class="card-brand">${esc(d.brand)}</span>
+                </div>
+                <span class="rem-mg">${remLabel}</span>
+                ${tagHtml}
+                <div class="plaque-sub">
+                  <span>${d.caffeine_mg}mg</span>
+                  <span>AI ${d.models_count}/6</span>
+                </div>
+              </div>
+            </button>`;
+          })
+          .join("");
+
+        return `<div class="cooler-shelf">
+          <div class="cooler-head">
+            <h3 class="cooler-title"><span class="cooler-title-num">0${sIdx + 1}</span>${esc(sh.label)}</h3>
+            <p class="cooler-desc">${esc(sh.desc)}</p>
+          </div>
+          <div class="cooler-row">${cardsHtml}</div>
+        </div>`;
+      })
+      .join("");
+
+    grid.querySelectorAll("[data-drink-id]").forEach((card) => {
+      card.addEventListener("click", () => {
+        const id = card.dataset.drinkId;
+        const already = state.selectedDrinkId === id;
+        state.selectedDrinkId = id;
+        saveState();
+        renderStageAndClock();
+        renderMyStatusStrip();
+        renderShelf();
+        renderNightSimulator();
+        if (already) {
+          openDrinkDrawer(id, "plus");
+        } else {
+          playSwitchClick(evalDrink(getSelectedDrink()).status === "off");
+          openDrinkDrawer(id, "plus");
+        }
+      });
+    });
+  }
+
+  function getTrayStats() {
+    const limit = Calc.dailyLimitMg(state.profile, state.teenWeight);
+    const totalMg = state.tray.reduce((a, b) => a + b.mg, 0);
+    const items = state.tray.map((t) => ({ mg: t.mg, timeMin: t.timeMin }));
+    const nowMin = getDefaultDrinkMin();
+    const latestLogged = items.reduce((mx, it) => Math.max(mx, it.timeMin), 0);
+    const refMin = items.length > 0 && nowMin < latestLogged ? latestLogged : nowMin;
+    const refLabel = items.length > 0 && nowMin < latestLogged ? `${Calc.formatTime24(refMin)} 섭취 시점` : `${Calc.formatTime24(refMin)} 현재`;
+    const nowRem = Math.round(Calc.remainingAtTime(items, refMin, state.halfLife));
+    const bedRem = Math.round(Calc.totalRemainingAtBedtime(items, bedtimeNormalized(), state.halfLife));
+    const clear50 = Calc.actualClearTime(items, refMin, state.halfLife, Calc.CAUTION_MG);
+    const clear25 = Calc.actualClearTime(items, refMin, state.halfLife, Calc.SAFE_MG);
+    return {
+      limit,
+      totalMg,
+      pct: Math.round((totalMg / limit) * 100),
+      refMin,
+      refLabel,
+      nowRem,
+      bedRem,
+      bedStatus: Calc.lampStatus(bedRem),
+      clear50,
+      clear25,
+    };
+  }
+
+  function renderMyStatusStrip() {
+    const el = document.getElementById("my-status-strip");
+    if (!el || !state.data) return;
+
+    if (state.tray.length === 0) {
+      const cur = getSelectedDrink();
+      el.className = "my-status-strip is-empty";
+      el.innerHTML = `
+        <div class="status-empty-row">
+          <div>
+            <p class="inst-label">TODAY'S INTAKE · 내 카페인 &amp; 수면 예상 통계</p>
+            <p class="status-empty-desc">아직 기록한 잔이 없습니다. 오늘 이미 마신 음료를 기록하면 <strong>지금 내 체내 잔량(mg)</strong>과 <strong>실제 수면 예상 시각</strong>이 여기에 실시간으로 집계됩니다.</p>
+          </div>
+          ${
+            cur
+              ? `<button type="button" class="btn-line status-quick-btn" id="btn-quick-log">지금 선택된 ${esc(cur.brand)} (${cur.caffeine_mg}mg) 1잔 기록</button>`
+              : ""
+          }
+        </div>
+      `;
+      document.getElementById("btn-quick-log")?.addEventListener("click", () => {
+        if (!cur) return;
+        state.tray.push({
+          id: cur.id,
+          brand: cur.brand,
+          menu: cur.menu,
+          mg: cur.caffeine_mg,
+          timeMin: state.drinkTimeMin,
+        });
+        saveState();
+        syncControls();
+        renderStageAndClock();
+        renderMyStatusStrip();
+        renderShelf();
+        renderNightSimulator();
+        showToast(`${cur.brand} (${cur.caffeine_mg}mg)를 오늘 마신 잔에 기록했습니다.`);
+      });
+      return;
+    }
+
+    const st = getTrayStats();
+    const fillCls = st.totalMg > st.limit ? "over" : st.totalMg >= st.limit * 0.75 ? "warn" : "";
+    const statusWord = st.bedStatus === "on" ? "불 못 끔" : st.bedStatus === "dim" ? "애매함" : "소등 가능";
+    const clear50Text = st.clear50.alreadyClear
+      ? "지금 가능"
+      : `${st.clear50.nextDay ? "내일 " : ""}${Calc.formatTime24(st.clear50.clearMin)}`;
+    const clear25Text = st.clear25.alreadyClear
+      ? "지금 가능"
+      : `${st.clear25.nextDay ? "내일 " : ""}${Calc.formatTime24(st.clear25.clearMin)}`;
+
+    el.className = "my-status-strip has-intake";
+    el.innerHTML = `
+      <div class="my-status-head">
+        <div class="my-status-title-row">
+          <span class="lamp-dot ${st.bedStatus}" aria-hidden="true"></span>
+          <p class="inst-label">TODAY'S INTAKE · 오늘 내 카페인 &amp; 수면 예상 통계 (${state.tray.length}잔)</p>
+        </div>
+        <div class="my-status-actions">
+          <button type="button" class="inline-text-btn" id="btn-strip-manage">상세 관리</button>
+          <button type="button" class="inline-text-btn" id="btn-strip-clear">비우기</button>
+        </div>
+      </div>
+
+      <div class="my-status-grid">
+        <div class="my-stat-cell">
+          <span class="sim-k">${esc(st.refLabel)} 체내 잔량</span>
+          <strong class="sim-v">${st.nowRem}mg</strong>
+          <span class="sim-sub">오늘 누적 ${st.totalMg} / ${st.limit}mg (${st.pct}%)</span>
+          <div class="meter-bar strip-meter"><div class="meter-fill ${fillCls}" style="width:${Math.min(100, st.pct)}%"></div></div>
+        </div>
+        <div class="my-stat-cell">
+          <span class="sim-k">${Calc.formatTime24(state.bedtimeMin)} 취침 시 잔량</span>
+          <strong class="sim-v ${st.bedStatus === "off" ? "v-sage" : st.bedStatus === "on" ? "v-terra" : ""}">${st.bedRem}mg · ${statusWord}</strong>
+          <span class="sim-sub">${st.bedStatus === "off" ? "수면 참고선(25mg) 아래" : Calc.familiarEquivalent(st.bedRem)}</span>
+        </div>
+        <div class="my-stat-cell">
+          <span class="sim-k">실제 수면 예상 시각 (오늘 마신 잔 기준)</span>
+          <strong class="sim-v ${st.clear50.alreadyClear ? "v-sage" : ""}">각성 해제 ${clear50Text}</strong>
+          <span class="sim-sub">완전 소등(25mg): ${clear25Text}</span>
+        </div>
+      </div>
+
+      <div class="my-intake-chips" aria-label="오늘 마신 음료 목록">
+        ${state.tray
+          .map(
+            (t, idx) => `<span class="intake-chip">
+              <span>${Calc.formatTime24(t.timeMin)} ${esc(t.brand)} (${t.mg}mg)</span>
+              <button type="button" class="chip-del" data-strip-del="${idx}" aria-label="${esc(t.brand)} 삭제">×</button>
+            </span>`
+          )
+          .join("")}
+      </div>
+    `;
+
+    el.querySelectorAll("[data-strip-del]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.tray.splice(Number(btn.dataset.stripDel), 1);
+        saveState();
+        syncControls();
+        renderStageAndClock();
+        renderMyStatusStrip();
+        renderShelf();
+        renderNightSimulator();
+      });
+    });
+    document.getElementById("btn-strip-manage")?.addEventListener("click", openTrayDrawer);
+    document.getElementById("btn-strip-clear")?.addEventListener("click", () => {
+      state.tray = [];
+      saveState();
+      syncControls();
+      renderStageAndClock();
+      renderMyStatusStrip();
+      renderShelf();
+      renderNightSimulator();
+      showToast("오늘 기록을 모두 비웠습니다.");
+    });
+  }
+
+  function renderDecaySVG(items, startMin, bedRem, status) {
+    const bedNorm = bedtimeNormalized();
+    const hrsToBed = Calc.hoursBetween(startMin, bedNorm);
+    const clear50 = Calc.actualClearTime(items, startMin, state.halfLife, Calc.CAUTION_MG);
+    // Dynamically expand X-axis horizon so clearance time shifts visibly when intake grows!
+    const targetSpan = clear50.alreadyClear ? hrsToBed + 3 : Math.max(hrsToBed + 3, clear50.hoursFromRef + 2);
+    const dur = Math.max(10, Math.min(24, Math.ceil(targetSpan)));
+    const series = Calc.buildDecaySeries(items, startMin, dur, state.halfLife);
+
+    const W = 560;
+    const H = 182;
+    const padL = 42;
+    const padR = 18;
+    const padT = 22;
+    const padB = 28;
+    const maxMg = Math.max(100, ...series.map((p) => p.mg)) * 1.1;
+
+    const xOf = (h) => padL + (h / dur) * (W - padL - padR);
+    const yOf = (mg) => padT + (1 - Math.min(mg, maxMg) / maxMg) * (H - padT - padB);
+
+    const pathD = series
+      .map((p, i) => `${i === 0 ? "M" : "L"}${xOf(p.offsetH).toFixed(1)},${yOf(p.mg).toFixed(1)}`)
+      .join(" ");
+    const areaD = `${pathD} L${xOf(dur).toFixed(1)},${yOf(0).toFixed(1)} L${xOf(0).toFixed(1)},${yOf(0).toFixed(1)} Z`;
+
+    const y25 = yOf(25);
+    const y50 = yOf(50);
+    const bedX = hrsToBed <= dur ? xOf(hrsToBed) : null;
+    const bedY = yOf(bedRem);
+    const strokeCol = status === "off" ? "#7eb8a0" : status === "dim" ? "#dfa554" : "#d4694a";
+
+    const tickStep = dur <= 12 ? 2 : dur <= 18 ? 3 : 4;
+    let xTicks = "";
+    for (let h = 0; h <= dur; h += tickStep) {
+      const x = xOf(h);
+      const tLbl = Calc.formatTime24(startMin + h * 60);
+      xTicks += `<text x="${x.toFixed(1)}" y="${H - 8}" fill="#6e6a63" font-size="10" text-anchor="middle" font-family="ui-monospace,monospace">${tLbl}</text>`;
+    }
+
+    const bedMarker =
+      bedX !== null
+        ? `<line x1="${bedX.toFixed(1)}" y1="${padT}" x2="${bedX.toFixed(1)}" y2="${H - padB}" stroke="#f2ede4" stroke-dasharray="3 3" stroke-width="1"/>
+           <circle cx="${bedX.toFixed(1)}" cy="${bedY.toFixed(1)}" r="4.5" fill="${strokeCol}" stroke="#0b0b0c" stroke-width="2"/>
+           <text x="${Math.min(W - 64, Math.max(padL + 38, bedX)).toFixed(1)}" y="${Math.max(13, bedY - 10).toFixed(1)}" fill="#f2ede4" font-size="11" font-weight="600" text-anchor="middle">취침 ${Math.round(bedRem)}mg</text>`
+        : "";
+
+    const clearX = !clear50.alreadyClear && clear50.hoursFromRef <= dur ? xOf(clear50.hoursFromRef) : null;
+    const clearMarker =
+      clearX !== null && (bedX === null || Math.abs(clearX - bedX) > 42)
+        ? `<line x1="${clearX.toFixed(1)}" y1="${y50.toFixed(1)}" x2="${clearX.toFixed(1)}" y2="${H - padB}" stroke="#dfa554" stroke-dasharray="2 2" stroke-width="1"/>
+           <circle cx="${clearX.toFixed(1)}" cy="${y50.toFixed(1)}" r="4" fill="#dfa554" stroke="#0b0b0c" stroke-width="1.8"/>
+           <text x="${Math.min(W - 56, Math.max(padL + 46, clearX)).toFixed(1)}" y="${Math.max(13, y50 - 9).toFixed(1)}" fill="#dfa554" font-size="10" font-weight="600" text-anchor="middle" font-family="ui-monospace,monospace">50mg 해제 ${Calc.formatTime24(clear50.clearMin)}</text>`
+        : "";
+
+    return `<svg class="decay-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="시간별 체내 잔여 카페인 감소 곡선">
+      <line x1="${padL}" y1="${y50.toFixed(1)}" x2="${W - padR}" y2="${y50.toFixed(1)}" stroke="#d4694a" stroke-dasharray="2 3" stroke-opacity="0.5"/>
+      <text x="${padL - 5}" y="${(y50 + 3).toFixed(1)}" fill="#d4694a" font-size="9" text-anchor="end">50mg</text>
+      <line x1="${padL}" y1="${y25.toFixed(1)}" x2="${W - padR}" y2="${y25.toFixed(1)}" stroke="#7eb8a0" stroke-dasharray="2 3" stroke-opacity="0.55"/>
+      <text x="${padL - 5}" y="${(y25 + 3).toFixed(1)}" fill="#7eb8a0" font-size="9" text-anchor="end">25mg</text>
+      <path d="${areaD}" fill="${strokeCol}" fill-opacity="0.1"/>
+      <path d="${pathD}" fill="none" stroke="${strokeCol}" stroke-width="2" stroke-linejoin="round"/>
+      ${clearMarker}
+      ${bedMarker}
+      ${xTicks}
+    </svg>`;
+  }
+
+  function openDrinkDrawer(drinkId, mode = null) {
+    if (!state.data) return;
+    const drink = state.data.drinks.find((d) => d.id === drinkId);
+    if (!drink) return;
+    state.selectedDrinkId = drinkId;
+    state.openDrinkId = drinkId;
+    if (mode) {
+      state.drawerMode = mode;
+    } else if (state.tray.length === 0) {
+      state.drawerMode = "plus";
+    }
+    const useTrayOnly = state.tray.length > 0 && state.drawerMode === "tray";
+    const ev = evalDrink(drink);
+    renderStageAndClock();
+
+    const shelfObj = state.data.shelves.find((s) => s.id === drink.shelf);
+    document.getElementById("drawer-shelf").textContent = `${shelfObj ? shelfObj.label : ""} · 카페인 ${drink.caffeine_mg}mg (${drink.volume_ml}mL)`;
+    document.getElementById("drawer-title").textContent = drink.brand;
+    document.getElementById("drawer-menu").textContent = drink.menu;
+
+    const bedStr = Calc.formatTimeKo(state.bedtimeMin);
+    const nowStr = Calc.formatTimeKo(state.drinkTimeMin);
+    const limit = Calc.dailyLimitMg(state.profile, state.teenWeight);
+
+    const trayItems = state.tray.map((t) => ({ mg: t.mg, timeMin: t.timeMin }));
+    const activeItems = useTrayOnly
+      ? trayItems
+      : trayItems.concat([{ mg: drink.caffeine_mg, timeMin: state.drinkTimeMin }]);
+    const startMin = useTrayOnly
+      ? trayItems[trayItems.length - 1].timeMin
+      : state.drinkTimeMin;
+    const activeRem = Math.round(Calc.totalRemainingAtBedtime(activeItems, bedtimeNormalized(), state.halfLife) * 10) / 10;
+    const activeStatus = Calc.lampStatus(activeRem);
+    const todayTotal = useTrayOnly
+      ? state.tray.reduce((a, b) => a + b.mg, 0)
+      : state.tray.reduce((a, b) => a + b.mg, 0) + drink.caffeine_mg;
+    const pctLimit = Math.round((todayTotal / limit) * 100);
+
+    let verdictMain = "";
+    let verdictSub = "";
+    if (useTrayOnly) {
+      verdictMain =
+        activeStatus === "off"
+          ? `오늘 기록한 ${state.tray.length}잔 기준, ${bedStr}에 불을 끌 수 있습니다 (잔량 약 ${Math.round(activeRem)}mg).`
+          : `오늘 기록한 ${state.tray.length}잔 기준, ${bedStr}에도 약 ${Math.round(activeRem)}mg (${Calc.familiarEquivalent(activeRem)})이 남습니다.`;
+      verdictSub = `현재 누적 ${todayTotal}mg / 식약처 기준 ${limit}mg (${pctLimit}%). 한 잔 더 마실 경우를 보려면 아래 탭을 전환하세요.`;
+    } else if (activeStatus === "off") {
+      verdictMain = `${nowStr}에 마셔도 ${bedStr}에 불을 끌 수 있습니다 (잔량 약 ${Math.round(activeRem)}mg).`;
+      verdictSub = `수면 참고선(25mg) 아래입니다. 오늘 누적 ${todayTotal}mg / 식약처 기준 ${limit}mg (${pctLimit}%).`;
+    } else if (activeStatus === "dim") {
+      verdictMain = `${bedStr}에도 약 ${Math.round(activeRem)}mg (${Calc.familiarEquivalent(activeRem)})이 남습니다.`;
+      verdictSub = `카페인에 예민하면 뒤척일 수 있습니다. 안심 마감 시각은 ${Calc.formatTimeKo(ev.cutoff.cutoffMin)}입니다.`;
+    } else {
+      verdictMain = `${bedStr}에도 약 ${Math.round(activeRem)}mg (${Calc.familiarEquivalent(activeRem)})이 뇌에 남습니다.`;
+      verdictSub = `${bedStr} 취침 기준 마감은 ${Calc.formatTimeKo(ev.cutoff.cutoffMin)}였습니다. 오늘 누적 ${todayTotal}mg / 기준 ${limit}mg (${pctLimit}%).`;
+    }
+
+    const clear50 = Calc.actualClearTime(activeItems, startMin, state.halfLife, Calc.CAUTION_MG);
+    const clear25 = Calc.actualClearTime(activeItems, startMin, state.halfLife, Calc.SAFE_MG);
+
+    const modeToggleHtml =
+      state.tray.length > 0
+        ? `<div class="drawer-mode-bar" role="group" aria-label="계산 기준 선택">
+            <button type="button" class="seg-btn ${useTrayOnly ? "is-active" : ""}" data-drawer-mode="tray">오늘 마신 잔 기준 (${state.tray.length}잔 · ${state.tray.reduce((a, b) => a + b.mg, 0)}mg)</button>
+            <button type="button" class="seg-btn ${!useTrayOnly ? "is-active" : ""}" data-drawer-mode="plus">여기에 1잔 더 마실 경우 (+${drink.caffeine_mg}mg)</button>
+          </div>`
+        : "";
+
+    const alreadyDrankHtml =
+      activeStatus !== "off"
+        ? `<div class="science-callout">
+            <p class="science-kicker">ALREADY DRANK · 실제 불 꺼지는 시각</p>
+            <p class="science-main">각성선(50mg) 해제는 <strong>${clear50.alreadyClear ? "이미 해제" : `${clear50.nextDay ? "다음 날 " : ""}${Calc.formatTime24(clear50.clearMin)}`}</strong>, 완전 소등선(25mg)은 <strong>${clear25.alreadyClear ? "이미 해제" : `${clear25.nextDay ? "다음 날 " : ""}${Calc.formatTime24(clear25.clearMin)}`}</strong>입니다.</p>
+            <p class="science-note">이미 흡수된 카페인을 빠르게 빼내거나 중화해 주는 음식·음료는 없습니다(간 반감기 대사). 밤에는 홍차·제로 콜라·다크 초콜릿 같은 숨은 카페인을 더 얹지 않는 것이 유일하게 시간을 지키는 방법입니다.</p>
+          </div>`
+        : "";
+
+    const swaps = state.data.drinks
+      .filter((d) => d.id !== drink.id)
+      .map((d) => ({ d, ev: evalDrink(d) }))
+      .filter((x) => x.ev.onlyRem < Calc.SAFE_MG)
+      .sort((a, b) => a.d.caffeine_mg - b.d.caffeine_mg || b.d.models_count - a.d.models_count)
+      .slice(0, 4);
+
+    const swapHtml =
+      ev.status !== "off" && swaps.length > 0
+        ? `<div class="swap-box">
+            <h3>${state.tray.length > 0 ? "카페인 추가 지연이 없는 AI 추천 0mg·저카페인 대안" : `지금(${Calc.formatTime24(state.drinkTimeMin)}) 마셔도 자는 AI 추천 대안`}</h3>
+            <div class="swap-list">
+              ${swaps
+                .map(
+                  ({ d, ev: sev }) => `<button type="button" class="swap-item" data-swap-id="${esc(d.id)}">
+                    <div>
+                      <div class="swap-name">${esc(d.brand)} · ${esc(d.menu)}</div>
+                      <div style="font-size:12px;color:#a8a39a">AI ${d.models_count}/6 추천 · 원래 ${d.caffeine_mg}mg</div>
+                    </div>
+                    <span class="swap-meta">${d.caffeine_mg === 0 ? "0mg · 지연 0분 →" : `+${Math.round(sev.onlyRem)}mg →`}</span>
+                  </button>`
+                )
+                .join("")}
+            </div>
+          </div>`
+        : "";
+
+    const ratioHtml =
+      drink.caffeine_mg >= 60
+        ? `<div class="chart-card">
+            <p class="chart-title">레드불(62.5mg) 캔 수로 본 실제 카페인 크기</p>
+            ${Vessels.ratioComparisonSVG(drink, ev.status)}
+          </div>`
+        : "";
+
+    const cleanQuote = (drink.quote_text || "").replace(/\*\*/g, "");
+    const quoteHtml = cleanQuote
+      ? `<blockquote class="quote-box">“${esc(cleanQuote)}”
+          <cite>— ${esc(drink.quote_model || "AI")} · ${esc(state.data.meta.week_start)} 주 · <a href="${esc(drink.quote_genrank_url)}" target="_blank" rel="noopener">GenRank.com 질문 원문 ↗</a></cite>
+        </blockquote>`
+      : "";
+
+    const body = document.getElementById("drawer-body");
+    body.innerHTML = `
+      ${modeToggleHtml}
+
+      <div class="verdict-box lamp-${activeStatus}">
+        <p class="verdict-main">${esc(verdictMain)}</p>
+        <p class="verdict-sub">${esc(verdictSub)}</p>
+      </div>
+
+      ${alreadyDrankHtml}
+
+      <div class="chart-card">
+        <p class="chart-title">체내 잔여 카페인 곡선 (반감기 ${state.halfLife}시간 · ${useTrayOnly ? `오늘 마신 ${state.tray.length}잔 기준` : "마실 경우 기준"})</p>
+        ${renderDecaySVG(activeItems, startMin, activeRem, activeStatus)}
+      </div>
+
+      ${ratioHtml}
+
+      <div class="action-row">
+        <button type="button" class="primary-btn" id="btn-add-tray">오늘 마신 잔에 추가</button>
+        <button type="button" class="secondary-btn" id="btn-ics">내일 마감 알람 (.ics)</button>
+        <button type="button" class="secondary-btn" id="btn-share">동료에게 보내기</button>
+      </div>
+
+      ${swapHtml}
+
+      <div>
+        <p class="chart-title">GenRank.com AI 추천 근거 (질문: ${esc(drink.primary_question)})</p>
+        <p style="margin:0 0 8px;font-size:13px;color:#9ca6ba">
+          AI ${drink.models_count}/6 추천 (${esc(drink.models_list.join(", ") || "관련 질문 참조")}) ·
+          <a href="${esc(drink.genrank_url)}" target="_blank" rel="noopener">GenRank.com 원문 ↗</a> ·
+          <a href="./drink/${esc(drink.id)}/">이 음료 상세 페이지</a>
+        </p>
+        ${quoteHtml}
+      </div>
+
+      <p class="source-meta">
+        영양성분 출처: <a href="${esc(drink.source_url)}" target="_blank" rel="noopener">${esc(drink.source_label)}</a>.
+        ${esc(drink.source_note)}
+      </p>
+    `;
+
+    body.querySelectorAll("[data-drawer-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        openDrinkDrawer(drink.id, btn.dataset.drawerMode);
+      });
+    });
+
+    document.getElementById("btn-add-tray").addEventListener("click", () => {
+      state.tray.push({
+        id: drink.id,
+        brand: drink.brand,
+        menu: drink.menu,
+        mg: drink.caffeine_mg,
+        timeMin: state.drinkTimeMin,
+      });
+      saveState();
+      syncControls();
+      renderStageAndClock();
+      renderMyStatusStrip();
+      renderShelf();
+      renderNightSimulator();
+      openDrinkDrawer(drink.id, "tray");
+      showToast(`${drink.brand} (${drink.caffeine_mg}mg)를 오늘 마신 잔에 기록했습니다.`);
+    });
+
+    document.getElementById("btn-ics").addEventListener("click", () => {
+      const ics = Calc.buildCutoffICS(
+        `${drink.brand} ${drink.menu}`,
+        ev.cutoff.cutoffMin,
+        bedtimeNormalized()
+      );
+      const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `cutoff-${drink.id}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`내일 ${Calc.formatTime24(ev.cutoff.cutoffMin)} 마감 알람(.ics)을 저장했습니다.`);
+    });
+
+    document.getElementById("btn-share").addEventListener("click", async () => {
+      const u = new URL(window.location.href);
+      u.searchParams.set("drink", drink.id);
+      u.searchParams.set("bed", String(state.bedtimeMin));
+      u.searchParams.set("at", String(state.drinkTimeMin));
+      const text = `[불 꺼질 시간] 지금(${Calc.formatTime24(state.drinkTimeMin)}) ${drink.brand} 마시면 ${Calc.formatTime24(state.bedtimeMin)}에도 카페인 ${Math.round(ev.totalRem)}mg(${Calc.familiarEquivalent(ev.totalRem)})이 남아요.\n${u.toString()}`;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: "불 꺼질 시간", text, url: u.toString() });
+        } else if (navigator.clipboard) {
+          await navigator.clipboard.writeText(text);
+          showToast("공유 문구와 링크를 복사했습니다.");
+        } else {
+          showToast("링크를 주소창에서 복사해 주세요.");
+        }
+      } catch (_) {
+        if (navigator.clipboard) {
+          try {
+            await navigator.clipboard.writeText(text);
+            showToast("공유 문구와 링크를 복사했습니다.");
+          } catch (__) {}
+        }
+      }
+    });
+
+    body.querySelectorAll("[data-swap-id]").forEach((btn) => {
+      btn.addEventListener("click", () => openDrinkDrawer(btn.dataset.swapId, "plus"));
+    });
+
+    document.getElementById("drawer-backdrop").hidden = false;
+  }
+
+  function closeDrinkDrawer() {
+    document.getElementById("drawer-backdrop").hidden = true;
+    state.openDrinkId = null;
+  }
+
+  function openTrayDrawer() {
+    const st = getTrayStats();
+    const pctBar = Math.min(100, st.pct);
+    const fillCls = st.totalMg > st.limit ? "over" : st.totalMg >= st.limit * 0.75 ? "warn" : "";
+    const clear50Txt =
+      state.tray.length === 0
+        ? "-"
+        : st.clear50.alreadyClear
+        ? "지금 가능"
+        : `${st.clear50.nextDay ? "다음 날 " : ""}${Calc.formatTime24(st.clear50.clearMin)}`;
+    const clear25Txt =
+      state.tray.length === 0
+        ? "-"
+        : st.clear25.alreadyClear
+        ? "지금 가능"
+        : `${st.clear25.nextDay ? "다음 날 " : ""}${Calc.formatTime24(st.clear25.clearMin)}`;
+
+    const listHtml =
+      state.tray.length === 0
+        ? `<p style="margin:0;color:#a8a39a;font-size:14px">아직 기록한 잔이 없습니다. 진열대에서 오늘 이미 마신 음료를 눌러 ‘오늘 마신 잔에 추가’를 선택하면 현재 체내 잔량과 실제 수면 예상 시각이 계산됩니다.</p>`
+        : `<div class="tray-list">
+            ${state.tray
+              .map(
+                (t, idx) => `<div class="tray-row">
+                  <div class="tray-row-info">
+                    <strong>${esc(t.brand)} · ${esc(t.menu)}</strong>
+                    <span>${Calc.formatTime24(t.timeMin)} 섭취 · ${t.mg}mg</span>
+                  </div>
+                  <button type="button" class="del-btn" data-del-idx="${idx}">빼기</button>
+                </div>`
+              )
+              .join("")}
+          </div>
+          <button type="button" class="secondary-btn" id="btn-clear-tray">오늘 기록 모두 비우기</button>`;
+
+    const body = document.getElementById("tray-body");
+    body.innerHTML = `
+      <div class="limit-meter">
+        <div class="rem-line">
+          <strong style="font-size:15px">오늘 누적 ${st.totalMg}mg / 기준 ${st.limit}mg (${st.pct}%)</strong>
+          <span style="font-size:13px;color:#a8a39a">${Calc.formatTime24(state.bedtimeMin)} 잔량 ${st.bedRem}mg</span>
+        </div>
+        <div class="meter-bar"><div class="meter-fill ${fillCls}" style="width:${pctBar}%"></div></div>
+        <div class="tray-stat-row">
+          <div><span class="sim-k">${esc(st.refLabel)} 체내 잔량</span><strong>${st.nowRem}mg</strong></div>
+          <div><span class="sim-k">각성 해제 (50mg)</span><strong>${clear50Txt}</strong></div>
+          <div><span class="sim-k">완전 소등 (25mg)</span><strong>${clear25Txt}</strong></div>
+        </div>
+      </div>
+      ${listHtml}
+    `;
+
+    body.querySelectorAll("[data-del-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.tray.splice(Number(btn.dataset.delIdx), 1);
+        saveState();
+        syncControls();
+        renderStageAndClock();
+        renderMyStatusStrip();
+        renderShelf();
+        renderNightSimulator();
+        openTrayDrawer();
+      });
+    });
+
+    document.getElementById("btn-clear-tray")?.addEventListener("click", () => {
+      state.tray = [];
+      saveState();
+      syncControls();
+      renderStageAndClock();
+      renderMyStatusStrip();
+      renderShelf();
+      renderNightSimulator();
+      openTrayDrawer();
+      showToast("오늘 기록을 비웠습니다.");
+    });
+
+    document.getElementById("tray-backdrop").hidden = false;
+  }
+
+  function closeTrayDrawer() {
+    document.getElementById("tray-backdrop").hidden = true;
+  }
+
+  function bindEvents() {
+    const bedRange = document.getElementById("bed-range");
+    if (bedRange) {
+      bedRange.addEventListener("input", () => {
+        state.bedtimeMin = Number(bedRange.value);
+        saveState();
+        syncControls();
+        renderStageAndClock();
+        renderMyStatusStrip();
+        renderShelf();
+      });
+    }
+
+    // Direct pointer/touch drag on radial night clock SVG
+    const clockMount = document.getElementById("night-clock-mount");
+    if (clockMount) {
+      let draggingClock = false;
+      const updateFromPointer = (e) => {
+        const rect = clockMount.getBoundingClientRect();
+        const cx = rect.left + rect.width * 0.5;
+        const cy = rect.top + rect.height * (110 / 194);
+        let deg = (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI;
+        // Map -225..+45 deg -> 720..1620 (clamped to bedtime range 1260..1620)
+        if (deg > 90) deg -= 360;
+        const frac = Math.max(0, Math.min(1, (deg + 225) / 270));
+        const rawMin = Math.round((720 + frac * 900) / 15) * 15;
+        const clamped = Math.max(1260, Math.min(1620, rawMin));
+        if (clamped !== state.bedtimeMin) {
+          state.bedtimeMin = clamped;
+          saveState();
+          syncControls();
+          renderStageAndClock();
+          renderShelf();
+        }
+      };
+      clockMount.addEventListener("pointerdown", (e) => {
+        draggingClock = true;
+        clockMount.setPointerCapture?.(e.pointerId);
+        updateFromPointer(e);
+      });
+      clockMount.addEventListener("pointermove", (e) => {
+        if (draggingClock) updateFromPointer(e);
+      });
+      clockMount.addEventListener("pointerup", () => {
+        draggingClock = false;
+      });
+      clockMount.addEventListener("pointercancel", () => {
+        draggingClock = false;
+      });
+    }
+
+    document.querySelectorAll("[data-bed]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.bedtimeMin = Number(btn.dataset.bed);
+        playSwitchClick(true);
+        saveState();
+        syncControls();
+        renderStageAndClock();
+        renderMyStatusStrip();
+        renderShelf();
+      });
+    });
+
+    document.querySelectorAll("[data-now]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.drinkTimeMin = btn.dataset.now === "now" ? getDefaultDrinkMin() : Number(btn.dataset.now);
+        playSwitchClick(false);
+        syncControls();
+        renderStageAndClock();
+        renderMyStatusStrip();
+        renderShelf();
+        renderNightSimulator();
+      });
+    });
+
+    const drinkInput = document.getElementById("drink-time");
+    if (drinkInput) {
+      drinkInput.addEventListener("change", () => {
+        const [h, m] = (drinkInput.value || "16:00").split(":").map(Number);
+        if (!Number.isNaN(h) && !Number.isNaN(m)) {
+          state.drinkTimeMin = h * 60 + m;
+          syncControls();
+          renderStageAndClock();
+          renderMyStatusStrip();
+          renderShelf();
+          renderNightSimulator();
+        }
+      });
+    }
+
+    document.querySelectorAll("[data-hl]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.halfLife = Number(btn.dataset.hl);
+        saveState();
+        syncControls();
+        renderStageAndClock();
+        renderMyStatusStrip();
+        renderShelf();
+        renderNightSimulator();
+      });
+    });
+
+    document.querySelectorAll("[data-prof]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.profile = btn.dataset.prof;
+        saveState();
+        syncControls();
+        renderStageAndClock();
+        renderMyStatusStrip();
+        renderShelf();
+      });
+    });
+
+    const tw = document.getElementById("teen-weight");
+    if (tw) {
+      tw.addEventListener("input", () => {
+        const v = Number(tw.value);
+        if (v >= 25 && v <= 120) {
+          state.teenWeight = v;
+          saveState();
+          syncControls();
+          renderMyStatusStrip();
+        }
+      });
+    }
+
+    document.querySelectorAll("[data-shelf]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.shelf = btn.dataset.shelf;
+        syncControls();
+        renderShelf();
+      });
+    });
+
+    const si = document.getElementById("search-input");
+    if (si) {
+      si.addEventListener("input", () => {
+        state.query = si.value;
+        renderShelf();
+      });
+    }
+
+    const os = document.getElementById("only-safe");
+    if (os) {
+      os.addEventListener("change", () => {
+        state.onlySafe = os.checked;
+        renderShelf();
+      });
+    }
+
+    const soundBtn = document.getElementById("btn-sound");
+    if (soundBtn) {
+      soundBtn.addEventListener("click", () => {
+        state.soundOn = !state.soundOn;
+        soundBtn.setAttribute("aria-pressed", state.soundOn ? "true" : "false");
+        const lbl = soundBtn.querySelector(".btn-label");
+        if (lbl) lbl.textContent = state.soundOn ? "소리 켜짐" : "소리 꺼짐";
+        if (state.soundOn) playSwitchClick(true);
+      });
+    }
+
+    document.getElementById("btn-tug-switch")?.addEventListener("click", () => {
+      if (stage) stage.tugCord();
+      else handlePullCordToggle();
+    });
+    document.getElementById("btn-stage-detail")?.addEventListener("click", () => {
+      const d = getSelectedDrink();
+      if (d) openDrinkDrawer(d.id);
+    });
+
+    document.querySelectorAll("[data-night-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.nightSimId = btn.dataset.nightId;
+        renderNightSimulator();
+      });
+    });
+
+    document.getElementById("drawer-close")?.addEventListener("click", closeDrinkDrawer);
+    document.getElementById("drawer-backdrop")?.addEventListener("click", (e) => {
+      if (e.target.id === "drawer-backdrop") closeDrinkDrawer();
+    });
+    document.getElementById("btn-tray-open")?.addEventListener("click", openTrayDrawer);
+    document.getElementById("tray-close")?.addEventListener("click", closeTrayDrawer);
+    document.getElementById("tray-backdrop")?.addEventListener("click", (e) => {
+      if (e.target.id === "tray-backdrop") closeTrayDrawer();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeDrinkDrawer();
+        closeTrayDrawer();
+      }
+    });
+  }
+
+  function initStage() {
+    const canvas = document.getElementById("bedroom-canvas");
+    if (canvas && StageMod) {
+      stage = StageMod.createStage(canvas, {
+        onPullCord: handlePullCordToggle,
+      });
+    }
+  }
+
+  async function loadData() {
+    const banner = document.getElementById("status-banner");
+    const slowTimer = setTimeout(() => {
+      if (banner && !state.data) {
+        banner.hidden = false;
+        banner.textContent = "음료 목록을 불러오고 있습니다…";
+      }
+    }, 1200);
+
+    try {
+      const resp = await fetch("./data.json", { cache: "no-store" });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      state.data = await resp.json();
+      clearTimeout(slowTimer);
+      if (banner) banner.hidden = true;
+      syncControls();
+      renderStageAndClock(true);
+      renderMyStatusStrip();
+      renderShelf();
+      renderFactVisual();
+      renderNightSimulator();
+      if (state.openDrinkId) {
+        openDrinkDrawer(state.openDrinkId);
+      }
+    } catch (err) {
+      clearTimeout(slowTimer);
+      if (banner) {
+        banner.hidden = false;
+        banner.innerHTML = `<span>음료 데이터를 불러오지 못했습니다. 네트워크나 파일 경로를 확인해 주세요.</span>
+          <button type="button" class="mini-btn" id="btn-retry-load">다시 불러오기</button>`;
+        document.getElementById("btn-retry-load")?.addEventListener("click", loadData);
+      }
+    }
+  }
+
+  loadSaved();
+  applyQueryParams();
+  initStage();
+  bindEvents();
+  syncControls();
+  loadData();
+})();

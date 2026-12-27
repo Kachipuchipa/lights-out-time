@@ -1,0 +1,259 @@
+/**
+ * Photorealistic 35mm Midnight Bedroom Cross-Fade Stage (60fps Canvas).
+ * Cross-fades pixel-aligned room-off.webp & room-lit.webp in real time,
+ * layered with drifting tungsten dust motes, window starlight twinkles,
+ * and an interactive spring-pulse hotspot directly on the real brass pull-chain.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory();
+  } else {
+    root.BedroomStage = factory();
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  function createStage(canvas, opts = {}) {
+    const ctx = canvas.getContext("2d");
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const onPullCord = opts.onPullCord || function () {};
+
+    let width = 640;
+    let height = 270;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    let targetBright = 1.0;
+    let curBright = 1.0;
+    let curStatus = "on";
+    let curRemMg = 83;
+    let curBedStr = "23:30";
+
+    // Spring-pulse ripple on the real brass pull-chain bead
+    let cordPulse = 0;
+    let cordHit = { x: 0, y: 0, r: 34 };
+
+    // Load pixel-aligned 1280x720 WebP room pair
+    const imgLit = new Image();
+    const imgOff = new Image();
+    let litReady = false;
+    let offReady = false;
+
+    imgLit.onload = () => {
+      litReady = true;
+      draw(performance.now());
+    };
+    imgOff.onload = () => {
+      offReady = true;
+      draw(performance.now());
+    };
+    imgLit.src = "./img/room-lit.webp";
+    imgOff.src = "./img/room-off.webp";
+
+    // Subtle floating dust motes in lamp cone (image normalized coords around lamp right side)
+    const motes = Array.from({ length: 26 }, (_, i) => ({
+      nx: 0.54 + Math.abs((Math.sin(i * 45.1) * 9991) % 1) * 0.42,
+      ny: 0.18 + Math.abs((Math.sin(i * 91.7) * 5113) % 1) * 0.62,
+      vy: 0.00014 + (i % 4) * 0.00007,
+      vx: ((i % 5) - 2) * 0.00005,
+      r: 0.9 + (i % 3) * 0.55,
+      ph: i * 1.1,
+    }));
+
+    // Subtle twinkling stars inside the Seoul apartment window (left third)
+    const stars = Array.from({ length: 18 }, (_, i) => ({
+      nx: 0.13 + Math.abs((Math.sin(i * 19.3) * 43758.5) % 1) * 0.22,
+      ny: 0.05 + Math.abs((Math.sin(i * 73.1) * 19341.2) % 1) * 0.28,
+      r: 0.7 + (i % 3) * 0.45,
+      ph: i * 0.85,
+    }));
+
+    function coverRect(imgW, imgH, boxW, boxH) {
+      const scale = Math.max(boxW / imgW, boxH / imgH);
+      const dw = imgW * scale;
+      const dh = imgH * scale;
+      // Slightly bias horizontal crop toward right-center so lamp & window stay balanced on narrow mobile
+      const dx = (boxW - dw) * 0.58;
+      const dy = (boxH - dh) * 0.48;
+      return { dx, dy, dw, dh };
+    }
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width) return;
+      width = Math.round(rect.width);
+      height = Math.round(rect.height || 268);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw(performance.now());
+    }
+
+    function setState({ status, remMg, bedStr, snap }) {
+      const prev = curStatus;
+      curStatus = status;
+      curRemMg = typeof remMg === "number" ? remMg : curRemMg;
+      curBedStr = bedStr || curBedStr;
+      targetBright = status === "on" ? 1.0 : status === "dim" ? 0.46 : 0.0;
+      if (prev !== status) {
+        cordPulse = 1.0;
+      }
+      if (snap || reduced) {
+        curBright = targetBright;
+        draw(performance.now());
+      }
+    }
+
+    function tugCord() {
+      cordPulse = 1.0;
+      onPullCord();
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const dx = px - cordHit.x;
+      const dy = py - cordHit.y;
+      if (dx * dx + dy * dy <= 48 * 48) {
+        tugCord();
+      }
+    });
+
+    function draw(now) {
+      const t = now * 0.001;
+      const w = width;
+      const h = height;
+      const b = curBright;
+
+      ctx.fillStyle = "#0a0e18";
+      ctx.fillRect(0, 0, w, h);
+
+      const rect = coverRect(1280, 720, w, h);
+
+      // 1. Pixel-aligned photorealistic cross-fade (room-off base + room-lit alpha blend)
+      if (offReady) {
+        ctx.drawImage(imgOff, rect.dx, rect.dy, rect.dw, rect.dh);
+      }
+      if (litReady && b > 0.005) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, b));
+        ctx.drawImage(imgLit, rect.dx, rect.dy, rect.dw, rect.dh);
+        ctx.restore();
+      }
+
+      // 2. Subtle warm cinematic bloom around lamp when brightly ON
+      const lampX = rect.dx + rect.dw * 0.808;
+      const lampY = rect.dy + rect.dh * 0.36;
+      if (b > 0.05) {
+        const bloom = ctx.createRadialGradient(lampX, lampY, 8, lampX, lampY, rect.dw * 0.28);
+        bloom.addColorStop(0, `rgba(255, 195, 110, ${(b * 0.22).toFixed(3)})`);
+        bloom.addColorStop(0.5, `rgba(255, 130, 68, ${(b * 0.07).toFixed(3)})`);
+        bloom.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = bloom;
+        ctx.fillRect(0, 0, w, h);
+
+        // Floating golden dust motes drifting inside the warm lamp glow
+        for (const m of motes) {
+          const mx = rect.dx + m.nx * rect.dw;
+          const my = rect.dy + m.ny * rect.dh;
+          const alpha = b * (0.14 + 0.22 * Math.sin(t * 1.9 + m.ph));
+          ctx.fillStyle = `rgba(255, 232, 184, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(mx, my, m.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 3. Subtle twinkling stars inside the real window when lights are OFF
+      const nightVis = 1 - b;
+      if (nightVis > 0.15) {
+        for (const s of stars) {
+          const sx = rect.dx + s.nx * rect.dw;
+          const sy = rect.dy + s.ny * rect.dh;
+          const tw = 0.45 + 0.55 * Math.sin(t * 2.4 + s.ph);
+          ctx.fillStyle = `rgba(225, 240, 255, ${(nightVis * tw * 0.65).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 4. Minimal precision hairline circle right on the real brass pull-chain bead
+      const chainX = rect.dx + rect.dw * 0.791;
+      const chainY = rect.dy + rect.dh * 0.564;
+      cordHit = { x: chainX, y: chainY, r: 36 };
+
+      const breathe = 0.5 + 0.5 * Math.sin(t * 2.4);
+      const ringR = 12 + breathe * 3.5 + cordPulse * 20;
+      ctx.strokeStyle =
+        curStatus === "off"
+          ? `rgba(126, 184, 160, ${(0.55 + cordPulse * 0.4).toFixed(2)})`
+          : `rgba(223, 165, 84, ${(0.6 + cordPulse * 0.35).toFixed(2)})`;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.arc(chainX, chainY, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 5. Restrained cinema bottom vignette & crisp hairline readout
+      const scrim = ctx.createLinearGradient(0, h - 62, 0, h);
+      scrim.addColorStop(0, "rgba(7, 8, 11, 0)");
+      scrim.addColorStop(1, "rgba(7, 8, 11, 0.88)");
+      ctx.fillStyle = scrim;
+      ctx.fillRect(0, h - 62, w, 62);
+
+      ctx.font = "600 12px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle =
+        curStatus === "off" ? "#7eb8a0" : curStatus === "dim" ? "#dfa554" : "#d4694a";
+      const tag =
+        curStatus === "off"
+          ? `${curBedStr}  LIGHTS OUT · ${Math.round(curRemMg)}mg`
+          : curStatus === "dim"
+          ? `${curBedStr}  DIMMED · ${Math.round(curRemMg)}mg`
+          : `${curBedStr}  AWAKE · ${Math.round(curRemMg)}mg`;
+      ctx.fillText(tag, 20, h - 16);
+
+      ctx.font = "500 11px sans-serif";
+      ctx.fillStyle = "rgba(242, 237, 228, 0.72)";
+      ctx.textAlign = "right";
+      ctx.fillText(curStatus === "off" ? "줄 눌러 다시 비교" : "램프 줄 눌러 불 끄기", w - 20, h - 16);
+      ctx.textAlign = "left";
+    }
+
+    let rafId = 0;
+    function tick(now) {
+      curBright += (targetBright - curBright) * 0.085;
+      cordPulse *= 0.88;
+      if (cordPulse < 0.01) cordPulse = 0;
+
+      for (const m of motes) {
+        m.ny -= m.vy * 14;
+        m.nx += m.vx * 14;
+        if (m.ny < 0.14) m.ny = 0.8;
+        if (m.nx < 0.52) m.nx = 0.96;
+        if (m.nx > 0.97) m.nx = 0.54;
+      }
+
+      draw(now);
+      if (!reduced) {
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+
+    resize();
+    window.addEventListener("resize", resize);
+    if (!reduced) {
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return {
+      setState,
+      tugCord,
+      resize,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        window.removeEventListener("resize", resize);
+      },
+    };
+  }
+
+  return { createStage };
+});
