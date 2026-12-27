@@ -498,57 +498,75 @@
 
     if (banner) banner.hidden = true;
 
-    // Group drinks into clean borderless studio gallery index
-    const shelvesToShow = state.data.shelves.filter((sh) => list.some((x) => x.drink.shelf === sh.id));
-    grid.innerHTML = shelvesToShow
-      .map((sh, sIdx) => {
-        const items = list.filter((x) => x.drink.shelf === sh.id);
-        const cardsHtml = items
-          .map(({ drink: d, ev }) => {
-            const selectedCls = d.id === state.selectedDrinkId ? " is-selected" : "";
-            const remLabel = ev.unknownMg
-              ? "원재료 찻잎 (mg 미공개)"
-              : state.tray.length > 0
-              ? `합산 ${Math.round(ev.totalRem)}mg`
-              : `취침 ${Math.round(ev.totalRem)}mg`;
-            const tagHtml =
-              d.night_tag === "hallucination"
-                ? `<span class="night-tag tag-trap">AI 무카페인 오표기</span>`
-                : d.night_tag === "trap"
-                ? `<span class="night-tag tag-trap">숨은 야간 카페인</span>`
-                : d.night_tag === "safe"
-                ? `<span class="night-tag tag-safe">0mg · 지연 0분</span>`
-                : "";
-            const mgSub = d.caffeine_mg === null ? "mg 미공개" : `${d.caffeine_mg}mg`;
-            return `<button type="button" class="drink-card lamp-${ev.status}${selectedCls}" data-drink-id="${esc(d.id)}">
-              <div class="vessel-stage">
-                <img class="vessel-photo" src="./img/${esc(d.container)}.webp" alt="${esc(d.brand)}" loading="lazy" decoding="async" width="220" height="220">
-              </div>
-              <div class="shelf-plaque">
-                <div class="plaque-top">
-                  <span class="status-dot" aria-hidden="true"></span>
-                  <span class="card-brand">${esc(d.brand)}</span>
-                </div>
-                <span class="rem-mg">${remLabel}</span>
-                ${tagHtml}
-                <div class="plaque-sub">
-                  <span>${mgSub}</span>
-                  <span>AI ${d.models_count}/6</span>
-                </div>
-              </div>
-            </button>`;
-          })
-          .join("");
-
-        return `<div class="cooler-shelf">
-          <div class="cooler-head">
-            <h3 class="cooler-title"><span class="cooler-title-num">0${sIdx + 1}</span>${esc(sh.label)}</h3>
-            <p class="cooler-desc">${esc(sh.desc)}</p>
+    const renderCard = ({ drink: d, ev }) => {
+      const selectedCls = d.id === state.selectedDrinkId ? " is-selected" : "";
+      const remLabel = ev.unknownMg
+        ? "원재료 찻잎 (mg 미공개)"
+        : state.tray.length > 0
+        ? `합산 ${Math.round(ev.totalRem)}mg`
+        : `취침 ${Math.round(ev.totalRem)}mg`;
+      const tagHtml =
+        d.night_tag === "hallucination"
+          ? `<span class="night-tag tag-trap">AI 무카페인 오표기</span>`
+          : d.night_tag === "trap"
+          ? `<span class="night-tag tag-trap">숨은 야간 카페인</span>`
+          : d.night_tag === "safe"
+          ? `<span class="night-tag tag-safe">0mg · 지연 0분</span>`
+          : "";
+      const mgSub = d.caffeine_mg === null ? "mg 미공개" : `${d.caffeine_mg}mg`;
+      return `<button type="button" class="drink-card lamp-${ev.status}${selectedCls}" data-drink-id="${esc(d.id)}">
+        <div class="vessel-stage">
+          <img class="vessel-photo" src="./img/${esc(d.container)}.webp" alt="${esc(d.brand)}" loading="lazy" decoding="async" width="220" height="220">
+        </div>
+        <div class="shelf-plaque">
+          <div class="plaque-top">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span class="card-brand">${esc(d.brand)}</span>
           </div>
-          <div class="cooler-row">${cardsHtml}</div>
-        </div>`;
-      })
-      .join("");
+          <span class="rem-mg">${remLabel}</span>
+          ${tagHtml}
+          <div class="plaque-sub">
+            <span>${mgSub}</span>
+            <span>AI ${d.models_count}/6</span>
+          </div>
+        </div>
+      </button>`;
+    };
+
+    // When '소등 가능 음료만' or search is active on '전체', show a single unified grid (no sparse 1-card shelf gaps!)
+    if (state.shelf === "all" && (state.onlySafe || q)) {
+      const sorted = list
+        .slice()
+        .sort((a, b) => (a.ev.totalRem ?? 999) - (b.ev.totalRem ?? 999) || (a.drink.caffeine_mg ?? 999) - (b.drink.caffeine_mg ?? 999));
+      const title = state.onlySafe
+        ? `소등 가능 음료 전체 (${sorted.length}종)`
+        : `검색 결과 (${sorted.length}종)`;
+      const desc = state.onlySafe
+        ? `${Calc.formatDayTime(state.drinkTimeMin)} 섭취 → ${Calc.formatDayTime(state.bedtimeMin)} 잔량 25mg 미만 · 적은 순`
+        : `‘${state.query.trim()}’ 일치 항목`;
+      grid.innerHTML = `<div class="cooler-shelf">
+        <div class="cooler-head">
+          <h3 class="cooler-title">${esc(title)}</h3>
+          <p class="cooler-desc">${esc(desc)}</p>
+        </div>
+        <div class="cooler-row">${sorted.map(renderCard).join("")}</div>
+      </div>`;
+    } else {
+      // Group drinks into clean borderless studio gallery index by shelf
+      const shelvesToShow = state.data.shelves.filter((sh) => list.some((x) => x.drink.shelf === sh.id));
+      grid.innerHTML = shelvesToShow
+        .map((sh, sIdx) => {
+          const items = list.filter((x) => x.drink.shelf === sh.id);
+          return `<div class="cooler-shelf">
+            <div class="cooler-head">
+              <h3 class="cooler-title"><span class="cooler-title-num">0${sIdx + 1}</span>${esc(sh.label)}</h3>
+              <p class="cooler-desc">${esc(sh.desc)}</p>
+            </div>
+            <div class="cooler-row">${items.map(renderCard).join("")}</div>
+          </div>`;
+        })
+        .join("");
+    }
 
     grid.querySelectorAll("[data-drink-id]").forEach((card) => {
       card.addEventListener("click", () => {
