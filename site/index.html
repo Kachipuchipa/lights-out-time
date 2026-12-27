@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>불 꺼질 시간 — AI가 추천한 이 음료, 오늘 밤 불 끌 수 있을까요?</title>
-  <meta name="description" content="AI 답변 문장 속 단어를 누르면 내 방 스탠드 불이 켜집니다. GenRank AI 6곳 답변 150편, 식약처 의약품·식품 정보, 서울 일출 시각과 반감기 계산.">
+  <meta name="description" content="지금 마시는 커피·차·상비약, 오늘 밤 잘 때 몇 mg 남는지 침실 불빛으로 확인합니다. GenRank AI 6곳 답변 150편, 식약처 의약품·식품 정보, 서울 일출 시각과 반감기 계산.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="불 꺼질 시간 — AI가 추천한 이 음료, 오늘 밤 불 끌 수 있을까요?">
   <meta property="og:description" content="오전 커피만 마신 날도 AI가 권한 제로 탄산·휴식차·상비 감기약만으로 서울 해가 뜰 때까지 불을 못 끌 수 있습니다.">
@@ -30,7 +30,7 @@
           <span class="btn-label">소리 꺼짐</span>
         </button>
         <button id="btn-tray-open" class="tray-pill" type="button">
-          <span>오늘 협탁</span>
+          <span>오늘 기록</span>
           <strong id="tray-count">0</strong>
         </button>
       </div>
@@ -65,7 +65,7 @@
               <span class="tk-src">구글 AI</span>
               <span class="tk-claim">무카페인 ‘판피린 로우’ 별도 출시 안내</span>
               <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">식약처 미허가 약명 · 판피린큐 30mg</strong>
+              <strong class="tk-fact">없는 약 이름 · 판피린큐 카페인 30mg</strong>
             </button>
             <button type="button" class="ticker-item" data-scene-id="teagrace-green-mate">
               <span class="tk-src">네이버 AI탭</span>
@@ -102,7 +102,7 @@
               <span class="tk-src">구글 AI</span>
               <span class="tk-claim">무카페인 ‘판피린 로우’ 별도 출시 안내</span>
               <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">식약처 미허가 약명 · 판피린큐 30mg</strong>
+              <strong class="tk-fact">없는 약 이름 · 판피린큐 카페인 30mg</strong>
             </button>
             <button type="button" class="ticker-item" data-scene-id="teagrace-green-mate" aria-hidden="true" tabindex="-1">
               <span class="tk-src">네이버 AI탭</span>
@@ -148,9 +148,9 @@
             </div>
           </div>
           <div class="stage-cta-row">
-            <button type="button" id="btn-tug-switch" class="btn-solid stage-btn">줄 당겨 불 끄기</button>
-            <button type="button" id="btn-nightstand-mode" class="btn-line stage-btn">협탁 시계 켜기</button>
-            <button type="button" id="btn-stage-detail" class="btn-line stage-btn">원문 · 근거 · 곡선</button>
+            <button type="button" id="btn-tug-switch" class="btn-solid stage-btn">불 끄기 (0mg 대안)</button>
+            <button type="button" id="btn-nightstand-mode" class="btn-line stage-btn">침실 시계 모드</button>
+            <button type="button" id="btn-stage-detail" class="btn-line stage-btn">상세 · 원문 · 곡선</button>
           </div>
         </figcaption>
       </figure>
@@ -240,10 +240,10 @@
     <section class="shelf-section" aria-label="AI 추천 음료 및 상비약 진열대">
       <div class="shelf-intro">
         <div>
-          <p class="eyebrow">AI MENU BOARD · GENRANK 25개 질문 실측</p>
-          <h2 class="shelf-heading">지금 마실 음료나 오늘 섭취한 항목을 골라보세요</h2>
+          <p class="eyebrow">AI 추천 메뉴 47종 · GenRank 25개 질문 실측</p>
+          <h2 class="shelf-heading">지금 마실 음료나 오늘 마신 기록을 골라보세요</h2>
         </div>
-        <p class="shelf-sub">AI 6곳이 실제로 추천한 인기 카페·편의점·야간 차·상비약 47종입니다. 사진이 어둡게 꺼진 항목만 설정한 취침 시각에 25mg 표시선 아래입니다.</p>
+        <p class="shelf-sub">AI 6곳이 실제로 추천한 카페·편의점·야간 차·상비약 47종입니다. 사진이 어둡게 꺼진 메뉴만 설정한 취침 시각에 25mg 아래로 내려갑니다.</p>
       </div>
       <div class="shelf-toolbar">
         <div class="shelf-tabs" id="shelf-tabs" role="tablist" aria-label="진열대 선반 선택">
@@ -263,7 +263,7 @@
           </label>
           <label class="safe-toggle">
             <input id="only-safe" type="checkbox">
-            <span>소등 가능만</span>
+            <span>불 끌 수 있는 것만</span>
           </label>
         </div>
       </div>
@@ -282,7 +282,7 @@
 
     <section class="editorial-spread" id="fact-section" aria-label="GenRank 데이터에서 발견한 사실">
       <div class="spread-head">
-        <p class="spread-kicker">DATA AUDIT · GENRANK 2026-12-20 (150편)</p>
+        <p class="spread-kicker">GenRank 실측 집계 · 2026-12-20 (150편)</p>
         <h2>카페인 mg 숫자는 에너지 드링크에서만 나오고,<br>더 진한 저가 커피 48편에는 0편이었습니다</h2>
       </div>
 
@@ -313,11 +313,11 @@
 
     <section class="editorial-spread night-spread" id="night-audit-section" aria-label="야간 차·탄산·상비약 숨은 카페인 실측">
       <div class="spread-head">
-        <p class="spread-kicker">NIGHT &amp; OTC AUDIT · GENRANK × 식약처 의약품안전나라</p>
+        <p class="spread-kicker">야간 음료 · 상비약 대조 · GenRank × 식약처</p>
         <h2>이미 마신 카페인을 빼내는 음료는 없습니다.<br>오히려 밤에 무심코 얹는 차·탄산·감기약이 있습니다</h2>
         <p class="spread-lead">
           수면의학 기준(Cleveland Clinic · Harvard Health)으로 이미 흡수된 카페인을 빠르게 중화하는 음식·음료는 없습니다.
-          GenRank 야간 음료·차·상비약 답변을 식약처 원재료·의약품 허가정보와 대조한 결과, ‘무카페인’ 오표기와 존재하지 않는 약명, 무수카페인 미언급이 확인되었습니다.
+          GenRank 야간 음료·차·상비약 답변을 식약처 원재료·의약품 허가정보와 대조한 결과, ‘무카페인’ 오표기와 없는 약 이름 안내, 카페인 미언급이 확인되었습니다.
         </p>
       </div>
 
@@ -334,8 +334,8 @@
         </div>
         <div class="figure-col">
           <div class="big-num num-accent">30~50<span class="big-den">mg</span></div>
-          <div class="fig-title">상비 감기약·두통약 무수카페인</div>
-          <p class="fig-desc">판콜에스·판피린큐(30mg), 게보린(50mg)이 추천되지만 종합감기약 5곳이 카페인을 언급하지 않았고, 구글 AI 개요는 미허가 약명 ‘판피린 로우’를 적었습니다.</p>
+          <div class="fig-title">상비 감기약·두통약 카페인</div>
+          <p class="fig-desc">판콜에스·판피린큐(30mg), 게보린(50mg)이 추천되지만 종합감기약 5곳이 카페인을 언급하지 않았고, 구글 AI 개요는 없는 약 이름인 ‘판피린 로우’를 적었습니다.</p>
         </div>
       </div>
     </section>
@@ -378,8 +378,8 @@
     <div id="tray-drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="tray-title" tabindex="-1">
       <div class="drawer-head">
         <div>
-          <p class="drawer-kicker">오늘의 누적 협탁</p>
-          <h2 id="tray-title" class="drawer-title">오늘 이미 섭취한 잔 · 상비약</h2>
+          <p class="drawer-kicker">오늘의 누적 카페인</p>
+          <h2 id="tray-title" class="drawer-title">오늘 마신 기록</h2>
         </div>
         <button id="tray-close" class="close-btn" type="button" aria-label="닫기">닫기</button>
       </div>
@@ -391,15 +391,15 @@
   <div id="nightstand-backdrop" class="nightstand-backdrop" hidden>
     <div id="nightstand-clock" class="nightstand-clock" role="dialog" aria-modal="true" aria-labelledby="ns-title" tabindex="-1">
       <div class="ns-top">
-        <span class="ns-kicker" id="ns-wakelock-status">NIGHTSTAND CLOCK · 화면 꺼짐 방지 준비</span>
+        <span class="ns-kicker" id="ns-wakelock-status">침실 소등 시계 · 화면 꺼짐 방지 준비</span>
         <button id="ns-close" class="close-btn" type="button">나가기</button>
       </div>
       <div class="ns-lamp-stage">
         <div class="ns-lamp-halo" id="ns-lamp-halo" aria-hidden="true"></div>
         <div class="ns-time-now" id="ns-time-now">23:30:00</div>
         <h2 id="ns-title" class="ns-mg-readout">72.60<span class="ns-mg-unit">mg</span></h2>
-        <p class="ns-status-line" id="ns-status-line">25mg 표시선 소등까지 03시간 42분 남음</p>
-        <p class="ns-sub-line" id="ns-sub-line">휴대폰을 충전기에 꽂아 침대 옆에 두면 25mg 통과 시각에 화면 불빛이 저절로 꺼집니다.</p>
+        <p class="ns-status-line" id="ns-status-line">25mg 아래 소등까지 03시간 42분 남음</p>
+        <p class="ns-sub-line" id="ns-sub-line">휴대폰을 침대 옆에 켜 두면 25mg 아래가 되는 시각에 화면 불빛이 저절로 꺼집니다.</p>
       </div>
       <div class="ns-actions">
         <button type="button" id="btn-ns-preview" class="btn-solid">3초 소등 미리보기</button>

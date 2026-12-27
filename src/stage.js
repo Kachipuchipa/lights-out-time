@@ -311,7 +311,7 @@
         ctx.font = "500 11px sans-serif";
         ctx.fillStyle = "rgba(242, 237, 228, 0.72)";
         ctx.textAlign = "right";
-        ctx.fillText(curStatus === "off" ? "램프 줄을 눌러 원재료 확인" : "램프 줄을 눌러 불 끄기", w - 16, h - 16);
+        ctx.fillText(curStatus === "off" ? "스탠드 줄을 눌러 사례 보기" : "스탠드 줄을 눌러 불 끄기", w - 16, h - 16);
         ctx.textAlign = "left";
       }
     }
