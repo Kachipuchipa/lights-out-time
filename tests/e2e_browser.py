@@ -100,10 +100,24 @@ def main():
             page.wait_for_timeout(200)
             assert page.locator("#tray-count").inner_text() == "0", "내 기록으로 돌아가기 복구 실패"
 
-            # Pull cord -> lights off 0mg alternative
+            # Pull cord -> lights off 0mg alternative AND assert 0px button position shift!
+            btn_boxes_before = page.evaluate(
+                """() => ['#btn-tug-switch', '#btn-nightstand-mode', '#btn-stage-detail'].map(sel => {
+                    const r = document.querySelector(sel).getBoundingClientRect();
+                    return { x: Math.round(r.left), y: Math.round(r.top) };
+                })"""
+            )
             page.locator("#btn-tug-switch").click()
             page.wait_for_timeout(450)
             assert "소등 가능" in page.locator("#stage-status-pill").inner_text()
+            btn_boxes_after = page.evaluate(
+                """() => ['#btn-tug-switch', '#btn-nightstand-mode', '#btn-stage-detail'].map(sel => {
+                    const r = document.querySelector(sel).getBoundingClientRect();
+                    return { x: Math.round(r.left), y: Math.round(r.top) };
+                })"""
+            )
+            for b0, b1 in zip(btn_boxes_before, btn_boxes_after):
+                assert abs(b0["x"] - b1["x"]) <= 1 and abs(b0["y"] - b1["y"]) <= 1, f"버튼 위치 이동 발생: {b0} -> {b1}"
             page.screenshot(path=str(SHOTS / "desktop-lightsout.png"), full_page=False)
 
             # Search alias & ranking ("스벅" -> 스타벅스 before 스타벅스 디카페인)

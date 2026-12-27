@@ -169,8 +169,8 @@ code { font-family: var(--font-mono); font-size: 0.9em; color: var(--ink-2); }
   width: 100%; height: 420px; display: block; cursor: pointer; touch-action: pan-y;
 }
 .cinema-caption {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 16px; padding: 16px 0; border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  gap: 14px 20px; padding: 16px 0; border-top: 1px solid var(--line);
 }
 .stage-drink-row { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .stage-thumb {
@@ -178,16 +178,27 @@ code { font-family: var(--font-mono); font-size: 0.9em; color: var(--ink-2); }
   background: #08090c; border: 1px solid var(--line-strong);
 }
 .stage-thumb.thumb-off { filter: brightness(0.75) saturate(0.7); }
-.stage-drink-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.meta-kicker-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); font-family: var(--font-mono); }
-.meta-sep { color: var(--ink-3); }
-.status-word { font-weight: 700; letter-spacing: 0.02em; }
+.stage-drink-meta { display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; min-height: 48px; }
+.meta-kicker-line {
+  display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2);
+  font-family: var(--font-mono); min-width: 0;
+}
+#stage-drink-sub {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+}
+.meta-sep { color: var(--ink-3); flex-shrink: 0; }
+.status-word { font-weight: 700; letter-spacing: 0.02em; flex-shrink: 0; white-space: nowrap; }
 .word-on { color: var(--terracotta); }
 .word-dim { color: var(--tungsten); }
 .word-off { color: var(--sage); }
-.stage-drink-meta strong { font-size: 16px; font-weight: 700; letter-spacing: -0.015em; color: var(--ink); }
+.stage-drink-meta strong {
+  font-size: 16px; font-weight: 700; letter-spacing: -0.015em; color: var(--ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 
-.stage-cta-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.stage-cta-row { display: flex; gap: 10px; flex-wrap: nowrap; flex-shrink: 0; }
+#btn-tug-switch { min-width: 176px; white-space: nowrap; }
+.stage-btn { white-space: nowrap; }
 .btn-solid, .btn-line, .primary-btn, .secondary-btn {
   display: inline-flex; align-items: center; justify-content: center; text-align: center;
   min-height: 44px; padding: 0 18px; border-radius: 2px; font-size: 13px; font-weight: 600;
@@ -937,6 +948,12 @@ code { font-family: var(--font-mono); font-size: 0.9em; color: var(--ink-2); }
 
 /* ===== Mobile-Only Compact Horizontal Studio Shelves (Desktop 721px+ stays full grid!) ===== */
 .mobile-swipe-hint { display: none; }
+
+@media (max-width: 860px) {
+  .cinema-caption { grid-template-columns: 1fr; }
+  .stage-cta-row { flex-wrap: wrap; }
+  #stage-drink-sub, .stage-drink-meta strong { white-space: normal; }
+}
 
 @media (max-width: 720px) {
   .ai-switchboard { padding: 14px 12px; margin-top: 14px; }

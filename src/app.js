@@ -334,8 +334,8 @@
     if (nameEl) nameEl.textContent = `${drink.brand} · ${drink.menu}`;
     if (subEl) {
       if (ev.unknownMg) {
-        subEl.textContent = drink.ai_claim_label
-          ? `${drink.ai_claim_label} → 실제 원재료 확인 (mg 미공개)`
+        subEl.textContent = drink.actual_ingredient_label
+          ? `AI는 무카페인 추천 → ${drink.actual_ingredient_label.split("—")[0].trim()}`
           : `원재료 카페인 함유 · 공식 mg 미공개`;
       } else if (ev.overLimit) {
         subEl.textContent = `1일 권고 한도(${ev.limit}mg) 초과 (${Math.round(ev.projectedTotal)}mg) · ${bedStr} 잔량 ${Math.round(ev.totalRem)}mg`;
