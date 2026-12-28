@@ -745,10 +745,12 @@ code { font-family: var(--font-mono); font-size: 0.9em; color: var(--ink-2); }
 }
 .site-footer p { margin: 0 0 8px; }
 .toast {
-  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 90;
-  max-width: calc(100vw - 32px); text-align: center;
-  padding: 12px 20px; border-radius: 2px; background: var(--ink); color: #0b0b0c;
-  font-size: 13px; font-weight: 700; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  position: fixed; left: 50%; top: 58px; bottom: auto; transform: translateX(-50%); z-index: 95;
+  max-width: calc(100vw - 24px); text-align: center;
+  padding: 8px 16px; border-radius: 2px;
+  background: rgba(18, 17, 15, 0.96); color: var(--ink);
+  border: 1px solid rgba(223, 165, 84, 0.55);
+  font-size: 12.5px; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
 }
 
 /* Responsive (320, 360, 390, 1280px) */
@@ -2447,3 +2449,372 @@ code { font-family: var(--font-mono); font-size: 0.9em; color: var(--ink-2); }
   .fading-paper .paper-q { display: none; }
 }
 .toast { pointer-events: none; }
+
+
+/* ===== v15 Multi-Question Fading Tabs + 1-Tap Sip Snap + Braun Cutoff Timetable Ledger ===== */
+.fading-paper,
+.paper-head,
+.paper-src-line {
+  min-width: 0;
+  max-width: 100%;
+}
+.paper-scene-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.paper-tab-btn {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  background: rgba(242, 237, 228, 0.02);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.paper-tab-btn:hover {
+  border-color: var(--tungsten);
+  color: var(--ink);
+}
+.paper-tab-btn.is-active {
+  background: rgba(223, 165, 84, 0.16);
+  border-color: rgba(223, 165, 84, 0.65);
+  color: var(--tungsten);
+}
+/* 3-tier AI answer rows: green 괜찮음 / amber 주의 (no strike) / red 위험 (strike) / medicine & ingredient (no strike) */
+.paper-row.is-safe .paper-bullet {
+  color: var(--sage);
+}
+.paper-row.is-caution .paper-bullet {
+  color: var(--tungsten);
+}
+.paper-row.is-caution .paper-name {
+  color: var(--ink);
+  text-decoration: none;
+  opacity: 1;
+}
+.paper-row.is-caution .paper-meta {
+  color: var(--tungsten);
+}
+.paper-row.is-danger .paper-bullet {
+  color: var(--terracotta);
+  opacity: 0.72;
+}
+.paper-row.is-medicine .paper-bullet,
+.paper-row.is-ingredient .paper-bullet {
+  color: var(--tungsten);
+}
+.paper-row.is-medicine .paper-meta,
+.paper-row.is-ingredient .paper-meta {
+  color: var(--tungsten);
+}
+.drink-card.ledger-row.lamp-dim .ledger-cutoff {
+  color: var(--tungsten);
+}
+.drink-card.ledger-row.lamp-med .ledger-cutoff {
+  color: var(--ink-2);
+}
+.drink-card.ledger-row.lamp-med .status-dot {
+  background: var(--tungsten);
+}
+
+/* 1-tap safe sip snap button right inside the amount control bar */
+.sip-control-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.sip-control-box .sip-label,
+.sip-control-box .sip-val {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.sip-control-box .sip-slider {
+  flex: 1 1 auto;
+  min-width: 72px;
+}
+.sip-snap-btn {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid rgba(126, 184, 160, 0.62);
+  background: rgba(126, 184, 160, 0.12);
+  color: #b7e2cf;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.sip-snap-btn:hover {
+  background: var(--sage);
+  color: #08100d;
+}
+.sip-snap-btn[hidden] {
+  display: none !important;
+}
+
+/* Braun Cutoff-Timeline Ledger (replaces generic 47-item repeating photo card grid!) */
+.cooler-row.ledger-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 0 20px !important;
+  overflow: visible !important;
+  padding: 0 !important;
+  border-top: 1px solid var(--line);
+}
+.drink-card.ledger-row {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 56px !important;
+  padding: 7px 8px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--line) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  text-align: left !important;
+  box-shadow: none !important;
+  transition: background-color 0.14s ease, opacity 0.18s ease;
+}
+.drink-card.ledger-row:hover {
+  background: rgba(242, 237, 228, 0.04) !important;
+}
+.drink-card.ledger-row.is-selected {
+  background: rgba(223, 165, 84, 0.09) !important;
+  box-shadow: inset 2px 0 0 var(--tungsten) !important;
+}
+.drink-card.ledger-row.lamp-off {
+  opacity: 0.96;
+}
+.drink-card.ledger-row.lamp-off .ledger-thumb {
+  filter: brightness(0.62) saturate(0.75);
+}
+.drink-card.ledger-row.lamp-on .ledger-thumb {
+  filter: brightness(1.06) drop-shadow(0 0 8px rgba(223, 165, 84, 0.25));
+}
+.ledger-thumb-wrap {
+  width: 38px;
+  height: 38px;
+  border-radius: 3px;
+  background: #141311;
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.ledger-thumb {
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  display: block;
+}
+.ledger-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.ledger-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.drink-card.ledger-row .card-brand {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.drink-card.ledger-row.lamp-on .card-brand {
+  color: var(--ink);
+}
+.ledger-sub {
+  font-size: 11.5px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ledger-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+  text-align: right;
+}
+.ledger-cutoff {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tungsten);
+  white-space: nowrap;
+}
+.drink-card.ledger-row.lamp-off .ledger-cutoff {
+  color: var(--sage);
+}
+.drink-card.ledger-row.lamp-on .ledger-cutoff {
+  color: var(--terracotta);
+}
+.drink-card.ledger-row .rem-mg {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.drink-card.ledger-row .night-tag {
+  font-size: 10px;
+  padding: 1px 5px;
+  margin: 0;
+}
+
+@media (max-width: 920px) {
+  .fading-paper .paper-scene-tabs {
+    order: -2;
+    padding-bottom: 4px;
+  }
+  .fading-paper .paper-src-line {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 11px;
+    gap: 4px;
+  }
+  .fading-paper .paper-src-line a {
+    font-size: 10.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fading-paper .paper-ticks {
+    display: none;
+  }
+  .verdict-next-actions {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  }
+  .verdict-act-btn {
+    font-size: 13px;
+    padding: 0 6px;
+  }
+  .cooler-row.ledger-grid {
+    display: grid !important;
+    grid-auto-flow: column !important;
+    grid-template-rows: repeat(2, minmax(54px, auto)) !important;
+    grid-template-columns: none !important;
+    grid-auto-columns: 286px !important;
+    gap: 0 12px !important;
+    overflow-x: auto !important;
+    scroll-snap-type: x proximity;
+    padding-bottom: 4px !important;
+  }
+  .cooler-shelf.is-unified .cooler-row.ledger-grid {
+    grid-auto-flow: row !important;
+    grid-template-rows: none !important;
+    grid-template-columns: 1fr !important;
+    grid-auto-columns: auto !important;
+    overflow-x: visible !important;
+  }
+  .drink-card.ledger-row {
+    min-height: 54px !important;
+    padding: 6px 4px !important;
+    scroll-snap-align: start;
+  }
+  .ledger-thumb-wrap {
+    width: 34px;
+    height: 34px;
+  }
+  .ledger-thumb {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (max-width: 580px) {
+  .hero-title {
+    font-size: clamp(14.5px, 4.1vw, 17.5px);
+    line-height: 1.24;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hero-stage-grid .bedroom-canvas {
+    height: 92px;
+  }
+  .hero-stage-grid .cinema-caption {
+    padding: 5px 8px;
+    gap: 3px;
+  }
+  .fading-paper {
+    padding: 6px 10px;
+    gap: 4px;
+  }
+  .fading-paper .paper-slider-box {
+    padding-bottom: 4px;
+  }
+  .fading-paper .paper-head {
+    padding-bottom: 3px;
+  }
+  .fading-paper .paper-title {
+    font-size: 13.5px;
+    margin-bottom: 1px;
+  }
+  .paper-row {
+    padding: 1px 8px;
+  }
+  .paper-verdict {
+    padding: 5px 8px;
+  }
+  .paper-verdict-text {
+    font-size: 12px;
+    line-height: 1.38;
+  }
+  .sip-control-box {
+    margin-top: 4px;
+    padding-top: 4px;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .sip-control-box .sip-label {
+    font-size: 11px;
+  }
+  .sip-control-box .sip-val {
+    font-size: 11px;
+  }
+  .sip-control-box .sip-slider {
+    min-width: 48px;
+  }
+  .sip-snap-btn {
+    padding: 0 8px;
+    font-size: 11px;
+    width: auto;
+  }
+  .verdict-next-actions {
+    margin-top: 4px;
+  }
+}
+@media (max-width: 420px) {
+  .paper-tab-btn {
+    font-size: 11.5px;
+  }
+}

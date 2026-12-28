@@ -337,7 +337,7 @@
         alwaysSafe: doseMg <= 0,
         impossible: doseMg > 0,
         daysBefore: 0,
-        label: doseMg <= 0 ? "언제든 가능" : "이미 마신 잔만으로 기준 초과",
+        label: doseMg <= 0 ? "언제든 가능" : `이미 ${targetMg}mg 이상`,
       };
     }
     const budget = targetMg - existingRemAtBed;

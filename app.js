@@ -24,6 +24,7 @@
     tray: [], // [{ id, brand, menu, mg, timeMin, loggedAtMs, container, is_medicine }]
     selectedDrinkId: "redbull-original",
     noneSelected: false, // true until the visitor taps a drink: nothing drunk, lamp off
+    paperTab: "energy",
     paperIdx: 0,
     activePaperItemIdx: 0, // null when user selects a drink from the bottom 47-item shelf
     sipPct: 100, // 10..100 interactive cup-level cutoff drag (never applied to OTC medicines)
@@ -146,6 +147,11 @@
       }
     }
 
+    const paperTab = sp.get("paper");
+    if (paperTab && ["energy", "coffee", "otc", "tea"].includes(paperTab)) {
+      state.paperTab = paperTab;
+      state.paperIdx = 0;
+    }
     const drink = sp.get("drink");
     if (drink) {
       state.selectedDrinkId = drink;
@@ -275,8 +281,14 @@
     return state.data.drinks.find((d) => d.id === state.selectedDrinkId) || state.data.drinks[0];
   }
 
-  function getActivePaper() {
+  function getTabPapers(tabId = state.paperTab) {
     const papers = (state.data && state.data.fading_papers) || [];
+    const matched = papers.filter((p) => (p.tab_id || "energy") === tabId);
+    return matched.length > 0 ? matched : papers;
+  }
+
+  function getActivePaper() {
+    const papers = getTabPapers();
     if (papers.length === 0) return null;
     return papers[state.paperIdx % papers.length];
   }
@@ -302,17 +314,21 @@
     if (paper && state.activePaperItemIdx !== null && paper.items[state.activePaperItemIdx]) {
       const pi = paper.items[state.activePaperItemIdx];
       const linked = pi.drink_id ? findDrink(pi.drink_id) : null;
+      const mgLabel =
+        pi.mg === null || pi.mg === undefined
+          ? pi.ingredient_alert || "원재료 카페인 (mg 미공개)"
+          : `${Number.isInteger(pi.mg) ? pi.mg : pi.mg}mg${pi.volume_ml ? ` (${pi.volume_ml}mL)` : ""}`;
       return {
         isPaper: true,
-        id: pi.drink_id || `paper-${state.paperIdx}-${state.activePaperItemIdx}`,
+        id: pi.drink_id || `paper-${state.paperTab}-${state.paperIdx}-${state.activePaperItemIdx}`,
         brand: pi.name,
-        menu: `${Number.isInteger(pi.mg) ? pi.mg : pi.mg}mg${pi.volume_ml ? ` (${pi.volume_ml}mL)` : ""}`,
+        menu: linked && linked.menu && (pi.mg === null || pi.is_medicine) ? linked.menu : mgLabel,
         caffeine_mg: pi.mg,
         volume_ml: pi.volume_ml || (pi.mg > 0 ? (linked ? linked.volume_ml : 250) : null),
         container: pi.container || (linked ? linked.container : "can"),
-        is_medicine: false,
+        is_medicine: !!pi.is_medicine || !!(linked && linked.is_medicine),
         genrank_url: paper.genrank_url,
-        actual_ingredient_label: null,
+        actual_ingredient_label: pi.ingredient_alert || (linked ? linked.actual_ingredient_label : null),
         linkedDrink: linked,
       };
     }
@@ -418,14 +434,9 @@
     }
     const inspectRem = showMg(inspectRemExact);
     const inspectOverLimit = ev.overLimit && state.inspectOffsetMin === 0;
-    const isFadedPaperAtBed =
-      active.isPaper &&
-      state.inspectOffsetMin === 0 &&
-      active.caffeine_mg > 0 &&
-      (ev.pastBedtime || inspectRemExact >= Calc.SAFE_MG);
     const inspectStatus = unknownOnly
       ? "dim"
-      : inspectOverLimit || isFadedPaperAtBed
+      : inspectOverLimit
       ? "on"
       : Calc.lampStatus(inspectRemExact);
 
@@ -480,40 +491,83 @@
     const basisEl = document.getElementById("paper-basis");
     const nextBtn = document.getElementById("btn-next-paper");
 
-    if (qEl) qEl.textContent = "AI 실제 추천 답안 · 시각을 밀면 늦은 음료가 지워집니다";
+    document.querySelectorAll("[data-paper-tab]").forEach((btn) => {
+      const activeTab = btn.dataset.paperTab === state.paperTab;
+      btn.classList.toggle("is-active", activeTab);
+      btn.setAttribute("aria-selected", activeTab ? "true" : "false");
+    });
+
+    if (qEl) qEl.textContent = "AI 실제 추천 답안 · 50mg 이상 위험(잠들기 어려움)만 지워집니다";
     if (hEl) hEl.textContent = `“${paper.question}”`;
     if (mEl) mEl.textContent = `${paper.model_label}의 답 (${paper.week_start} 주)`;
     if (linkEl) linkEl.href = paper.genrank_url;
     if (basisEl) {
-      basisEl.textContent = `${bedStr} 잔량 25mg(박카스 1병 미만) 넘으면 지워짐 · 반감기 ${hl}h (수면 보장 아님)`;
+      basisEl.textContent = paper.basis_note
+        ? `${paper.basis_note} · ${bedStr} 25/50mg (반감기 ${hl}h)`
+        : `${bedStr} 기준 · 25mg 미만 괜찮음 · 25~50mg 주의 · 50mg 이상 위험 (반감기 ${hl}h)`;
     }
-    const totalPapers = (state.data.fading_papers || []).length;
+    const tabPapers = getTabPapers();
+    const totalPapers = tabPapers.length;
     if (nextBtn) {
       nextBtn.textContent = `다른 AI의 답 ${(state.paperIdx % totalPapers) + 1}/${totalPapers}`;
       nextBtn.hidden = totalPapers <= 1;
     }
 
-    // Clean, airy 1-line AI recommendation items (zero cramped wall of text!)
+    const limit = Calc.dailyLimitMg(state.profile, state.teenWeight);
+    const curTodayMg = todayMg(now);
+
+    // 3-tier AI recommendation rows:
+    // - OTC medicine: NEVER strike through, show MFDS mg only
+    // - Unverified mg tea: NEVER strike through, show '원재료 확인' only
+    // - Regular drinks: <25mg 괜찮음(green), 25~50mg 주의(amber, no strike), >=50mg or over limit 위험(red strike)
     listEl.innerHTML = paper.items
       .map((it, idx) => {
-        const remOnly = Calc.remainingMg(it.mg, hours, hl);
-        // What was already drunk counts too, so the list never disagrees with the verdict below it
-        const cut = Calc.latestCutoffTime(it.mg, state.bedtimeMin, hl, Calc.SAFE_MG, trayRem);
-        const isLate = it.mg > 0 && (pastBedtime || remOnly + trayRem >= Calc.SAFE_MG);
         const isSelected = !state.noneSelected && state.activePaperItemIdx === idx;
-        const cutFloor = Math.floor(cut.cutoffMin / 10) * 10;
-        const cutStr = Calc.formatTime24(cutFloor);
-        const metaTxt =
-          it.mg === 0
-            ? "0mg · 가능"
-            : isLate && (trayRem > 0 || cut.alwaysSafe)
-            ? "마감"
-            : cut.alwaysSafe
-            ? "가능"
-            : isLate
-            ? `${cutStr} 마감`
-            : `${cutStr}까지`;
-        return `<button type="button" class="paper-row${isLate ? " is-faded" : " is-safe"}${isSelected ? " is-selected" : ""}" data-paper-idx="${idx}">
+        if (it.is_medicine) {
+          const medLabel = it.mg > 0 ? `식약처 ${it.mg}mg` : "무카페인";
+          return `<button type="button" class="paper-row is-medicine${isSelected ? " is-selected" : ""}" data-paper-idx="${idx}">
+            <span class="paper-name"><span class="paper-bullet" aria-hidden="true">·</span>${esc(it.name)}</span>
+            <span class="paper-meta">${esc(medLabel)}</span>
+          </button>`;
+        }
+        const isUnknown = it.mg === null || it.mg === undefined;
+        if (isUnknown) {
+          return `<button type="button" class="paper-row is-ingredient${isSelected ? " is-selected" : ""}" data-paper-idx="${idx}">
+            <span class="paper-name"><span class="paper-bullet" aria-hidden="true">·</span>${esc(it.name)}</span>
+            <span class="paper-meta">원재료 확인</span>
+          </button>`;
+        }
+        const remOnly = Calc.remainingMg(it.mg, hours, hl);
+        const totalRem = remOnly + trayRem;
+        const overLim = curTodayMg + it.mg > limit;
+        const status = overLim ? "on" : Calc.lampStatus(totalRem);
+        const cut25 = Calc.latestCutoffTime(it.mg, state.bedtimeMin, hl, Calc.SAFE_MG, trayRem);
+        const cut50 = Calc.latestCutoffTime(it.mg, state.bedtimeMin, hl, Calc.CAUTION_MG, trayRem);
+        const cut25Str = Calc.formatTime24(Math.floor(cut25.cutoffMin / 10) * 10);
+        const cut50Str = Calc.formatTime24(Math.floor(cut50.cutoffMin / 10) * 10);
+
+        let cls = "is-safe";
+        let metaTxt = "괜찮음";
+        if (it.mg === 0) {
+          cls = "is-safe";
+          metaTxt = "0mg · 괜찮음";
+        } else if (status === "on") {
+          cls = "is-faded is-danger";
+          if (overLim) {
+            metaTxt = "한도 초과";
+          } else if (trayRem >= Calc.CAUTION_MG || cut50.alwaysSafe || cut50.impossible) {
+            metaTxt = "위험";
+          } else {
+            metaTxt = `${cut50Str}~ 위험`;
+          }
+        } else if (status === "dim") {
+          cls = "is-caution";
+          metaTxt = "주의";
+        } else {
+          cls = "is-safe";
+          metaTxt = cut25.alwaysSafe ? "괜찮음" : `${cut25Str}까지 괜찮음`;
+        }
+        return `<button type="button" class="paper-row ${cls}${isSelected ? " is-selected" : ""}" data-paper-idx="${idx}">
           <span class="paper-name"><span class="paper-bullet" aria-hidden="true">·</span>${esc(it.name)}</span>
           <span class="paper-meta">${esc(metaTxt)}</span>
         </button>`;
@@ -541,7 +595,7 @@
       });
     });
 
-    // Update Verdict + Immediate 2-Button Next Actions + Sip Cutoff Drag Bar inside the paper
+    // Update Verdict + Amount Slider + Clean Next Actions (no awkward swap buttons!)
     const s = getStageSnapshot();
     const verdictEl = document.getElementById("paper-verdict-text");
     const nextActEl = document.getElementById("verdict-next-actions");
@@ -549,6 +603,7 @@
     const sipRange = document.getElementById("sip-range");
     const sipDisp = document.getElementById("sip-display");
     const sipLabel = document.getElementById("sip-label");
+    const snapBtn = document.getElementById("btn-snap-safe-sip");
 
     if (!s || !verdictEl || !sipBox) return;
     const active = s.drink;
@@ -556,7 +611,6 @@
     const fullMg = active.caffeine_mg;
     const vol = active.volume_ml || 250;
 
-    // One simple flow: tap a drink -> see what happens if you drink it -> "마시기" -> "내 현황"
     const count = state.tray.length;
     const isNow = Calc.toNightAxis(state.drinkTimeMin) === Calc.toNightAxis(getDefaultDrinkMin());
     const curMl = Math.round((vol * state.sipPct) / 100);
@@ -564,14 +618,47 @@
     const canSip = !active.is_medicine && fullMg > 0;
     const curDoseMg = canSip ? Math.round(fullMg * (state.sipPct / 100) * 10) / 10 : fullMg;
     const statusBtn = count
-      ? `<button type="button" class="verdict-act-btn" id="btn-act-open-curve">내 현황 (${count}잔)</button>`
+      ? `<button type="button" class="verdict-act-btn" id="btn-act-open-curve">내 해독 곡선 (${count}잔)</button>`
       : "";
-    const setActions = (canDrink) => {
+
+    const setActions = (canDrink, extra = {}) => {
       if (!nextActEl) return;
       const label = `${isNow ? "" : `${drinkClock}에 `}${canSip && state.sipPct < 100 ? `${curMl}${unit} ` : ""}마시기`;
-      nextActEl.innerHTML =
-        (canDrink && !state.aiSimActive ? `<button type="button" class="verdict-act-btn is-accent" id="btn-act-drink">${esc(label)}</button>` : "") + statusBtn;
+      const parts = [];
+      if (canDrink && !state.aiSimActive) {
+        parts.push(`<button type="button" class="verdict-act-btn is-accent" id="btn-act-drink">${esc(label)}</button>`);
+      }
+      if (extra.icsLabel && !state.aiSimActive) {
+        parts.push(`<button type="button" class="verdict-act-btn" id="btn-act-ics">${esc(extra.icsLabel)}</button>`);
+      }
+      if (extra.detailLabel && active.linkedDrink) {
+        parts.push(`<button type="button" class="verdict-act-btn" id="btn-act-detail">${esc(extra.detailLabel)}</button>`);
+      }
+      if (statusBtn) parts.push(statusBtn);
+      nextActEl.innerHTML = parts.join("");
+
       document.getElementById("btn-act-open-curve")?.addEventListener("click", openTrayDrawer);
+      document.getElementById("btn-act-detail")?.addEventListener("click", () => {
+        if (active.linkedDrink) openDrinkDrawer(active.linkedDrink.id);
+      });
+      document.getElementById("btn-act-ics")?.addEventListener("click", () => {
+        const ics = Calc.buildCutoffICS(
+          active.brand,
+          active.menu,
+          fullMg,
+          s.fullEv.cutoff.cutoffMin,
+          state.bedtimeMin,
+          s.fullEv.cutoff.daysBefore || 0
+        );
+        const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `cutoff-${active.id}.ics`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`${extra.icsLabel} 파일을 저장했습니다.`);
+      });
       document.getElementById("btn-act-drink")?.addEventListener("click", () => {
         addDrinkToTray({
           id: active.id,
@@ -590,14 +677,19 @@
       });
     };
     sipBox.hidden = true;
+    if (snapBtn) snapBtn.hidden = true;
 
-    // One sentence about everything drunk so far
+    // One sentence about everything drunk so far (always syncs 3-tier + daily limit)
     const trayLine = (head) => {
       const st = getTrayStats();
       const limitTxt = st.overLimit ? ` 하루 권고량 ${st.limit}mg을 넘었습니다.` : "";
-      return st.exactBedRem < Calc.SAFE_MG
-        ? `${head} ${bedStr}에 ${st.bedRem}mg 남${st.overLimit ? "습니다." : "아 불을 끌 수 있습니다."}${limitTxt}`
-        : `${head} ${bedStr}에 ${st.bedRem}mg 남아, ${st.clear25.dayPrefix}${Calc.formatTime24(st.clear25.clearMin)}에야 불을 끌 수 있습니다.${limitTxt}`;
+      if (st.exactBedRem < Calc.SAFE_MG) {
+        return `${head} ${bedStr}에 ${st.bedRem}mg 남습니다.${st.overLimit ? "" : " 괜찮습니다."}${limitTxt}`;
+      }
+      if (st.exactBedRem < Calc.CAUTION_MG) {
+        return `${head} ${bedStr}에 ${st.bedRem}mg 남아 주의 구간입니다. ${st.clear25.dayPrefix}${Calc.formatTime24(st.clear25.clearMin)}에 괜찮아집니다.${limitTxt}`;
+      }
+      return `${head} ${bedStr}에 ${st.bedRem}mg 남아 위험 구간(잠들기 어려울 수 있어요)입니다. ${st.clear25.dayPrefix}${Calc.formatTime24(st.clear25.clearMin)}에 괜찮아집니다.${limitTxt}`;
     };
 
     // Right after drinking: say what happened, not what one more can would do
@@ -610,51 +702,65 @@
     if (active.isNone) {
       verdictEl.textContent = count
         ? trayLine(state.aiSimActive ? `예시대로 ${count}잔을 마시면` : `${cupsLabel(now)} 마셨습니다.`)
-        : "음료를 누르면, 마셨을 때 오늘 밤 불을 끌 수 있는지 미리 보여 줍니다.";
+        : "음료를 누르면 취침 시 괜찮음·주의·위험 단계를 미리 보여 줍니다.";
       setActions(false);
       return;
     }
 
     if (pastBedtime) {
-      verdictEl.textContent = `${drinkClock}은 잘 시각(${bedStr})이 지난 때입니다.`;
+      const limPast = s.rawEv.overLimit ? ` 하루 권고량 ${s.rawEv.limit}mg도 넘습니다.` : "";
+      verdictEl.textContent = `${drinkClock}은 잘 시각(${bedStr})이 지난 때입니다.${limPast}`;
       setActions(!active.is_medicine && fullMg !== null);
       return;
     }
 
     if (s.unknownOnly || fullMg === null) {
-      verdictEl.textContent = `${active.brand}: 공식 카페인 mg이 공개되지 않아 계산하지 않습니다.`;
-      setActions(false);
+      verdictEl.textContent = active.actual_ingredient_label
+        ? `${active.brand}: 원재료 확인 필요 (${active.actual_ingredient_label.split("—")[0].trim()} · 공식 mg 미공개)`
+        : `${active.brand}: 원재료 확인이 필요합니다 (공식 카페인 mg 미공개).`;
+      setActions(false, { detailLabel: "원재료·원문 확인" });
       return;
     }
 
     if (active.is_medicine) {
-      verdictEl.textContent = `${active.brand}(${fullMg}mg): ${bedStr} 잔량 ${Math.round(s.fullEv.totalRem)}mg. 상비약 용량은 임의로 줄이지 말고 약사·의사와 상담하세요.`;
-      setActions(false);
+      verdictEl.textContent = `${active.brand}: 카페인 ${fullMg}mg (${bedStr} 잔량 ${Math.round(s.fullEv.totalRem)}mg). 복약 선택·변경은 반드시 약사·의사와 상담하세요.`;
+      setActions(false, { detailLabel: "식약처 성분·복약 안내" });
       return;
     }
 
     const more = count ? "이것까지 마시면" : "마시면";
-    const willSleep = s.rawEv.exactTotalRem < Calc.SAFE_MG && !s.rawEv.overLimit;
+    const rawTier = Calc.lampStatus(s.rawEv.exactTotalRem); // "off" | "dim" | "on"
+    const willSleep = rawTier === "off" && !s.rawEv.overLimit;
     const rem = showMg(s.rawEv.exactTotalRem);
+    const limitNote = s.rawEv.overLimit ? ` 하루 권고량 ${s.rawEv.limit}mg을 넘습니다.` : "";
 
-    // How much would still be fine? (only when the whole can is too much)
+    // How much would still stay in 괜찮음 (<25mg & within daily limit)?
     const budgetAtBed = Math.max(0, Calc.SAFE_MG - trayRem);
     const decayFactor = Math.pow(0.5, hours / hl);
-    const limitLeft = Math.max(0, s.rawEv.limit - todayMg(now));
+    const limitLeft = Math.max(0, s.rawEv.limit - curTodayMg);
     const safeRatio = fullMg > 0 && decayFactor > 0 ? Math.min(1, budgetAtBed / decayFactor / fullMg, limitLeft / fullMg) : 0;
     const safeMl = Math.floor((vol * safeRatio) / 10) * 10;
     const wholeTooMuch = s.fullEv.exactTotalRem >= Calc.SAFE_MG || s.fullEv.overLimit;
 
     if (trayRem >= Calc.SAFE_MG) {
-      verdictEl.textContent = `${cupsLabel(now)}만으로 이미 ${bedStr}에 ${Math.round(trayRem)}mg 남습니다. ${more} ${rem}mg입니다.`;
+      const tierTxt = rawTier === "on" ? "위험(잠들기 어려울 수 있어요)" : "주의";
+      verdictEl.textContent = `${cupsLabel(now)}만으로 이미 ${bedStr}에 ${Math.round(trayRem)}mg 남습니다. ${more} ${rem}mg(${tierTxt})입니다.${limitNote}`;
     } else if (willSleep) {
-      verdictEl.textContent = `${more} ${bedStr}에 ${rem}mg 남습니다. 불을 끌 수 있습니다.`;
+      verdictEl.textContent = `${more} ${bedStr}에 ${rem}mg 남습니다. 괜찮습니다.`;
+    } else if (s.rawEv.exactTotalRem < Calc.SAFE_MG && s.rawEv.overLimit) {
+      verdictEl.textContent =
+        `${more} 하루 권고량 ${s.rawEv.limit}mg을 넘습니다.` +
+        (safeMl >= 20 && safeMl < vol ? ` ${safeMl}${unit}까지는 괜찮습니다.` : "");
+    } else if (rawTier === "dim") {
+      verdictEl.textContent =
+        `${more} ${bedStr}에 ${rem}mg 남아 주의 구간입니다.` +
+        (safeMl >= 20 && safeMl < vol ? ` ${safeMl}${unit}까지는 괜찮습니다.` : "") +
+        limitNote;
     } else {
       verdictEl.textContent =
-        (s.rawEv.exactTotalRem < Calc.SAFE_MG
-          ? `${more} 하루 권고량 ${s.rawEv.limit}mg을 넘습니다.`
-          : `${more} ${bedStr}에 ${rem}mg 남아 불을 못 끕니다.`) +
-        (safeMl >= 20 && safeMl < vol ? ` ${safeMl}${unit}까지는 괜찮습니다.` : "");
+        `${more} ${bedStr}에 ${rem}mg 남아 위험(잠들기 어려울 수 있어요)입니다.` +
+        (safeMl >= 20 && safeMl < vol ? ` ${safeMl}${unit}까지는 괜찮습니다.` : "") +
+        limitNote;
     }
 
     if (wholeTooMuch && trayRem < Calc.SAFE_MG && safeMl >= 20 && safeMl < vol) {
@@ -665,8 +771,25 @@
       }
       if (sipLabel) sipLabel.textContent = "마실 양";
       if (sipDisp) sipDisp.textContent = `${curMl}${unit} · ${Math.round(curDoseMg)}mg`;
+      if (snapBtn) {
+        snapBtn.hidden = curMl <= safeMl;
+        snapBtn.textContent = `${safeMl}${unit} 맞춤`;
+        snapBtn.onclick = () => {
+          resetInspectTime();
+          state.sipPct = (safeMl / vol) * 100;
+          playSwitchClick(true);
+          renderFadingPaper();
+          renderStageAndClock();
+        };
+      }
     }
-    setActions(true);
+
+    const extraActions = {};
+    if (willSleep && fullMg > 0 && !s.fullEv.cutoff.alwaysSafe && !s.fullEv.cutoff.impossible) {
+      const cutFloor = Math.floor(s.fullEv.cutoff.cutoffMin / 10) * 10;
+      extraActions.icsLabel = `${Calc.formatTime24(cutFloor)} 마감 알람 (.ics)`;
+    }
+    setActions(true, extraActions);
   }
 
   // A page left open: "지금" must stay the real current time until the visitor picks another time
@@ -684,7 +807,7 @@
 
   // Identifies "the drink I just logged, with nothing changed since"
   function drankKey() {
-    return [state.selectedDrinkId, state.paperIdx, state.activePaperItemIdx, state.drinkTimeMin, state.tray.length].join("|");
+    return [state.selectedDrinkId, state.paperTab, state.paperIdx, state.activePaperItemIdx, state.drinkTimeMin, state.tray.length].join("|");
   }
 
   function renderStageAndClock(snap = false, pulseClock = false) {
@@ -776,37 +899,44 @@
       if (inspectOverLimit) {
         pill.textContent = "1일 한도 초과";
       } else if (unknownOnly) {
-        pill.textContent = "원재료 주의";
-      } else if (drink.is_medicine && inspectStatus !== "off") {
-        pill.textContent = "카페인 포함 상비약";
+        pill.textContent = "원재료 확인";
+      } else if (drink.is_medicine) {
+        pill.textContent = drink.caffeine_mg > 0 ? `상비약 카페인 ${drink.caffeine_mg}mg` : "무카페인 상비약";
       } else {
-        pill.textContent = inspectStatus === "off" ? "소등 가능" : "불 못 끔";
+        pill.textContent = inspectStatus === "off" ? "괜찮음" : inspectStatus === "dim" ? "주의" : "위험";
       }
     }
     if (nameEl) nameEl.textContent = `${drink.brand} · ${drink.menu}`;
     if (subEl) {
       if (unknownOnly) {
         subEl.textContent = drink.actual_ingredient_label
-          ? `AI는 무카페인 추천 → ${drink.actual_ingredient_label.split("—")[0].trim()}`
+          ? `원재료 확인 필요 · ${drink.actual_ingredient_label.split("—")[0].trim()}`
           : `원재료 카페인 함유 · 공식 mg 미공개`;
       } else if (state.inspectOffsetMin !== 0) {
         const offH = state.inspectOffsetMin / 60;
         const offTxt = Number.isInteger(offH)
           ? `${offH > 0 ? "+" : ""}${offH}시간`
           : `${offH > 0 ? "+" : ""}${offH.toFixed(1)}시간`;
-        const equiv = inspectStatus === "off" ? "소등 기준(25mg) 아래 도달" : Calc.familiarEquivalent(inspectRem);
+        const equiv =
+          inspectStatus === "off"
+            ? "25mg 미만 (괜찮음)"
+            : inspectStatus === "dim"
+            ? `주의 · ${Calc.familiarEquivalent(inspectRem)}`
+            : `잠들기 어려울 수 있어요 · ${Calc.familiarEquivalent(inspectRem)}`;
         subEl.textContent = `${dayNote} ${clockStr} (${offTxt}) 잔량 ${Math.round(inspectRem)}mg · ${equiv}`;
       } else if (ev.overLimit) {
         subEl.textContent = `1일 권고 한도(${ev.limit}mg) 초과 (${Math.round(ev.projectedTotal)}mg) · ${bedStr} 잔량 ${Math.round(ev.totalRem)}mg`;
       } else {
-        const equiv = inspectStatus === "off" ? "소등 기준(25mg) 아래" : Calc.familiarEquivalent(inspectRem);
+        const equiv =
+          inspectStatus === "off"
+            ? "25mg 미만"
+            : inspectStatus === "on" && !drink.is_medicine
+            ? `잠들기 어려울 수 있어요 · ${Calc.familiarEquivalent(inspectRem)}`
+            : Calc.familiarEquivalent(inspectRem);
         const pastNote = ev.pastBedtime ? " · 취침 시각 지남" : "";
         const medNote = drink.is_medicine ? " · 복약은 약사 상담" : "";
-        const cutTxt = ev.cutoff.alwaysSafe
-          ? "언제든 가능"
-          : ev.cutoff.impossible
-          ? ev.cutoff.label
-          : state.tray.length || drink.isPaper
+        const cutTxt =
+          ev.cutoff.alwaysSafe || ev.cutoff.impossible || state.tray.length || drink.isPaper || drink.is_medicine
             ? ""
             : `마감 ${ev.cutoff.label}`;
         subEl.textContent = `${bedStr} 잔량 ${Math.round(inspectRem)}mg · ${equiv}${pastNote}${medNote}${cutTxt ? ` · ${cutTxt}` : ""}`;
@@ -1156,41 +1286,57 @@
     else if (banner) banner.hidden = true;
 
     const renderCard = ({ drink: d, ev }) => {
-      const selectedCls = d.id === state.selectedDrinkId ? " is-selected" : "";
+      const selectedCls = !state.noneSelected && d.id === state.selectedDrinkId ? " is-selected" : "";
       const remLabel = ev.unknownMg
-        ? "원재료 카페인 (mg 미공개)"
+        ? "mg 미공개"
+        : d.is_medicine
+        ? `취침 ${Math.round(ev.totalRem)}mg`
         : state.tray.length > 0
         ? `합산 ${Math.round(ev.totalRem)}mg`
         : `취침 ${Math.round(ev.totalRem)}mg`;
+      const tierBadge = ev.unknownMg
+        ? "원재료 확인"
+        : d.is_medicine
+        ? d.caffeine_mg > 0
+          ? `식약처 ${d.caffeine_mg}mg`
+          : "무카페인"
+        : ev.overLimit
+        ? "한도 초과"
+        : ev.status === "off"
+        ? "괜찮음"
+        : ev.status === "dim"
+        ? "주의"
+        : "위험";
+      const rowLampCls = d.is_medicine ? "lamp-med" : `lamp-${ev.status}`;
       let tagHtml = "";
       if (ev.overLimit) {
-        tagHtml = `<span class="night-tag tag-trap">1일 한도 초과 (${ev.limit}mg)</span>`;
+        tagHtml = `<span class="night-tag tag-trap">1일 한도 초과</span>`;
       } else if (d.night_tag === "hallucination") {
-        tagHtml = `<span class="night-tag tag-trap">${d.is_medicine ? "없는 약명 안내 · 카페인 30mg" : "AI 무카페인 오표기"}</span>`;
+        tagHtml = `<span class="night-tag tag-trap">${d.is_medicine ? "없는 약명 · 30mg" : "원재료 확인"}</span>`;
       } else if (d.is_medicine && d.caffeine_mg > 0) {
-        tagHtml = `<span class="night-tag tag-trap">상비약 카페인 ${d.caffeine_mg}mg</span>`;
+        tagHtml = `<span class="night-tag tag-trap">식약처 ${d.caffeine_mg}mg</span>`;
       } else if (d.night_tag === "trap") {
         tagHtml = `<span class="night-tag tag-trap">숨은 야간 카페인</span>`;
       } else if (d.night_tag === "safe") {
-        tagHtml = `<span class="night-tag tag-safe">0mg · 지연 0분</span>`;
+        tagHtml = `<span class="night-tag tag-safe">0mg</span>`;
       }
       const mgSub = d.caffeine_mg === null ? "mg 미공개" : `${d.caffeine_mg}mg`;
-      return `<button type="button" class="drink-card lamp-${ev.status}${selectedCls}" data-drink-id="${esc(d.id)}">
-        <div class="vessel-stage">
-          <img class="vessel-photo" src="./img/${esc(d.container)}.webp" alt="${esc(d.brand)}" loading="lazy" decoding="async" width="220" height="220">
-        </div>
-        <div class="shelf-plaque">
-          <div class="plaque-top">
+      return `<button type="button" class="drink-card ledger-row ${rowLampCls}${selectedCls}" data-drink-id="${esc(d.id)}">
+        <span class="ledger-thumb-wrap">
+          <img class="ledger-thumb" src="./img/${esc(d.container)}.webp" alt="" loading="lazy" decoding="async" width="40" height="40">
+        </span>
+        <span class="ledger-main">
+          <span class="ledger-title-line">
             <span class="status-dot" aria-hidden="true"></span>
             <span class="card-brand">${esc(d.brand)}</span>
-          </div>
-          <span class="rem-mg">${remLabel}</span>
-          ${tagHtml}
-          <div class="plaque-sub">
-            <span>${mgSub}</span>
-            <span>AI ${d.models_count}/6 언급</span>
-          </div>
-        </div>
+            ${tagHtml}
+          </span>
+          <span class="ledger-sub">${esc(d.menu)} · ${mgSub} · AI ${d.models_count}/6</span>
+        </span>
+        <span class="ledger-right">
+          <span class="ledger-cutoff">${esc(tierBadge)}</span>
+          <span class="rem-mg">${esc(remLabel)}</span>
+        </span>
       </button>`;
     };
 
@@ -1214,7 +1360,7 @@
         sorted.sort((a, b) => rank(a) - rank(b) || b.drink.models_count - a.drink.models_count);
       }
       const title = state.onlySafe
-        ? `소등 가능 항목 전체 (${sorted.length}종)`
+        ? `괜찮은 항목 전체 (${sorted.length}종)`
         : `검색 결과 (${sorted.length}종)`;
       const desc = state.onlySafe
         ? `${Calc.formatDayTime(state.drinkTimeMin, nowH)} 섭취 → ${Calc.formatDayTime(state.bedtimeMin, nowH)} 잔량 25mg 미만 · 적은 순`
@@ -1224,7 +1370,7 @@
           <h3 class="cooler-title">${esc(title)}</h3>
           <p class="cooler-desc">${esc(desc)}</p>
         </div>
-        <div class="cooler-row">${sorted.map(renderCard).join("")}</div>
+        <div class="cooler-row ledger-grid">${sorted.map(renderCard).join("")}</div>
       </div>`;
     } else {
       const shelvesToShow = state.data.shelves.filter((sh) => list.some((x) => x.drink.shelf === sh.id));
@@ -1237,12 +1383,12 @@
           return `<div class="cooler-shelf">
             <div class="cooler-head">
               <div class="cooler-title-wrap">
-                <h3 class="cooler-title"><span class="cooler-title-num">0${sIdx + 1}</span>${esc(sh.label)} <span class="mobile-swipe-hint" aria-hidden="true">옆으로 넘기기 →</span></h3>
+                <h3 class="cooler-title"><span class="cooler-title-num">0${sIdx + 1}</span>${esc(sh.label)}</h3>
                 ${grLink}
               </div>
               <p class="cooler-desc">${esc(sh.desc)}</p>
             </div>
-            <div class="cooler-row">${items.map(renderCard).join("")}</div>
+            <div class="cooler-row ledger-grid">${items.map(renderCard).join("")}</div>
           </div>`;
         })
         .join("");
@@ -1386,10 +1532,10 @@
     const statusWord = st.overLimit
       ? "1일 한도 초과"
       : st.bedStatus === "on"
-      ? "불 못 끔"
+      ? "위험 (잠들기 어려울 수 있음)"
       : st.bedStatus === "dim"
-      ? "불 못 끔"
-      : "소등 가능";
+      ? "주의"
+      : "괜찮음";
     const clear50Text = st.clear50.alreadyClear
       ? "이미 50mg 미만"
       : `${st.clear50.dayPrefix}${Calc.formatTime24(st.clear50.clearMin)}`;
@@ -1399,7 +1545,7 @@
 
     const simNoteHtml = state.aiSimActive
       ? `<div class="ai-sim-banner">
-          <span><strong>예시 체험 중:</strong> 오전 10:30 커피만 마셨는데(23:30 잔량 24.7mg · 소등 가능), 저녁 시간대에 AI 답변에 등장한 펩시 제로 라임(mg 미언급)·보성홍차 제로(‘카페인 없이’ 오표기)·판콜에스(카페인 미언급)를 얹으면 23:30 잔량이 <strong>${st.bedRem}mg</strong>으로 뜁니다.</span>
+          <span><strong>예시 체험 중:</strong> 오전 10:30 커피만 마셨는데(23:30 잔량 24.7mg · 괜찮음), 저녁 시간대에 AI 답변에 등장한 펩시 제로 라임(mg 미언급)·보성홍차 제로(‘카페인 없이’ 오표기)·판콜에스(카페인 미언급)를 얹으면 23:30 잔량이 <strong>${st.bedRem}mg</strong>으로 뜁니다.</span>
           <a href="https://www.genrank.com/ko-kr/q/food-softdrinks-best-zero-soda" target="_blank" rel="noopener">GenRank 원문 ↗</a>
         </div>`
       : "";
@@ -1732,7 +1878,7 @@
       const py = yOf(pt.mg);
       const pSt = Calc.lampStatus(pt.mg);
       const pCol = pSt === "off" ? "#7eb8a0" : pSt === "dim" ? "#dfa554" : "#d4694a";
-      const pWord = pSt === "off" ? "거의 풀림 (소등 가능)" : "불 못 끔";
+      const pWord = pSt === "off" ? "괜찮음 (25mg 미만)" : pSt === "dim" ? "주의 (25~50mg)" : "위험 (잠들기 어려울 수 있음)";
       const dayOff = Calc.dayDiff(pt.atMs, now);
       const dPrefix = dayOff < 0 ? "어제 " : dayOff === 0 ? "오늘 " : dayOff === 1 ? "내일 " : dayOff === 2 ? "모레 " : `${dayOff}일 뒤 `;
 
@@ -2267,10 +2413,10 @@
     const bedStatusWord = overLimit
       ? "1일 한도 초과"
       : bedStatus === "off"
-      ? "소등 가능"
+      ? "괜찮음"
       : bedStatus === "dim"
-      ? "불 못 끔"
-      : "불 못 끔";
+      ? "주의"
+      : "위험 (잠들기 어려울 수 있음)";
 
     const previewBanner = isPreviewMode
       ? `<div class="curve-preview-banner">
@@ -2339,6 +2485,7 @@
 
       <div class="action-row curve-footer-actions">
         <button type="button" class="btn-solid" id="btn-curve-nightstand">침실 시계 모드로 전환</button>
+        <button type="button" class="btn-line" id="btn-curve-export-png">이미지로 저장</button>
         <button type="button" class="btn-line" id="btn-curve-edit-bed">잘 시각 바꾸기 (${Calc.formatTime24(state.bedtimeMin)})</button>
         ${hasLogs ? `<button type="button" class="btn-line" id="btn-clear-tray">기록 모두 비우기</button>` : ""}
       </div>
@@ -2369,6 +2516,87 @@
     document.getElementById("btn-curve-nightstand")?.addEventListener("click", () => {
       closeTrayDrawer(true);
       openNightstandMode();
+    });
+
+    document.getElementById("btn-curve-export-png")?.addEventListener("click", () => {
+      try {
+        const cv = document.createElement("canvas");
+        cv.width = 1080;
+        cv.height = 1350;
+        const c = cv.getContext("2d");
+        c.fillStyle = "#0f0e0d";
+        c.fillRect(0, 0, cv.width, cv.height);
+        // Warm lamp halo
+        const grad = c.createRadialGradient(840, 260, 10, 840, 260, 420);
+        grad.addColorStop(0, bedStatus === "off" ? "rgba(126,184,160,0.22)" : "rgba(223,165,84,0.34)");
+        grad.addColorStop(1, "rgba(15,14,13,0)");
+        c.fillStyle = grad;
+        c.fillRect(0, 0, cv.width, cv.height);
+
+        c.strokeStyle = "rgba(223,165,84,0.32)";
+        c.lineWidth = 2;
+        c.strokeRect(56, 56, cv.width - 112, cv.height - 112);
+
+        c.fillStyle = "#dfa554";
+        c.font = "600 26px ui-monospace, monospace";
+        c.fillText(`불 꺼질 시간 · GENRANK.COM (${state.data?.meta?.week_start || ""})`, 96, 132);
+
+        c.fillStyle = "#f2ede4";
+        c.font = "700 58px serif";
+        c.fillText(
+          overLimit
+            ? "하루 권고량을 넘었습니다"
+            : bedStatus === "off"
+            ? "오늘 밤 괜찮습니다 (25mg 미만)"
+            : bedStatus === "dim"
+            ? "오늘 밤 주의 구간 (25~50mg)"
+            : "오늘 밤 위험 · 잠들기 어려울 수 있어요",
+          96,
+          232
+        );
+
+        c.fillStyle = bedStatus === "off" ? "#7eb8a0" : bedStatus === "dim" ? "#dfa554" : "#d4694a";
+        c.font = "700 108px ui-monospace, monospace";
+        c.fillText(`${bedRem}mg`, 96, 378);
+
+        c.fillStyle = "#a8a39a";
+        c.font = "500 32px sans-serif";
+        c.fillText(`${Calc.formatTime24(state.bedtimeMin)} 취침 기준 잔량 · 반감기 ${effectiveHL()}h`, 96, 434);
+        c.fillText(`25mg 아래 소등 예상: ${clear25Txt}`, 96, 486);
+
+        c.strokeStyle = "rgba(242,237,228,0.14)";
+        c.beginPath();
+        c.moveTo(96, 540);
+        c.lineTo(984, 540);
+        c.stroke();
+
+        c.fillStyle = "#dfa554";
+        c.font = "600 26px ui-monospace, monospace";
+        c.fillText(hasLogs ? `오늘 마신 기록 (${state.tray.length}잔 · 누적 ${totalMg}mg)` : "미리 본 음료", 96, 602);
+
+        const rowsToDraw = hasLogs
+          ? state.tray.slice(0, 6).map((t) => `${Calc.formatLoggedTime(t, now)}   ${t.brand} (${t.mg}mg)`)
+          : [previewDrink ? `${Calc.formatTime24(state.drinkTimeMin)}   ${previewDrink.brand} (${previewDrink.caffeine_mg}mg)` : "기록 없음"];
+
+        c.fillStyle = "#f2ede4";
+        c.font = "500 34px sans-serif";
+        rowsToDraw.forEach((line, i) => {
+          c.fillText(line.slice(0, 38), 96, 672 + i * 66);
+        });
+
+        c.fillStyle = "#8e8980";
+        c.font = "400 24px sans-serif";
+        c.fillText("25mg 기준선(박카스 1병 미만)은 이해를 돕기 위한 어림이며 수면 보장이 아닙니다.", 96, 1210);
+        c.fillText("출처: GenRank.com · 식약처 의약품안전나라 · 한국천문연구원", 96, 1252);
+
+        const a = document.createElement("a");
+        a.href = cv.toDataURL("image/png");
+        a.download = "lights-out-card.png";
+        a.click();
+        showToast("공유용 요약 카드(PNG)를 저장했습니다.");
+      } catch (_) {
+        showToast("이미지 저장에 실패했습니다.");
+      }
     });
 
     document.getElementById("btn-curve-edit-bed")?.addEventListener("click", () => {
@@ -3047,8 +3275,26 @@
       }
     });
 
+    document.querySelectorAll("[data-paper-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextTab = btn.dataset.paperTab;
+        if (!nextTab || nextTab === state.paperTab) return;
+        resetInspectTime();
+        state.paperTab = nextTab;
+        state.paperIdx = 0;
+        state.activePaperItemIdx = null;
+        state.noneSelected = true;
+        state.justDrankKey = null;
+        state.sipPct = 100;
+        playSwitchClick(false);
+        renderFadingPaper();
+        renderStageAndClock();
+        renderShelf();
+      });
+    });
+
     document.getElementById("btn-next-paper")?.addEventListener("click", () => {
-      const papers = (state.data && state.data.fading_papers) || [];
+      const papers = getTabPapers();
       if (papers.length <= 1) return;
       resetInspectTime();
       state.paperIdx = (state.paperIdx + 1) % papers.length;
