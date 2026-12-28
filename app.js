@@ -4,6 +4,7 @@
   const Calc = window.CaffeineCalc;
   const Vessels = window.CaffeineVessels;
   const StageMod = window.BedroomStage;
+  const UI = window.UIStates;
   if (!Calc || !Vessels) return;
 
   const STORAGE_KEY = "lightsout_caffeine_v2";
@@ -339,12 +340,10 @@
     const rawEv = evalDrink(effectiveDrink);
     const fullEv = evalDrink(active);
 
-    // Avoid double-counting if selected drink is already logged in tray at the same time
-    const alreadyInTray =
-      state.sipPct === 100 &&
-      state.tray.some(
-        (t) => t.id === active.id && Math.abs(Calc.toNightAxis(t.timeMin) - Calc.toNightAxis(state.drinkTimeMin)) <= 5
-      );
+    // Avoid double-counting if selected drink (full or partial cup) is already logged in tray at the same time
+    const alreadyInTray = state.tray.some(
+      (t) => t.id === active.id && Math.abs(Calc.toNightAxis(t.timeMin) - Calc.toNightAxis(state.drinkTimeMin)) <= 5
+    );
     const trayRemExact = Calc.totalRemainingAtBedtime(state.tray, state.bedtimeMin, hl, now);
     const trayTotalMg = state.tray.reduce((a, b) => a + b.mg, 0);
     const ev =
@@ -497,9 +496,10 @@
       });
     });
 
-    // Update Verdict + Interactive Sip Cutoff Drag Bar inside the paper
+    // Update Verdict + Immediate 2-Button Next Actions + Sip Cutoff Drag Bar inside the paper
     const s = getStageSnapshot();
     const verdictEl = document.getElementById("paper-verdict-text");
+    const nextActEl = document.getElementById("verdict-next-actions");
     const sipBox = document.getElementById("sip-control-box");
     const sipRange = document.getElementById("sip-range");
     const sipDisp = document.getElementById("sip-display");
@@ -512,27 +512,112 @@
     const fullMg = active.caffeine_mg;
     const vol = active.volume_ml || 250;
 
+    // Find surviving safe item in current AI answer (prefer 0mg, else any <25mg item)
+    const zeroIdx = paper.items.findIndex((it) => it.mg === 0);
+    const safePaperIdx =
+      zeroIdx >= 0
+        ? zeroIdx
+        : paper.items.findIndex((it) => !pastBedtime && Calc.remainingMg(it.mg, hours, hl) < Calc.SAFE_MG);
+    const safePaperItem = safePaperIdx >= 0 ? paper.items[safePaperIdx] : null;
+    const shortSafeName = safePaperItem
+      ? safePaperItem.name.replace(/^(광동|동아제약|롯데칠성|동서식품|이마트24)\s+/, "")
+      : "0mg 음료";
+
+    const bindSwapToSafe = () => {
+      document.getElementById("btn-act-swap-safe")?.addEventListener("click", () => {
+        if (safePaperIdx < 0 || !safePaperItem) return;
+        resetInspectTime();
+        state.activePaperItemIdx = safePaperIdx;
+        state.sipPct = 100;
+        if (safePaperItem.drink_id) state.selectedDrinkId = safePaperItem.drink_id;
+        playSwitchClick(true);
+        renderFadingPaper();
+        renderStageAndClock();
+        renderShelf();
+        showToast(`${safePaperItem.name}(${safePaperItem.mg}mg)으로 바꿔 침실 불을 껐습니다.`);
+      });
+    };
+
+    const bindLogCurrentChoice = (doseMg, menuText, toastMsg) => {
+      document.getElementById("btn-act-log-choice")?.addEventListener("click", () => {
+        addDrinkToTray({
+          id: active.id,
+          brand: active.brand,
+          menu: menuText,
+          caffeine_mg: doseMg,
+          container: active.container,
+          is_medicine: !!active.is_medicine,
+        });
+        state.sipPct = 100;
+        syncControls();
+        renderFadingPaper();
+        renderStageAndClock();
+        renderMyStatusStrip();
+        renderShelf();
+        showToast(toastMsg);
+      });
+    };
+
     if (pastBedtime) {
-      verdictEl.textContent = `${drinkClock} — 설정한 잘 시각(${bedStr})이 지났습니다. 남은 0mg 음료를 눌러 보세요.`;
+      verdictEl.textContent = `${drinkClock} — 설정한 잘 시각(${bedStr})이 지났습니다.`;
       sipBox.hidden = true;
+      if (nextActEl) {
+        nextActEl.innerHTML =
+          (safePaperItem && state.activePaperItemIdx !== safePaperIdx
+            ? `<button type="button" class="verdict-act-btn is-primary" id="btn-act-swap-safe">${esc(shortSafeName)}(0mg) 선택</button>`
+            : "") +
+          `<button type="button" class="verdict-act-btn" id="btn-act-open-curve">내 해독 곡선 열기</button>`;
+        bindSwapToSafe();
+        document.getElementById("btn-act-open-curve")?.addEventListener("click", openTrayDrawer);
+      }
       return;
     }
 
     if (s.unknownOnly) {
       verdictEl.textContent = `${active.brand}: 공식 카페인 mg이 공개되지 않은 찻잎·마테 원료입니다.`;
       sipBox.hidden = true;
+      if (nextActEl) {
+        nextActEl.innerHTML = safePaperItem
+          ? `<button type="button" class="verdict-act-btn is-primary" id="btn-act-swap-safe">${esc(shortSafeName)}(0mg) 선택</button>`
+          : "";
+        bindSwapToSafe();
+      }
       return;
     }
 
     if (fullMg === 0 || (s.fullEv.exactTotalRem < Calc.SAFE_MG && !s.fullEv.overLimit)) {
+      let cutSelf = null;
       if (fullMg > 0) {
-        const cutSelf = Calc.latestCutoffTime(fullMg, state.bedtimeMin, hl, Calc.SAFE_MG, 0);
+        cutSelf = Calc.latestCutoffTime(fullMg, state.bedtimeMin, hl, Calc.SAFE_MG, 0);
         const cutFloor = Math.floor(cutSelf.cutoffMin / 10) * 10;
-        verdictEl.textContent = `${drinkClock}에 마시면 ${bedStr}에 불을 끌 수 있습니다. 막대를 ${Calc.formatTime24(cutFloor)} 뒤로 밀거나 ‘22:30’을 눌러 지워지는 순간을 확인해 보세요.`;
+        verdictEl.textContent = `${drinkClock}에 마시면 ${bedStr}에 불을 끌 수 있습니다 (${Calc.formatTime24(cutFloor)} 뒤엔 지워짐).`;
       } else {
-        verdictEl.textContent = `${active.brand}: 카페인 0mg이라 어느 시각에 마셔도 ${bedStr}에 불을 끌 수 있습니다.`;
+        verdictEl.textContent = `${active.brand}: 카페인 0mg이라 지금 마셔도 ${bedStr}에 불을 끌 수 있습니다.`;
       }
       sipBox.hidden = true;
+      if (nextActEl) {
+        const cutFloorStr = cutSelf ? Calc.formatTime24(Math.floor(cutSelf.cutoffMin / 10) * 10) : "";
+        nextActEl.innerHTML =
+          `<button type="button" class="verdict-act-btn is-primary" id="btn-act-log-choice">이 음료 오늘 기록</button>` +
+          (fullMg > 0 && cutSelf && !cutSelf.alwaysSafe
+            ? `<button type="button" class="verdict-act-btn" id="btn-act-ics-cutoff">${esc(cutFloorStr)} 마감 알람(.ics)</button>`
+            : `<button type="button" class="verdict-act-btn" id="btn-act-open-curve">내 해독 곡선 보기</button>`);
+        bindLogCurrentChoice(fullMg, active.menu, `${active.brand}(${fullMg}mg)을 오늘 기록에 담았습니다.`);
+        document.getElementById("btn-act-open-curve")?.addEventListener("click", openTrayDrawer);
+        document.getElementById("btn-act-ics-cutoff")?.addEventListener("click", () => {
+          const ics = Calc.buildCutoffICS(active.brand, cutSelf, state.bedtimeMin, new Date());
+          const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `lightsout-${active.id || "cutoff"}.ics`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast(`${active.brand} 마감 알람(.ics)을 저장했습니다.`);
+        });
+      }
       return;
     }
 
@@ -542,12 +627,18 @@
     const maxSafeDoseMg = decayFactor > 0 ? budgetAtBed / decayFactor : 0;
     const safeRatio = fullMg > 0 ? Math.min(1, maxSafeDoseMg / fullMg) : 0;
     const safeMl = Math.floor((vol * safeRatio) / 10) * 10;
+    const safePct = Math.max(10, Math.min(95, Math.floor((safeMl / vol) * 20) * 5));
+    const safeDoseMg = Math.round(fullMg * (safePct / 100));
     const curMl = Math.round((vol * state.sipPct) / 100);
     const curDoseMg = Math.round(fullMg * (state.sipPct / 100));
 
     if (active.is_medicine) {
       verdictEl.textContent = `${active.brand}(${fullMg}mg): ${bedStr} 잔량 ${Math.round(s.fullEv.totalRem)}mg. 상비약 용량은 임의로 줄이지 말고 약사·의사와 상담하세요.`;
       sipBox.hidden = true;
+      if (nextActEl) {
+        nextActEl.innerHTML = `<button type="button" class="verdict-act-btn" id="btn-act-open-curve">내 해독 곡선 확인</button>`;
+        document.getElementById("btn-act-open-curve")?.addEventListener("click", openTrayDrawer);
+      }
       return;
     }
 
@@ -556,9 +647,46 @@
       verdictEl.textContent = isNowOff
         ? `${curMl}mL(${curDoseMg}mg)까지만 마시면 ${bedStr}에 불을 끌 수 있습니다.`
         : `다 마시면 ${bedStr}에도 불이 켜져 있습니다. ${vol}mL 중 ${safeMl}mL까지면 끌 수 있습니다.`;
+      if (nextActEl) {
+        nextActEl.innerHTML =
+          (safePaperItem
+            ? `<button type="button" class="verdict-act-btn is-primary" id="btn-act-swap-safe">${esc(shortSafeName)}(0mg)으로 교체</button>`
+            : "") +
+          (isNowOff
+            ? `<button type="button" class="verdict-act-btn is-accent" id="btn-act-log-choice">${curMl}mL만 오늘 기록</button>`
+            : `<button type="button" class="verdict-act-btn is-accent" id="btn-act-cut-sip">${safeMl}mL만 마시고 기록</button>`);
+        bindSwapToSafe();
+        if (isNowOff) {
+          bindLogCurrentChoice(
+            curDoseMg,
+            `${curMl}mL만 마심 (${state.sipPct}%)`,
+            `${active.brand} ${curMl}mL (${curDoseMg}mg)를 오늘 기록에 담았습니다.`
+          );
+        } else {
+          document.getElementById("btn-act-cut-sip")?.addEventListener("click", () => {
+            resetInspectTime();
+            state.sipPct = safePct;
+            playSwitchClick(true);
+            addDrinkToTray({
+              id: active.id,
+              brand: active.brand,
+              menu: `${safeMl}mL만 마심 (${safePct}%)`,
+              caffeine_mg: safeDoseMg,
+              container: active.container,
+              is_medicine: false,
+            });
+            syncControls();
+            renderFadingPaper();
+            renderStageAndClock();
+            renderMyStatusStrip();
+            renderShelf();
+            showToast(`${active.brand} ${safeMl}mL(${safeDoseMg}mg)로 줄여 불을 끄고 오늘 기록에 담았습니다.`);
+          });
+        }
+      }
       sipBox.hidden = false;
       if (sipRange) sipRange.value = String(state.sipPct);
-      if (sipLabel) sipLabel.textContent = `${active.brand} 마실 양`;
+      if (sipLabel) sipLabel.textContent = `${active.brand} 마실 양 직접 조절`;
       if (sipDisp) sipDisp.textContent = `${curMl}mL (${state.sipPct}% · ${curDoseMg}mg)`;
       if (sipHint) {
         sipHint.textContent = isNowOff
@@ -566,11 +694,29 @@
           : `소등 남김선: ${safeMl}mL 이하로 끌어내리면 불이 꺼집니다`;
       }
     } else if (state.tray.length > 0 && trayRem >= Calc.SAFE_MG) {
-      verdictEl.textContent = `오늘 마신 ${state.tray.length}잔만으로 이미 ${bedStr} 잔량 ${Math.round(trayRem)}mg입니다. 0mg 음료를 고르거나 상단 ‘내 해독 곡선’에서 풀리는 시각을 확인하세요.`;
+      verdictEl.textContent = `오늘 마신 ${state.tray.length}잔만으로 이미 ${bedStr} 잔량 ${Math.round(trayRem)}mg입니다.`;
       sipBox.hidden = true;
+      if (nextActEl) {
+        nextActEl.innerHTML =
+          (safePaperItem
+            ? `<button type="button" class="verdict-act-btn is-primary" id="btn-act-swap-safe">${esc(shortSafeName)}(0mg)으로 교체</button>`
+            : "") +
+          `<button type="button" class="verdict-act-btn" id="btn-act-open-curve">내 해독 곡선 보기</button>`;
+        bindSwapToSafe();
+        document.getElementById("btn-act-open-curve")?.addEventListener("click", openTrayDrawer);
+      }
     } else {
-      verdictEl.textContent = `다 마시면 ${bedStr} 잔량 ${Math.round(s.fullEv.totalRem)}mg으로 불이 켜져 있습니다. 0mg 음료를 눌러 보세요.`;
+      verdictEl.textContent = `다 마시면 ${bedStr} 잔량 ${Math.round(s.fullEv.totalRem)}mg으로 불이 켜져 있습니다.`;
       sipBox.hidden = true;
+      if (nextActEl) {
+        nextActEl.innerHTML =
+          (safePaperItem
+            ? `<button type="button" class="verdict-act-btn is-primary" id="btn-act-swap-safe">${esc(shortSafeName)}(0mg)으로 교체</button>`
+            : "") +
+          `<button type="button" class="verdict-act-btn" id="btn-act-open-curve">내 해독 곡선 보기</button>`;
+        bindSwapToSafe();
+        document.getElementById("btn-act-open-curve")?.addEventListener("click", openTrayDrawer);
+      }
     }
   }
 
@@ -694,8 +840,10 @@
           ? "언제든 가능"
           : ev.cutoff.impossible
           ? ev.cutoff.label
-          : `마감 ${ev.cutoff.label}`;
-        subEl.textContent = `${bedStr} 잔량 ${Math.round(inspectRem)}mg · ${equiv}${pastNote}${medNote} · ${cutTxt}`;
+          : state.tray.length
+            ? ""
+            : `마감 ${ev.cutoff.label}`;
+        subEl.textContent = `${bedStr} 잔량 ${Math.round(inspectRem)}mg · ${equiv}${pastNote}${medNote}${cutTxt ? ` · ${cutTxt}` : ""}`;
       }
     }
     if (playBtn) {
@@ -1004,26 +1152,28 @@
 
     if (list.length === 0) {
       grid.innerHTML = "";
-      if (banner) {
+      const resetFilters = () => {
+        state.shelf = "all";
+        state.query = "";
+        state.onlySafe = false;
+        const si = document.getElementById("search-input");
+        if (si) si.value = "";
+        const os = document.getElementById("only-safe");
+        if (os) os.checked = false;
+        syncControls();
+        renderShelf();
+      };
+      if (UI) {
+        UI.showEmptyResultState(banner, state.query.trim(), state.onlySafe, resetFilters);
+      } else if (banner) {
         banner.hidden = false;
-        banner.innerHTML = `<span>조건에 맞는 메뉴가 없습니다. 검색어나 ‘불 끌 수 있는 것만’ 조건을 풀어 보세요.</span>
-          <button type="button" class="mini-btn" id="btn-reset-filter">조건 초기화</button>`;
-        document.getElementById("btn-reset-filter")?.addEventListener("click", () => {
-          state.shelf = "all";
-          state.query = "";
-          state.onlySafe = false;
-          const si = document.getElementById("search-input");
-          if (si) si.value = "";
-          const os = document.getElementById("only-safe");
-          if (os) os.checked = false;
-          syncControls();
-          renderShelf();
-        });
+        banner.textContent = "조건에 맞는 메뉴가 없습니다.";
       }
       return;
     }
 
-    if (banner) banner.hidden = true;
+    if (UI) UI.clearStatusBanner(banner);
+    else if (banner) banner.hidden = true;
 
     const renderCard = ({ drink: d, ev }) => {
       const selectedCls = d.id === state.selectedDrinkId ? " is-selected" : "";
@@ -1216,8 +1366,8 @@
       el.innerHTML = `
         <div class="status-empty-row">
           <div>
-            <p class="inst-label">오늘 내 카페인 · 기록 없음</p>
-            <p class="status-empty-desc">이미 마신 음료나 상비약을 기록하면 <strong>현재 체내 잔량(mg)</strong>과 <strong>소등 예상 시각</strong>이 바로 계산됩니다.</p>
+            <p class="inst-label">지운 뒤 이어서 확인하기 · 마신 잔 없음</p>
+            <p class="status-empty-desc">위 AI 답안에서 남은 음료를 고르거나 마신 잔을 남기면 상단 <strong>내 해독 곡선</strong>에서 몇 시에 불이 꺼지는지 이어집니다.</p>
           </div>
           <div class="status-empty-btns">
             ${
@@ -3062,6 +3212,12 @@
     }
 
     document.getElementById("btn-time-play")?.addEventListener("click", toggleTimePlayback);
+    document.querySelectorAll("[data-proxy-click]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetId = btn.dataset.proxyClick;
+        document.getElementById(targetId)?.click();
+      });
+    });
     document.getElementById("btn-nightstand-mode")?.addEventListener("click", () => {
       stopTimePlayback();
       openNightstandMode();
@@ -3164,20 +3320,22 @@
   }
 
   async function loadData() {
-    const banner = document.getElementById("status-banner");
+    const heroBanner = document.getElementById("hero-status-banner");
+    if (UI) UI.showLoadingState(heroBanner);
+
     const slowTimer = setTimeout(() => {
-      if (banner && !state.data) {
-        banner.hidden = false;
-        banner.textContent = "음료 데이터를 불러오고 있습니다…";
+      if (!state.data && UI) {
+        UI.showSlowLoadingState(heroBanner);
       }
-    }, 1200);
+    }, 800);
 
     try {
       const resp = await fetch("./data.json", { cache: "no-store" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       state.data = await resp.json();
       clearTimeout(slowTimer);
-      if (banner) banner.hidden = true;
+      if (UI) UI.clearStatusBanner(heroBanner);
+      else if (heroBanner) heroBanner.hidden = true;
 
       // Choose a crisp, unambiguous initial state ('불 못 끔', never '애매함')
       const paper0 = getActivePaper();
@@ -3235,11 +3393,28 @@
       }
     } catch (err) {
       clearTimeout(slowTimer);
-      if (banner) {
-        banner.hidden = false;
-        banner.innerHTML = `<span>데이터를 불러오지 못했습니다. 네트워크나 파일 경로를 확인해 주세요.</span>
-          <button type="button" class="mini-btn" id="btn-retry-load">다시 불러오기</button>`;
-        document.getElementById("btn-retry-load")?.addEventListener("click", loadData);
+      const errMsg = err && err.message ? err.message : "네트워크 오류";
+      if (stage) {
+        stage.setState({
+          remMg: 0,
+          status: "dim",
+          unknownMg: false,
+          overLimit: false,
+          peakMg: 150,
+          clockStr: "--:--",
+          dayNote: "대기",
+          offsetMin: 0,
+          hudLabel: "데이터 오류 · 상단에서 다시 불러와 주세요",
+          dawnLabel: "",
+          nightstand: [],
+          snap: true,
+        });
+      }
+      if (UI) {
+        UI.showApiErrorState(heroBanner, errMsg, loadData);
+      } else if (heroBanner) {
+        heroBanner.hidden = false;
+        heroBanner.textContent = "데이터를 불러오지 못했습니다.";
       }
     }
   }
