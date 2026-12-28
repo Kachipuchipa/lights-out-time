@@ -95,37 +95,51 @@
     {
       "id": "low-cafe",
       "label": "저가 커피",
-      "desc": "AI가 가성비로 꼽았지만 에너지 드링크 2~4캔 분량"
+      "desc": "AI가 가성비로 꼽았지만 에너지 드링크 2~4캔 분량",
+      "primary_slug": "cafes-transactional-general",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general"
     },
     {
       "id": "franchise",
       "label": "카페 프랜차이즈",
-      "desc": "기본 아메리카노 한 잔의 실제 카페인"
+      "desc": "기본 아메리카노 한 잔의 실제 카페인",
+      "primary_slug": "cafes-best-general",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-best-general"
     },
     {
       "id": "rtd",
       "label": "편의점 컵커피",
-      "desc": "달콤한 라떼 한 컵에 숨은 고카페인"
+      "desc": "달콤한 라떼 한 컵에 숨은 고카페인",
+      "primary_slug": "food-coffee-best-rtd-coffee",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-rtd-coffee"
     },
     {
       "id": "energy",
       "label": "에너지·피로회복",
-      "desc": "AI가 유일하게 카페인을 경고한 진열대"
+      "desc": "AI가 유일하게 카페인을 경고한 진열대",
+      "primary_slug": "food-energy-drinks-best-stamina-fatigue",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-stamina-fatigue"
     },
     {
       "id": "decaf-tea",
       "label": "디카페인·녹차·스틱",
-      "desc": "오후 늦게 갈아타기 좋은 AI 추천 대안"
+      "desc": "오후 늦게 갈아타기 좋은 AI 추천 대안",
+      "primary_slug": "food-coffee-best-decaf-coffee",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-decaf-coffee"
     },
     {
       "id": "night-trap",
       "label": "야간 음료·간식",
-      "desc": "이미 마신 밤에 또 얹기 쉬운 숨은 카페인 vs 진짜 0mg 대안"
+      "desc": "이미 마신 밤에 또 얹기 쉬운 숨은 카페인 vs 진짜 0mg 대안",
+      "primary_slug": "tea-brands-relaxation-winding-down-ko",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko"
     },
     {
       "id": "night-otc",
       "label": "야간 감기·두통 상비약",
-      "desc": "식약처 허가 무수카페인(25~50mg) 합산 참고 · 복약 변경은 반드시 약사·의사와 상담하세요"
+      "desc": "식약처 허가 무수카페인(25~50mg) 합산 참고 · 복약 변경은 반드시 약사·의사와 상담하세요",
+      "primary_slug": "health-otc-best-cold-medicine-2",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2"
     }
   ],
   "questions": [
@@ -3129,8 +3143,8 @@
     },
     {
       "id": "hot6-theking",
-      "brand": "핫식스 더킹",
-      "menu": "파워 / 아이스피치 제로 (355mL 캔)",
+      "brand": "핫식스 더킹 아이스피치 제로",
+      "menu": "아이스피치 제로 (355mL 캔)",
       "shelf": "energy",
       "container": "can-tall",
       "volume_ml": 355,
@@ -3138,7 +3152,7 @@
       "caffeine_display": "100mg",
       "is_medicine": false,
       "medicine_note": null,
-      "verify_tier": "unverified",
+      "verify_tier": "lab",
       "night_tag": null,
       "ai_claim_label": null,
       "actual_ingredient_label": null,
@@ -3149,6 +3163,7 @@
         "핫식스",
         "HOT6",
         "더킹",
+        "아이스피치",
         "에너지드링크"
       ],
       "primary_slug": "food-energy-drinks-best-sugar-free",
@@ -3189,9 +3204,9 @@
           "count": 2
         }
       ],
-      "source_label": "롯데칠성음료 유통 표기 참고 (355mL 캔 100mg)",
-      "source_url": "https://company.lottechilsung.co.kr/",
-      "source_note": "250mL 오리지널 캔(60mg)보다 대용량 355mL 더킹 라인이 높습니다. 구매 시 캔 뒷면 총 카페인 표기를 확인하세요."
+      "source_label": "언론 보도 제품 사양 확인 (355mL 캔 100mg)",
+      "source_url": "https://www.edaily.co.kr/News/Read?mediaCodeNo=257&newsId=02207446642305040",
+      "source_note": "250mL 오리지널 캔(60mg)보다 대용량 355mL 더킹 라인이 높습니다. 맛별 표기가 다를 수 있어 캔 뒷면 총 카페인 표기를 확인하세요."
     },
     {
       "id": "redbull-original",
@@ -3392,15 +3407,15 @@
     {
       "id": "vita500-zero",
       "brand": "비타500 에너지 무카페인",
-      "menu": "제로 카페인 / 박카스 디카페인 (250mL)",
+      "menu": "비타500 에너지 제로 무카페인 (355mL 캔)",
       "shelf": "energy",
       "container": "can",
-      "volume_ml": 250,
+      "volume_ml": 355,
       "caffeine_mg": 0,
       "caffeine_display": "0mg",
       "is_medicine": false,
       "medicine_note": null,
-      "verify_tier": "unverified",
+      "verify_tier": "lab",
       "night_tag": null,
       "ai_claim_label": null,
       "actual_ingredient_label": null,
@@ -3408,7 +3423,9 @@
       "redbull_ratio": 0.0,
       "hot6_ratio": 0.0,
       "search_terms": [
-        "비타500"
+        "비타500",
+        "비타500 에너지",
+        "무카페인"
       ],
       "primary_slug": "food-energy-drinks-best-caffeine-content",
       "primary_question": "카페인 적게 든 에너지 드링크 추천해 줘",
@@ -3446,9 +3463,9 @@
           "count": 2
         }
       ],
-      "source_label": "광동제약 제품 표기 (무카페인 라인)",
-      "source_url": "https://www.ekdp.com/",
-      "source_note": "카페인 0mg이라 밤 10시에 마셔도 카페인으로 인한 수면 방해가 없습니다."
+      "source_label": "광동제약 비타500 에너지 무카페인 출시 보도 (카페인 무첨가)",
+      "source_url": "https://m.sedaily.com/article/20120990",
+      "source_note": "카페인을 첨가하지 않은 무카페인 라인으로 밤에도 카페인 잔량 부담이 없습니다."
     },
     {
       "id": "kanu-regular",
@@ -4051,17 +4068,17 @@
       "shelf": "night-trap",
       "container": "mug",
       "volume_ml": 240,
-      "caffeine_mg": 50,
-      "caffeine_display": "50mg",
+      "caffeine_mg": null,
+      "caffeine_display": "홍차 함유 (mg 미공개)",
       "is_medicine": false,
       "medicine_note": null,
-      "verify_tier": "unverified",
+      "verify_tier": "ingredient_only",
       "night_tag": "trap",
-      "ai_claim_label": null,
-      "actual_ingredient_label": null,
-      "high_caffeine": true,
-      "redbull_ratio": 0.8,
-      "hot6_ratio": 0.83,
+      "ai_claim_label": "네이버 AI탭: 휴식 차 추천 1순위 ‘립톤 옐로우 라벨 홍차’ (카페인 언급 0)",
+      "actual_ingredient_label": "원재료: 홍차 찻잎 100% — 국내 판매품 정확 mg 표기는 없으며(제조사 미국 기준 일반 홍차 46~70mg 범위), 우리는 시간에 따라 달라집니다.",
+      "high_caffeine": false,
+      "redbull_ratio": null,
+      "hot6_ratio": null,
       "search_terms": [
         "립톤 옐로우 라벨",
         "립톤",
@@ -4088,9 +4105,9 @@
           "count": 1
         }
       ],
-      "source_label": "홍차 티백 1잔 일반 침출 참고값 (브랜드 고유 표기 미확인, 약 40~55mg)",
-      "source_url": "https://www.foodsafetykorea.go.kr/",
-      "source_note": "네이버 AI탭이 상품명에 ‘휴식용차’가 든 홍차 티백을 카페인 언급 없이 추천했습니다. 우리는 시간에 따라 카페인이 달라집니다."
+      "source_label": "립톤 제조사 안내 (홍차 원재료 · 국내 정확 mg 미공개)",
+      "source_url": "https://www.lipton.com/teajourney-us/",
+      "source_note": "네이버 AI탭이 휴식 차 1순위로 홍차 티백을 카페인 언급 없이 추천했습니다. 국내 제품 고유 mg 표기가 없어 mg 미공개로 안내합니다."
     },
     {
       "id": "twinings-earlgrey",
@@ -4099,17 +4116,17 @@
       "shelf": "night-trap",
       "container": "mug",
       "volume_ml": 240,
-      "caffeine_mg": 45,
-      "caffeine_display": "45mg",
+      "caffeine_mg": null,
+      "caffeine_display": "홍차 함유 (mg 미공개)",
       "is_medicine": false,
       "medicine_note": null,
-      "verify_tier": "unverified",
+      "verify_tier": "ingredient_only",
       "night_tag": "trap",
-      "ai_claim_label": null,
-      "actual_ingredient_label": null,
-      "high_caffeine": true,
-      "redbull_ratio": 0.72,
-      "hot6_ratio": 0.75,
+      "ai_claim_label": "네이버 AI탭: 휴식 차 추천 2순위 ‘트와이닝 얼그레이 홍차’ (카페인 언급 0)",
+      "actual_ingredient_label": "원재료: 홍차·베르가못향 — 제조사 FAQ 안내 범위(30~50mg)가 넓고 국내 판매품 정확 mg 표기가 없어 mg 미공개로 안내합니다.",
+      "high_caffeine": false,
+      "redbull_ratio": null,
+      "hot6_ratio": null,
       "search_terms": [
         "얼그레이",
         "트와이닝",
@@ -4140,9 +4157,9 @@
           "count": 4
         }
       ],
-      "source_label": "홍차 티백 1잔 일반 침출 참고값 (브랜드 고유 표기 미확인, 약 40~50mg)",
-      "source_url": "https://www.foodsafetykorea.go.kr/",
-      "source_note": "네이버 AI탭이 상품명에 ‘휴식용차’가 든 얼그레이 홍차를 카페인 언급 없이 추천했습니다."
+      "source_label": "트와이닝 공식 FAQ (홍차 원재료 · 국내 정확 mg 미공개)",
+      "source_url": "https://twinings.co.uk/pages/faqs",
+      "source_note": "네이버 AI탭이 휴식 차 2순위로 얼그레이 홍차를 카페인 언급 없이 추천했습니다."
     },
     {
       "id": "pepsi-zero-lime",
@@ -5412,6 +5429,96 @@
               "text": "이라는 평가도 있습니다."
             }
           ]
+        }
+      ]
+    }
+  ],
+  "fading_papers": [
+    {
+      "id": "food-energy-drinks-best-caffeine-content__google-ai-overview",
+      "slug": "food-energy-drinks-best-caffeine-content",
+      "question": "카페인 적게 든 에너지 드링크 추천해 줘",
+      "model_id": "serpapi/google-ai-overview",
+      "model_label": "구글 AI 개요",
+      "heading": "저카페인 에너지 드링크 추천",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content",
+      "items": [
+        {
+          "name": "이마트24 블루 이글 밸런스",
+          "mg": 30.0,
+          "volume_ml": 355,
+          "line": "- 이마트24 블루 이글 밸런스 (카페인 30mg / 355ml). 연세 사이언스와 협업해 출시된 제품으로, 기존 에너지 드링크 대비 카페인 함량을 대폭 낮추고 망고·오렌지·파인애플 등 열대과일 농축액을 더해 산뜻하게 마실 수 있습니다. 제로 슈거 및 15kcal 이하의 저칼로리로 당류 부담도 적습니다.",
+          "drink_id": null,
+          "container": "can"
+        },
+        {
+          "name": "동아제약 박카스 F",
+          "mg": 30.0,
+          "volume_ml": 120,
+          "line": "- 동아제약 박카스 F (카페인 30mg / 120ml). 편의점이나 마트에서 쉽게 구할 수 있으며 카페인 함량이 30mg으로 매우 낮은 편입니다. 피로회복 성분인 타우린(1,000mg)과 카르니틴이 들어 있어 용량 대비 가볍게 기운을 내기 좋습니다.",
+          "drink_id": "bacchus-f",
+          "container": "bottle"
+        },
+        {
+          "name": "롯데칠성 핫식스 오리지널",
+          "mg": 60.0,
+          "volume_ml": 250,
+          "line": "- 롯데칠성 핫식스 오리지널 (카페인 60mg / 250ml). 캔 형태의 탄산 에너지 드링크 중에서는 카페인 함량이 가장 낮은 편에 속합니다. 과라나 추출물, 타우린(1,000mg), 홍삼, 비타민 등이 함께 들어 있어 적당한 청량감과 각성 효과를 원할 때 무난합니다.",
+          "drink_id": "hot6-original",
+          "container": "can"
+        },
+        {
+          "name": "동서식품 레드불 에너지 드링크",
+          "mg": 62.5,
+          "volume_ml": 250,
+          "line": "- 동서식품 레드불 에너지 드링크 (카페인 62.5mg / 250ml). 핫식스와 비슷한 60mg 초반대의 카페인을 함유하고 있으며, 깔끔하고 상큼한 맛이 특징입니다.",
+          "drink_id": "redbull-original",
+          "container": "can"
+        },
+        {
+          "name": "광동 비타500",
+          "mg": 0.0,
+          "volume_ml": 355,
+          "line": "(참고: 카페인이 전혀 없는 비타민 음료를 원하신다면 광동 비타500(카페인 0mg) 같은 제품도 대안이 될 수 있습니다.)",
+          "drink_id": "vita500-zero",
+          "container": "can"
+        }
+      ]
+    },
+    {
+      "id": "food-energy-drinks-best-caffeine-content__naver-ai-overview",
+      "slug": "food-energy-drinks-best-caffeine-content",
+      "question": "카페인 적게 든 에너지 드링크 추천해 줘",
+      "model_id": "serpapi/naver-ai-overview",
+      "model_label": "네이버 AI 브리핑",
+      "heading": "카페인 함량 비교 및 추천 제품",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content",
+      "items": [
+        {
+          "name": "핫식스 글로우",
+          "mg": 80.0,
+          "volume_ml": 355,
+          "line": "| 핫식스 글로우 | 그린카페인, 제로 칼로리, 과일향 | 80mg (355ml 기준) |",
+          "drink_id": "hot6-theking",
+          "container": "can-tall"
+        },
+        {
+          "name": "몬스터 에너지 울트라",
+          "mg": 100.0,
+          "volume_ml": 355,
+          "line": "| 몬스터 에너지 울트라 | 제로 슈거, 저칼로리, 시트러스 맛 | 100mg (355ml 기준) |",
+          "drink_id": "monster-energy",
+          "container": "can-tall"
+        },
+        {
+          "name": "퓨어포커스 제로카페인",
+          "mg": 0.0,
+          "volume_ml": null,
+          "line": "| 퓨어포커스 제로카페인 | 카페인 없음, 집중력 유지 도움 | 0mg |",
+          "drink_id": null,
+          "container": "can"
         }
       ]
     }

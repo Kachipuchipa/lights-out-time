@@ -46,6 +46,8 @@ class TestCaffeineBuild(unittest.TestCase):
         self.assertIsNone(by_id["kusmi-boost"]["caffeine_mg"])
         self.assertIsNone(by_id["kusmi-sweet-love"]["caffeine_mg"])
         self.assertIsNone(by_id["teagrace-green-mate"]["caffeine_mg"])
+        self.assertIsNone(by_id["lipton-yellow-blacktea"]["caffeine_mg"])
+        self.assertIsNone(by_id["twinings-earlgrey"]["caffeine_mg"])
         self.assertEqual(by_id["boseong-zero-icetea"]["caffeine_mg"], 20)
         self.assertEqual(by_id["paik-americano"]["caffeine_mg"], 166)
         self.assertEqual(by_id["compose-americano"]["caffeine_mg"], 186)
@@ -84,6 +86,21 @@ class TestCaffeineBuild(unittest.TestCase):
                 f"{d['id']} 인용 문장이 {d['quote_slug']} 원문과 일치하지 않습니다",
             )
 
+    def test_fading_papers_and_visible_genrank_links(self):
+        papers = self.data.get("fading_papers") or []
+        self.assertGreaterEqual(len(papers), 2, "API 자동 추출 종이 2편 이상 필요")
+        p0 = papers[0]
+        self.assertEqual(p0["slug"], "food-energy-drinks-best-caffeine-content")
+        self.assertEqual(len(p0["items"]), 5)
+        self.assertTrue(any(it["mg"] == 0 for it in p0["items"]))
+        self.assertTrue(any(it["mg"] >= 60 for it in p0["items"]))
+
+        idx_html = (SITE / "index.html").read_text(encoding="utf-8")
+        # Visible main sections (before collapsed evidence-details) must contain direct GenRank /q/ links
+        before_details = idx_html.split("evidence-details")[0]
+        q_links = re.findall(r"https://www\.genrank\.com/ko-kr/q/[a-z0-9-]+", before_details)
+        self.assertGreaterEqual(len(q_links), 8, f"메인 화면 보이는 구역의 GenRank 질문 링크 부족: {len(q_links)}")
+
     def test_static_seo_pages_and_lightweight_assets(self):
         for fname in (
             "index.html", "data.json", "calc.js", "vessels.js", "stage.js", "app.js", "style.css",
@@ -99,14 +116,21 @@ class TestCaffeineBuild(unittest.TestCase):
 
         for q in self.data["questions"]:
             p = SITE / "q" / q["slug"] / "index.html"
+            og_p = SITE / "q" / q["slug"] / "og.png"
             self.assertTrue(p.exists(), f"질문 페이지 누락: {p}")
-            self.assertIn(q["genrank_url"], p.read_text(encoding="utf-8"))
+            self.assertTrue(og_p.exists(), f"질문별 고유 OG 이미지 누락: {og_p}")
+            html_txt = p.read_text(encoding="utf-8")
+            self.assertIn(q["genrank_url"], html_txt)
+            self.assertIn(f"q/{q['slug']}/og.png", html_txt)
         for d in self.data["drinks"]:
             p = SITE / "drink" / d["id"] / "index.html"
+            og_p = SITE / "drink" / d["id"] / "og.png"
             self.assertTrue(p.exists(), f"품목 페이지 누락: {p}")
+            self.assertTrue(og_p.exists(), f"품목별 고유 OG 이미지 누락: {og_p}")
             html_txt = p.read_text(encoding="utf-8")
             self.assertIn(d["genrank_url"], html_txt)
             self.assertIn(d["caffeine_display"], html_txt)
+            self.assertIn(f"drink/{d['id']}/og.png", html_txt)
 
     def test_no_api_key_leakage_dev_paths_or_removed_claims(self):
         secret_pat = re.compile(r"(grk_[a-f0-9]{20,}|vck_[A-Za-z0-9]{20,})")

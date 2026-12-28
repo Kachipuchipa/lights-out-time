@@ -60,22 +60,57 @@ def main():
                 launch_kw["executable_path"] = str(exe_cands[-1])
             browser = p.chromium.launch(**launch_kw)
 
-            # 1. Desktop 1280x800
+            # 1. Desktop 1280x800 — Clean landing with Fading AI Answer Paper + Unobstructed Bedroom
             ctx = browser.new_context(viewport={"width": 1280, "height": 800})
             page = ctx.new_page()
             page.on("pageerror", lambda e: errors.append(f"desktop pageerror: {e}"))
             page.on("console", lambda m: errors.append(f"desktop console.{m.type}: {m.text}") if m.type == "error" else None)
+
+            # First verify default landing '/' (intro sweep finishes in ~1s -> clear '불 못 끔', 4 faded + 1 surviving 0mg)
+            page.goto(f"{base}/", wait_until="networkidle")
+            page.wait_for_selector(".paper-row")
+            page.wait_for_timeout(1300)
+            check_layout(page, "desktop-landing")
+            assert page.locator(".paper-row").count() == 5, "첫 종이 5개 품목 누락"
+            assert page.locator(".paper-row.is-faded").count() >= 4, "지워진 음료 4개 미만"
+            assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "첫 답은 분명한 '불 못 끔'이어야 함"
+            assert page.locator("#sip-control-box").is_visible(), "소등 남김선 막대 미표시"
+            visible_q_links = page.evaluate(
+                """() => Array.from(document.querySelectorAll('a[href*="genrank.com/ko-kr/q/"]'))
+                    .filter(a => a.getBoundingClientRect().width > 0 && a.getBoundingClientRect().height > 0).length"""
+            )
+            assert visible_q_links >= 12, f"보이는 GenRank 질문 링크 부족: {visible_q_links}"
+            page.screenshot(path=str(SHOTS / "desktop-home.png"), full_page=False)
+
+            # Drag interactive sip-cutoff slider down to 40% -> bedroom lamp clicks OFF without swapping drink!
+            page.evaluate(
+                """() => {
+                    const el = document.getElementById('sip-range');
+                    el.value = '40';
+                    el.dispatchEvent(new Event('input', { bubbles: true }));
+                }"""
+            )
+            page.wait_for_timeout(450)
+            assert "소등 가능" in page.locator("#stage-status-pill").inner_text(), "남김선 드래그 소등 실패"
+
+            # Click surviving 0mg drink ('광동 비타500') -> stays OFF cleanly; switch to Paper 2/2
+            page.locator(".paper-row.is-safe").first.click()
+            page.wait_for_timeout(300)
+            assert "소등 가능" in page.locator("#stage-status-pill").inner_text()
+            page.locator("#btn-next-paper").click()
+            page.wait_for_timeout(250)
+            assert page.locator(".paper-row").count() == 3, "둘째 종이(네이버 브리핑 3개) 전환 실패"
+
+            # Explicit afternoon URL (?at=960&bed=1410) -> Mega Coffee 83mg + Braun bedside clock step-by-step
             page.goto(f"{base}/?at=960&bed=1410", wait_until="networkidle")
             page.wait_for_selector(".drink-card")
             page.wait_for_timeout(350)
             check_layout(page, "desktop-1280")
 
-            # Verify 47 items, 6-item ticker, and initial Mega Coffee radial lit state
+            # Verify 47 items & initial Mega Coffee radial lit state at 16:00
             assert page.locator(".drink-card").count() == 47, "47종 카드 누락"
-            assert page.locator('.ticker-track .ticker-item:not([aria-hidden="true"])').count() == 6, "6건 티커 불일치"
-            assert "메가MGC커피" in page.locator("#stage-drink-name").inner_text(), "초기 선택 메가커피 불일치"
+            assert "메가MGC커피" in page.locator("#stage-drink-name").inner_text(), "16:00 초기 선택 메가커피 불일치"
             assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "초기 상태 불 못 끔 불일치"
-            page.screenshot(path=str(SHOTS / "desktop-home.png"), full_page=False)
 
             # Interactive Braun bedside clock inside bedroom canvas: tap +1h step-by-step
             # Must NEVER swap drink AND must keep 0px shift on all 3 stage buttons!
@@ -128,11 +163,11 @@ def main():
             page.wait_for_timeout(350)
             assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "취침 시각 복귀 실패"
 
-            # Optional 1-tap AI Recommendation Simulation inside Calculator Status Strip
+            # Optional 1-tap AI Recommendation Simulation inside Calculator Status Strip (4 verified items -> 92mg)
             page.locator("#btn-ai-sim-toggle").click()
             page.wait_for_timeout(500)
             assert page.locator("#tray-count").inner_text() == "4", "AI 추천 조합 4건 합산 실패"
-            assert "115mg" in page.locator("#my-status-strip").inner_text()
+            assert "92mg" in page.locator("#my-status-strip").inner_text()
             page.locator("#stage-shell").scroll_into_view_if_needed()
             page.wait_for_timeout(300)
             page.screenshot(path=str(SHOTS / "desktop-dawn.png"), full_page=False)
@@ -198,7 +233,9 @@ def main():
             shelf_disp = page.evaluate("() => getComputedStyle(document.querySelector('.cooler-row')).display")
             assert shelf_disp == "flex", f"모바일 가로 선반 미적용: {shelf_disp}"
 
-            # Item 15: Vertical touch scroll over range slider must NOT change bedtime
+            # Open settings drawer on mobile, then verify Item 15 vertical touch scroll guard on bed-range
+            page.locator("#profile-summary").click()
+            page.wait_for_timeout(150)
             bed_after_scroll = page.evaluate(
                 """() => {
                     const el = document.getElementById('bed-range');

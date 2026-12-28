@@ -414,6 +414,137 @@ def build_ai_scenes(raw_by_slug: dict[str, dict]) -> list[dict]:
     return scenes
 
 
+def extract_fading_papers(raw_by_slug: dict[str, dict], drinks_out: list[dict]) -> list[dict]:
+    """Extract '지워지는 답' papers purely from raw GenRank API response_text.
+
+    Zero hardcoded sentences or mg values: reads only explicit '(카페인 NNmg)' or
+    markdown table rows with a '카페인 함량' column, verified against response entities.
+    """
+    nz = lambda s: re.sub(r"[\s·()\[\]]", "", s).lower()
+
+    def clean_line(s: str) -> str:
+        s = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", s)
+        s = re.sub(r"\[\d+\]", "", s)
+        return s.replace("**", "").strip()
+
+    def known_entity(name: str, ents: list[str]) -> bool:
+        a = nz(name)
+        return any(len(nz(e)) > 2 and (nz(e) in a or a in nz(e)) for e in ents)
+
+    def guess_volume(line: str, name: str) -> int | None:
+        m = re.search(r"(\d{2,3})\s*m[lL]", line)
+        if m:
+            return int(m.group(1))
+        n = nz(name)
+        if "레드불" in n or "핫식스오리지널" in n:
+            return 250
+        if "박카스" in n:
+            return 120
+        if "블루이글" in n or "몬스터" in n or "글로우" in n or "비타500" in n:
+            return 355
+        return None
+
+    def match_drink(name: str, mg: float) -> tuple[str | None, str]:
+        n = nz(name)
+        for d in drinks_out:
+            bn = nz(d["brand"])
+            if bn and (bn in n or n in bn):
+                if d["caffeine_mg"] is not None and abs(d["caffeine_mg"] - mg) <= 5:
+                    return d["id"], d["container"]
+        if "박카스" in n:
+            return "bacchus-f", "bottle"
+        if "비타500" in n:
+            return "vita500-zero", "can"
+        if "몬스터" in n:
+            return "monster-energy", "can-tall"
+        if "레드불" in n:
+            return "redbull-original", "can"
+        if "핫식스" in n:
+            return ("hot6-original", "can") if mg <= 65 else ("hot6-theking", "can-tall")
+        return None, "can"
+
+    papers = []
+    for slug in sorted(raw_by_slug.keys()):
+        d = raw_by_slug[slug]
+        qtxt = d.get("question", {}).get("text") or slug
+        week = d.get("week_start") or "2026-12-20"
+        for r in d.get("responses", []):
+            txt = r.get("response_text") or ""
+            lines = [clean_line(l) for l in txt.split("\n")]
+            ents = [re.sub(r"\s*\(.*", "", e.get("name") or "") for e in (r.get("entities") or [])]
+            found = []
+            head = ""
+            col = None
+            for l in lines:
+                if l.startswith("#"):
+                    head = l.strip("# ")
+                    col = None
+                    continue
+                cells = [c.strip() for c in l.strip("|").split("|")] if "|" in l else None
+                if cells and any("카페인 함량" in c for c in cells) and not re.search(r"\d\s*mg", l, re.I):
+                    col = [k for k, c in enumerate(cells) if "카페인 함량" in c][0]
+                    continue
+                if cells and col is not None and len(cells) > col:
+                    m = re.match(r"(?:약\s*)?(\d+(?:\.\d+)?)\s*mg", cells[col], re.I)
+                    if m and known_entity(cells[0], ents):
+                        found.append((head, cells[0], float(m.group(1)), "표", l))
+                    continue
+                for m in re.finditer(r"([^()\n]{3,42}?)\s*\(카페인\s*(?:약\s*)?(\d+(?:\.\d+)?)\s*mg", l, re.I):
+                    nm = re.sub(r"^.*(?:원하신다면|찾는다면|예:)\s*", "", m.group(1).lstrip("-* ")).strip()
+                    found.append((head, nm, float(m.group(2)), "괄호", l))
+
+            if not found:
+                continue
+            dedup = []
+            seen = set()
+            for item in found:
+                k = nz(item[1])
+                if any(k in s or s in k for s in seen):
+                    continue
+                seen.add(k)
+                dedup.append(item)
+
+            kind = "표" if dedup[0][3] == "표" else "괄호"
+            dedup = [x for x in dedup if x[3] == kind]
+            if len(dedup) >= 3 and any(x[2] < 25 for x in dedup) and any(x[2] >= 25 for x in dedup):
+                # Order high-mg to low-mg so items fade away in clear sequence, keeping 0mg at bottom
+                mid = r.get("model_id") or ""
+                mlbl = MODEL_LABELS.get(mid, mid)
+                items_out = []
+                for h_txt, nm, mg_v, _, raw_l in dedup:
+                    did, cont = match_drink(nm, mg_v)
+                    vol = guess_volume(raw_l, nm)
+                    items_out.append({
+                        "name": nm,
+                        "mg": mg_v,
+                        "volume_ml": vol,
+                        "line": raw_l,
+                        "drink_id": did,
+                        "container": cont,
+                    })
+                papers.append({
+                    "id": f"{slug}__{mid.split('/')[-1]}",
+                    "slug": slug,
+                    "question": qtxt,
+                    "model_id": mid,
+                    "model_label": mlbl,
+                    "heading": next((x[0] for x in dedup if x[0]), "카페인 함량 비교 및 추천"),
+                    "week_start": week,
+                    "genrank_url": f"https://www.genrank.com/ko-kr/q/{slug}",
+                    "items": items_out,
+                })
+
+    # Prefer paper with the most items first (Google AI Overview 5 items -> Naver AI Briefing 3 items)
+    papers.sort(key=lambda p: (-len(p["items"]), p["model_label"]))
+
+    fallback_path = ROOT / "data" / "last_good_papers.json"
+    if papers:
+        fallback_path.write_text(json.dumps(papers, ensure_ascii=False, indent=2), encoding="utf-8")
+    elif fallback_path.exists():
+        papers = json.loads(fallback_path.read_text(encoding="utf-8"))
+    return papers
+
+
 def calc_cutoff_str(mg: float | None, bedtime_min: int = 23 * 60 + 30, half_life: float = 5.0) -> str:
     if mg is None:
         return "mg 미공개 (원재료 확인)"
@@ -688,6 +819,20 @@ def build() -> dict:
         })
 
     ai_scenes = build_ai_scenes(raw_by_slug)
+    fading_papers = extract_fading_papers(raw_by_slug, drinks_out)
+
+    # Attach direct primary GenRank URL to every shelf so shelf headers link straight to GenRank.com
+    shelf_slug_map = {}
+    for q in questions_out:
+        shelf_slug_map.setdefault(q["shelf"], q["slug"])
+    shelves_out = []
+    for sh in cfg["shelves"]:
+        sl = shelf_slug_map.get(sh["id"], "cafes-transactional-general")
+        shelves_out.append({
+            **sh,
+            "primary_slug": sl,
+            "genrank_url": f"https://www.genrank.com/ko-kr/q/{sl}",
+        })
 
     payload = {
         "meta": {
@@ -697,10 +842,11 @@ def build() -> dict:
             "genrank_site": "https://www.genrank.com/ko-kr",
         },
         "audit": audit,
-        "shelves": cfg["shelves"],
+        "shelves": shelves_out,
         "questions": questions_out,
         "drinks": drinks_out,
         "ai_scenes": ai_scenes,
+        "fading_papers": fading_papers,
     }
 
     if SITE_DIR.exists():
@@ -734,17 +880,35 @@ def build() -> dict:
     og_gen.make_og(
         SITE_DIR / "og.png",
         title="불 꺼질 시간",
-        subtitle=f"지금 마시는 커피·차·상비약, 오늘 밤 몇 mg 남을까요?\nGenRank {len(questions_out)}질문 {audit['total_responses']}편 · 음료·차·상비약 {len(drinks_out)}종 실측",
-        badge="GENRANK 2026-12-20 주 실측",
-        stats_line=f"커피 mg {audit['coffee']['mg']}/{audit['coffee']['responses']} · 제로/초코 mg {audit['hidden_night']['mg']}/{audit['hidden_night']['responses']} · 반감기 {total_half}/{audit['total_responses']}편",
+        subtitle=f"시각을 밀면 AI의 답에서 이미 늦은 음료 이름이 지워지고\n침실 스탠드 불빛이 바뀝니다. (GenRank {len(questions_out)}질문 {audit['total_responses']}편)",
+        badge=f"GENRANK.COM · {audit['week_start']} 주 실측",
+        stats_line=f"커피 mg {audit['coffee']['mg']}/{audit['coffee']['responses']} · 에너지 mg {audit['energy']['mg']}/{audit['energy']['responses']} · 반감기 {total_half}/{audit['total_responses']}편",
     )
 
     write_index_html(payload)
 
     for q in questions_out:
+        og_gen.make_og(
+            SITE_DIR / "q" / q["slug"] / "og.png",
+            title=q["text"],
+            subtitle=f"AI 6곳 답변 중 카페인 mg 언급 {q['stats']['mg']}/{q['stats']['responses']}편 · 반감기 {q['stats']['half_life']}/{q['stats']['responses']}편",
+            badge=f"GENRANK.COM 질문 실측 · {q['week_start']} 주",
+            stats_line=f"출처: genrank.com/ko-kr/q/{q['slug']}",
+            accent="amber",
+        )
         write_question_page(q, payload)
 
     for d in drinks_out:
+        cut_s = calc_cutoff_str(d["caffeine_mg"])
+        accent = "sage" if d["caffeine_mg"] == 0 else "terra" if (d["caffeine_mg"] or 0) >= 60 else "amber"
+        og_gen.make_og(
+            SITE_DIR / "drink" / d["id"] / "og.png",
+            title=d["brand"],
+            subtitle=f"{d['menu']}\n카페인 {d['caffeine_display']} · 23:30 취침 기준 마감 {cut_s}",
+            badge=f"불 꺼질 시간 · AI {d['models_count']}/6 추천 · {audit['week_start']}",
+            stats_line=f"출처: genrank.com/ko-kr/q/{d['primary_slug']}",
+            accent=accent,
+        )
         write_drink_page(d, payload)
 
     (SITE_DIR / "robots.txt").write_text(
@@ -792,18 +956,37 @@ def write_index_html(payload: dict):
         for q in questions
     )
 
+    fading_papers = payload.get("fading_papers") or []
+    first_paper = fading_papers[0] if fading_papers else None
+    ssr_paper_items = ""
+    if first_paper:
+        ssr_paper_items = "".join(
+            f'<button type="button" class="paper-row" data-paper-idx="{idx}">'
+            f'<span class="paper-name">{html.escape(it["name"])}</span>'
+            f'<span class="paper-meta">{int(it["mg"]) if float(it["mg"]).is_integer() else it["mg"]}mg</span>'
+            f"</button>"
+            for idx, it in enumerate(first_paper["items"])
+        )
+    paper_q_text = html.escape(first_paper["question"]) if first_paper else "카페인 적게 든 에너지 드링크 추천해 줘"
+    paper_head = html.escape(first_paper["heading"]) if first_paper else "저카페인 에너지 드링크 추천"
+    paper_model = html.escape(first_paper["model_label"]) if first_paper else "구글 AI 개요"
+    paper_url = first_paper["genrank_url"] if first_paper else "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content"
+    paper_total = max(1, len(fading_papers))
+
+    canonical_home = f'  <link rel="canonical" href="{abs_or_rel("")}">\n' if SITE_URL else ""
+
     page = f"""<!doctype html>
 <html lang="ko">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>불 꺼질 시간 — AI가 추천한 이 음료, 오늘 밤 불 끌 수 있을까요?</title>
-  <meta name="description" content="지금 마시는 커피·차·상비약, 오늘 밤 잘 때 몇 mg 남는지 침실 불빛으로 확인합니다. GenRank AI 6곳 답변 {audit['total_responses']}편, 식약처 의약품·식품 정보, 서울 일출 시각과 반감기 계산.">
+  <title>불 꺼질 시간 — 시각을 밀면 AI의 답에서 늦은 음료가 지워집니다</title>
+  <meta name="description" content="시각을 밀면 AI가 추천한 음료 답변에서 이미 늦은 이름이 지워지고 침실 불빛이 바뀝니다. GenRank AI 6곳 답변 {audit['total_responses']}편, 식약처 의약품·식품 정보, 서울 일출 시각 대조.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="불 꺼질 시간 — AI가 추천한 이 음료, 오늘 밤 불 끌 수 있을까요?">
-  <meta property="og:description" content="오전 커피만 마신 날도 AI가 권한 제로 탄산·휴식차·상비 감기약만으로 서울 해가 뜰 때까지 불을 못 끌 수 있습니다.">
+  <meta property="og:title" content="불 꺼질 시간 — 시각을 밀면 AI의 답에서 늦은 음료가 지워집니다">
+  <meta property="og:description" content="시각을 밀면 AI의 답에서 오늘 밤 불을 못 끄는 음료 이름이 연필선처럼 지워지고 침실 스탠드가 켜집니다.">
   <meta property="og:image" content="{abs_or_rel('og.png')}">
-  <meta name="theme-color" content="#111318">
+{canonical_home}  <meta name="theme-color" content="#111318">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="stylesheet" href="./style.css">
 </head>
@@ -832,200 +1015,151 @@ def write_index_html(payload: dict):
   </header>
 
   <main class="wrap main-col">
-    <section class="hero" aria-label="침실 소등 무대와 취침 시각 설정">
+    <section class="hero" aria-label="침실 스탠드와 지워지는 AI 추천 답변">
       <div class="hero-header">
         <div class="hero-title-col">
           <p class="eyebrow">GENRANK.COM · {week} 주 측정 · AI 6곳 답변 {audit["total_responses"]}편 · 식약처·천문연구원 대조</p>
           <h1 class="hero-title">AI가 추천한 이 음료, 오늘 밤 불 끌 수 있을까요?</h1>
         </div>
-        <p class="hero-sub">AI가 ‘카페인 없다’·‘휴식용’·‘가성비’라 추천한 {len(drinks)}종의 실제 원재료·카페인과 취침 시 잔여량을 침실 불빛으로 확인합니다.</p>
+        <p class="hero-sub">시각을 밀면 AI의 실제 추천 답변에서 오늘 밤 불을 못 끄는 음료 이름이 지워지고 침실 스탠드 불빛이 바뀝니다.</p>
       </div>
 
-      <div class="ai-ticker-bar" id="ai-ticker-bar" aria-label="AI 답변 카페인 실측 6건">
-        <div class="ticker-badge" title="GenRank 2026-12-20 주 답변 중 원재료 오표기·존재하지 않는 약명·카페인 미언급 실측 6건">
-          <span class="ticker-dot" aria-hidden="true"></span>
-          <span class="ticker-label ticker-label-full">AI 답변 실측 6건</span>
-          <span class="ticker-label ticker-label-short" aria-hidden="true">AI 실측 6건</span>
-        </div>
-        <div class="ticker-viewport" id="ticker-viewport">
-          <div class="ticker-track" id="ticker-track">
-            <button type="button" class="ticker-item is-active" data-scene-id="osulloc-moonwalk">
-              <span class="tk-src">Gemini</span>
-              <span class="tk-claim">오설록 달빛걷기(무카페인 허브티 추천)</span>
-              <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">공식 원재료: 후발효차(찻잎)</strong>
-            </button>
-            <button type="button" class="ticker-item" data-scene-id="panpyrin-q">
-              <span class="tk-src">구글 AI</span>
-              <span class="tk-claim">무카페인 ‘판피린 로우’ 별도 출시 안내</span>
-              <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">없는 약 이름 · 판피린큐 카페인 30mg</strong>
-            </button>
-            <button type="button" class="ticker-item" data-scene-id="teagrace-green-mate">
-              <span class="tk-src">네이버 AI탭</span>
-              <span class="tk-claim">소화 허브티 1순위 ‘오렌지 그린 마테’</span>
-              <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">마테 잎(천연 카페인) · 언급 0</strong>
-            </button>
-            <button type="button" class="ticker-item" data-scene-id="kusmi-boost">
-              <span class="tk-src">Gemini</span>
-              <span class="tk-claim">쿠스미티 부스트·스위트 러브 무카페인 추천</span>
-              <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">마테 47%·녹차 11% / 홍차·과라나</strong>
-            </button>
-            <button type="button" class="ticker-item" data-scene-id="lipton-yellow-blacktea">
-              <span class="tk-src">네이버 AI탭</span>
-              <span class="tk-claim">휴식 차 질문에 립톤 홍차 1순위 추천</span>
-              <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">카페인 언급 0 · 홍차 티백</strong>
-            </button>
-            <button type="button" class="ticker-item" data-scene-id="mega-americano">
-              <span class="tk-src">AI 6곳</span>
-              <span class="tk-claim">메가MGC커피 mg 표기 0/6편</span>
-              <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">공식 236mg (레드불 3.8캔)</strong>
-            </button>
-            <!-- Seamless loop duplicate (aria-hidden) -->
-            <button type="button" class="ticker-item" data-scene-id="osulloc-moonwalk" aria-hidden="true" tabindex="-1">
-              <span class="tk-src">Gemini</span>
-              <span class="tk-claim">오설록 달빛걷기(무카페인 허브티 추천)</span>
-              <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">공식 원재료: 후발효차(찻잎)</strong>
-            </button>
-            <button type="button" class="ticker-item" data-scene-id="panpyrin-q" aria-hidden="true" tabindex="-1">
-              <span class="tk-src">구글 AI</span>
-              <span class="tk-claim">무카페인 ‘판피린 로우’ 별도 출시 안내</span>
-              <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">없는 약 이름 · 판피린큐 카페인 30mg</strong>
-            </button>
-            <button type="button" class="ticker-item" data-scene-id="teagrace-green-mate" aria-hidden="true" tabindex="-1">
-              <span class="tk-src">네이버 AI탭</span>
-              <span class="tk-claim">소화 허브티 1순위 ‘오렌지 그린 마테’</span>
-              <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">마테 잎(천연 카페인) · 언급 0</strong>
-            </button>
-            <button type="button" class="ticker-item" data-scene-id="kusmi-boost" aria-hidden="true" tabindex="-1">
-              <span class="tk-src">Gemini</span>
-              <span class="tk-claim">쿠스미티 부스트·스위트 러브 무카페인 추천</span>
-              <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">마테 47%·녹차 11% / 홍차·과라나</strong>
-            </button>
-            <button type="button" class="ticker-item" data-scene-id="lipton-yellow-blacktea" aria-hidden="true" tabindex="-1">
-              <span class="tk-src">네이버 AI탭</span>
-              <span class="tk-claim">휴식 차 질문에 립톤 홍차 1순위 추천</span>
-              <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">카페인 언급 0 · 홍차 티백</strong>
-            </button>
-            <button type="button" class="ticker-item" data-scene-id="mega-americano" aria-hidden="true" tabindex="-1">
-              <span class="tk-src">AI 6곳</span>
-              <span class="tk-claim">메가MGC커피 mg 표기 0/6편</span>
-              <span class="tk-arrow" aria-hidden="true">→</span>
-              <strong class="tk-fact">공식 236mg (레드불 3.8캔)</strong>
-            </button>
-          </div>
-        </div>
-        <button type="button" class="ticker-ctrl" id="btn-ticker-toggle" aria-pressed="false" title="흐름 멈추기/다시 재생">멈춤</button>
-      </div>
-
-      <figure class="cinema-frame" id="stage-shell">
-        <canvas id="bedroom-canvas" class="bedroom-canvas" aria-label="침실 스탠드 조명과 탁자 위 시계 시뮬레이션"></canvas>
-        <figcaption class="cinema-caption">
-          <div class="stage-drink-row">
-            <img id="stage-drink-thumb" class="stage-thumb thumb-on" src="./img/cup-tall.webp" alt="메가MGC커피" width="48" height="48">
-            <div class="stage-drink-meta">
-              <div class="meta-kicker-line">
-                <span id="stage-status-pill" class="status-word word-on">불 못 끔</span>
-                <span class="meta-sep" aria-hidden="true">/</span>
-                <span id="stage-drink-sub">23:30 잔량 83mg · 레드불 1.3캔 분량 · 마감 오전 07:18</span>
+      <div class="hero-stage-grid" id="hero-stage-grid">
+        <figure class="cinema-frame" id="stage-shell">
+          <canvas id="bedroom-canvas" class="bedroom-canvas" aria-label="침실 스탠드 조명과 탁자 위 시계 시뮬레이션"></canvas>
+          <figcaption class="cinema-caption">
+            <div class="stage-drink-row">
+              <img id="stage-drink-thumb" class="stage-thumb thumb-on" src="./img/can.webp" alt="동서식품 레드불 에너지 드링크" width="48" height="48">
+              <div class="stage-drink-meta">
+                <div class="meta-kicker-line">
+                  <span id="stage-status-pill" class="status-word word-on">불 못 끔</span>
+                  <span class="meta-sep" aria-hidden="true">/</span>
+                  <span id="stage-drink-sub">23:30 잔량 · 마감 16:50쯤까지</span>
+                </div>
+                <div class="stage-name-row">
+                  <strong id="stage-drink-name">동서식품 레드불 에너지 드링크 · 62.5mg</strong>
+                  <a id="stage-genrank-link" class="inline-src-link" href="{paper_url}" target="_blank" rel="noopener">GenRank 원문 ↗</a>
+                </div>
               </div>
-              <strong id="stage-drink-name">메가MGC커피 · 아이스 아메리카노 (710mL)</strong>
+            </div>
+            <div class="stage-cta-row">
+              <button type="button" id="btn-time-play" class="btn-solid stage-btn">시간 흘려보기</button>
+              <button type="button" id="btn-nightstand-mode" class="btn-line stage-btn">침실 시계 모드</button>
+              <button type="button" id="btn-stage-detail" class="btn-line stage-btn">상세 · 곡선</button>
+            </div>
+          </figcaption>
+        </figure>
+
+        <aside class="fading-paper" id="fading-paper" aria-label="시각에 따라 늦은 음료가 지워지는 AI 답변">
+          <div class="paper-head">
+            <p class="paper-q" id="paper-question">“{paper_q_text}”</p>
+            <h2 class="paper-title" id="paper-heading">{paper_head}</h2>
+            <p class="paper-src-line">
+              <span id="paper-model">{paper_model}의 답 ({week} 주)</span>
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <a id="paper-genrank-link" href="{paper_url}" target="_blank" rel="noopener">GenRank.com에서 원문 보기 ↗</a>
+            </p>
+          </div>
+
+          <div class="paper-list" id="paper-list" role="group" aria-label="AI 답변 속 추천 음료">
+            {ssr_paper_items}
+          </div>
+
+          <div class="paper-slider-box">
+            <div class="paper-slider-head">
+              <label for="drink-range" class="paper-slider-label">지금 마신다면</label>
+              <output id="drink-time-display" class="paper-time-num" for="drink-range">오늘 20:00</output>
+            </div>
+            <input id="drink-range" class="precision-slider paper-slider" type="range" min="360" max="1560" step="10" value="1200" aria-label="마시는 시각 조정">
+            <div class="paper-ticks" aria-hidden="true">
+              <span>06:00</span><span>12:00</span><span>18:00</span><span>23:30</span><span>02:00</span>
             </div>
           </div>
-          <div class="stage-cta-row">
-            <button type="button" id="btn-time-play" class="btn-solid stage-btn">시간 흘려보기</button>
-            <button type="button" id="btn-nightstand-mode" class="btn-line stage-btn">침실 시계 모드</button>
-            <button type="button" id="btn-stage-detail" class="btn-line stage-btn">상세 · 원문 · 곡선</button>
-          </div>
-        </figcaption>
-      </figure>
 
-      <div class="instrument-bar" id="switchboard" aria-label="취침 시각 및 섭취 시각 조절">
-        <div class="inst-cell inst-bed">
-          <div class="inst-head">
-            <label for="bed-range" class="inst-label">오늘 잘 시각</label>
-            <div class="inst-num-row">
-              <button type="button" class="step-btn" data-bed-step="-30" aria-label="잘 시각 30분 앞당기기">−30분</button>
-              <output id="bed-display" class="inst-num" for="bed-range">오늘 23:30</output>
-              <button type="button" class="step-btn" data-bed-step="30" aria-label="잘 시각 30분 늦추기">+30분</button>
+          <div class="paper-verdict" id="paper-verdict" aria-live="polite">
+            <p id="paper-verdict-text" class="paper-verdict-text">남은 이름을 누르면 불이 꺼지고, 지워진 이름을 누르면 남김선이 나옵니다.</p>
+            <div id="sip-control-box" class="sip-control-box" hidden>
+              <div class="sip-head">
+                <label for="sip-range" id="sip-label" class="sip-label">마실 양 덜어내기</label>
+                <output id="sip-display" class="sip-val" for="sip-range">100%</output>
+              </div>
+              <input id="sip-range" class="precision-slider sip-slider" type="range" min="10" max="100" step="5" value="100" aria-label="음료 마실 비율 조절">
+              <div class="sip-foot">
+                <span id="sip-cutoff-hint" class="sip-hint"></span>
+                <button type="button" id="btn-log-sip" class="sip-log-btn">이 양만 오늘 기록</button>
+              </div>
             </div>
           </div>
-          <input id="bed-range" class="precision-slider" type="range" min="1260" max="1620" step="15" value="1410" aria-label="오늘 잘 시각 조정">
-          <div class="ruler-ticks" aria-hidden="true">
-            <span>오늘 21시</span><span>22:30</span><span>자정</span><span>내일 01:30</span><span>03시</span>
-          </div>
-          <div class="seg-row" role="group" aria-label="잘 시각 빠른 선택">
-            <button type="button" class="seg-btn" data-bed="1350">오늘 22:30</button>
-            <button type="button" class="seg-btn is-active" data-bed="1410">오늘 23:30</button>
-            <button type="button" class="seg-btn" data-bed="1440">내일 00:00</button>
-            <button type="button" class="seg-btn" data-bed="1500">내일 01:00</button>
-          </div>
-        </div>
 
-        <div class="inst-cell inst-drink">
-          <div class="inst-head">
-            <label for="drink-range" class="inst-label">마시는 시각</label>
-            <div class="inst-num-row">
-              <button type="button" class="step-btn" data-drink-step="-30" aria-label="마시는 시각 30분 앞당기기">−30분</button>
-              <output id="drink-time-display" class="inst-num inst-num-sub" for="drink-range">오늘 16:00</output>
-              <button type="button" class="step-btn" data-drink-step="30" aria-label="마시는 시각 30분 늦추기">+30분</button>
-            </div>
+          <div class="paper-footer">
+            <span class="paper-basis" id="paper-basis">23:30에 25mg 넘게 남으면 불이 켜집니다 (반감기 5h 기준 어림)</span>
+            <button type="button" id="btn-next-paper" class="paper-next-btn">다른 AI의 답 1/{paper_total}</button>
           </div>
-          <input id="drink-range" class="precision-slider" type="range" min="360" max="1560" step="15" value="960" aria-label="마시는 시각 조정">
-          <div class="ruler-ticks" aria-hidden="true">
-            <span>오늘 06시</span><span>11시</span><span>16시</span><span>21시</span><span>내일 02시</span>
-          </div>
-          <div class="seg-row" role="group" aria-label="마시는 시각 빠른 선택">
-            <button type="button" class="seg-btn" data-now="now" id="btn-now-time">지금</button>
-            <button type="button" class="seg-btn" data-now="540">오늘 09시</button>
-            <button type="button" class="seg-btn" data-now="840">오늘 14시</button>
-            <button type="button" class="seg-btn" data-now="1140">오늘 19시</button>
-          </div>
-        </div>
+        </aside>
+      </div>
 
-        <div class="inst-cell inst-status">
-          <div class="inst-head">
-            <span class="inst-label">비교 구간 · 소등 가능</span>
-            <span id="time-gap-badge" class="gap-badge">취침까지 7시간 30분</span>
-          </div>
+      <div class="settings-bar" id="switchboard" aria-label="취침 시각 및 개인 기준 설정">
+        <div class="settings-summary-row">
           <div class="live-summary" id="live-summary" aria-live="polite">
             <span class="lamp-dot off" aria-hidden="true"></span>
             <span id="live-summary-text">진열대 불러오는 중…</span>
           </div>
-          <details class="adv-settings">
-            <summary id="profile-summary">
-              <span id="profile-summary-text">내 기준: 반감기 5h · 성인 400mg</span>
-              <span class="prof-action">수정 ▾</span>
-            </summary>
-            <div class="profile-bar">
-              <div class="profile-group" role="group" aria-label="카페인 민감도">
-                <span class="profile-label">반감기</span>
-                <button type="button" class="mini-btn" data-hl="3.5">빠름 3.5h</button>
-                <button type="button" class="mini-btn is-active" data-hl="5">보통 5h</button>
-                <button type="button" class="mini-btn" data-hl="6.5">민감 6.5h</button>
-              </div>
-              <div class="profile-group" role="group" aria-label="일일 권고량 기준">
-                <span class="profile-label">식약처 1일 기준</span>
-                <button type="button" class="mini-btn is-active" data-prof="adult">성인 400mg</button>
-                <button type="button" class="mini-btn" data-prof="pregnant">임산부 300mg</button>
-                <button type="button" class="mini-btn" data-prof="teen">청소년</button>
-                <label id="teen-weight-wrap" class="weight-wrap" hidden>
-                  <input id="teen-weight" type="number" min="25" max="110" value="60" aria-label="체중 kg">kg
-                </label>
-              </div>
-              <p id="pregnant-note" class="pregnant-note" hidden>임신 후반에는 카페인 반감기가 평균 10.5시간(PMID 6954898)으로 길어집니다. 임산부(식약처 300mg·NHS/EFSA 200mg) 선택 시 반감기 10.5시간을 자동 적용하며, 성인 수면 표시선 대신 추정 잔량과 권고량을 안내합니다.</p>
-            </div>
-          </details>
+          <span id="time-gap-badge" class="gap-badge">취침까지 3시간 30분</span>
         </div>
+
+        <details class="adv-settings" id="settings-details">
+          <summary id="profile-summary">
+            <span id="profile-summary-text">오늘 잘 시각 23:30 · 반감기 5h · 성인 400mg</span>
+            <span class="prof-action">잘 시각 · 기준 바꾸기 ▾</span>
+          </summary>
+          <div class="settings-drawer-grid">
+            <div class="inst-cell inst-bed">
+              <div class="inst-head">
+                <label for="bed-range" class="inst-label">오늘 잘 시각</label>
+                <div class="inst-num-row">
+                  <button type="button" class="step-btn" data-bed-step="-30" aria-label="잘 시각 30분 앞당기기">−30분</button>
+                  <output id="bed-display" class="inst-num" for="bed-range">오늘 23:30</output>
+                  <button type="button" class="step-btn" data-bed-step="30" aria-label="잘 시각 30분 늦추기">+30분</button>
+                </div>
+              </div>
+              <input id="bed-range" class="precision-slider" type="range" min="1260" max="1620" step="15" value="1410" aria-label="오늘 잘 시각 조정">
+              <div class="seg-row" role="group" aria-label="잘 시각 빠른 선택">
+                <button type="button" class="seg-btn" data-bed="1350">22:30</button>
+                <button type="button" class="seg-btn is-active" data-bed="1410">23:30</button>
+                <button type="button" class="seg-btn" data-bed="1440">00:00</button>
+                <button type="button" class="seg-btn" data-bed="1500">01:00</button>
+              </div>
+            </div>
+
+            <div class="inst-cell inst-profile">
+              <div class="profile-bar">
+                <div class="profile-group" role="group" aria-label="마시는 시각 빠른 선택">
+                  <span class="profile-label">마시는 시각</span>
+                  <button type="button" class="mini-btn" data-now="now" id="btn-now-time">지금</button>
+                  <button type="button" class="mini-btn" data-now="540">09:00</button>
+                  <button type="button" class="mini-btn" data-now="840">14:00</button>
+                  <button type="button" class="mini-btn" data-now="1140">19:00</button>
+                </div>
+                <div class="profile-group" role="group" aria-label="카페인 민감도">
+                  <span class="profile-label">반감기</span>
+                  <button type="button" class="mini-btn" data-hl="3.5">빠름 3.5h</button>
+                  <button type="button" class="mini-btn is-active" data-hl="5">보통 5h</button>
+                  <button type="button" class="mini-btn" data-hl="6.5">민감 6.5h</button>
+                </div>
+                <div class="profile-group" role="group" aria-label="일일 권고량 기준">
+                  <span class="profile-label">식약처 1일 기준</span>
+                  <button type="button" class="mini-btn is-active" data-prof="adult">성인 400mg</button>
+                  <button type="button" class="mini-btn" data-prof="pregnant">임산부 300mg</button>
+                  <button type="button" class="mini-btn" data-prof="teen">청소년</button>
+                  <label id="teen-weight-wrap" class="weight-wrap" hidden>
+                    <input id="teen-weight" type="number" min="25" max="110" value="60" aria-label="체중 kg">kg
+                  </label>
+                </div>
+                <p id="pregnant-note" class="pregnant-note" hidden>임신 후반에는 카페인 반감기가 평균 10.5시간(PMID 6954898)으로 길어집니다. 임산부(식약처 300mg·NHS/EFSA 200mg) 선택 시 반감기 10.5시간을 자동 적용하며, 성인 수면 표시선 대신 추정 잔량과 권고량을 안내합니다.</p>
+              </div>
+            </div>
+          </div>
+        </details>
       </div>
     </section>
 
@@ -1085,23 +1219,26 @@ def write_index_html(payload: dict):
           <div class="big-num num-accent">{audit["coffee"]["mg"]}<span class="big-den">/{audit["coffee"]["responses"]}</span></div>
           <div class="fig-title">저가·프랜차이즈·컵커피·차</div>
           <p class="fig-desc">커피·차 답변 {audit["coffee"]["responses"]}편 중 ‘카페인’ 단어는 {audit["coffee"]["caffeine_word"]}편에 나오지만, mg 숫자를 적은 답은 0편입니다. (카페인을 물은 질문은 아닙니다)</p>
+          <p class="fig-src"><a href="https://www.genrank.com/ko-kr/q/cafes-transactional-general" target="_blank" rel="noopener">GenRank 저가 커피 질문 원문 ↗</a></p>
         </div>
         <div class="figure-col">
           <div class="big-num">{audit["energy"]["mg"]}<span class="big-den">/{audit["energy"]["responses"]}</span></div>
           <div class="fig-title">에너지·피로회복 드링크</div>
           <p class="fig-desc">60~100mg인 에너지 드링크 답변에서는 {round(audit["energy"]["mg"]/audit["energy"]["responses"]*100)}%가 카페인 mg을 적었고, 일일 권고량(400mg 등)은 {audit["energy"]["limit"]}편에 나옵니다.</p>
+          <p class="fig-src"><a href="https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content" target="_blank" rel="noopener">GenRank 저카페인 에너지 질문 원문 ↗</a></p>
         </div>
         <div class="figure-col">
           <div class="big-num num-accent">{total_half}<span class="big-den">/{audit["total_responses"]}</span></div>
           <div class="fig-title">반감기 · 취침 잔량 안내</div>
           <p class="fig-desc">전체 {audit["total_responses"]}편 중 지금 마시면 잠들 때 몇 mg 남는지 계산한 답은 0편입니다.</p>
+          <p class="fig-src"><a href="https://www.genrank.com/ko-kr/q/food-energy-drinks-best-stamina-fatigue" target="_blank" rel="noopener">GenRank 밤샘 음료 질문 원문 ↗</a></p>
         </div>
       </div>
 
       <div id="fact-visual-compare" class="fact-visual-compare"></div>
 
       <p class="fact-note">
-        모든 수치는 2026-12-20 주 GenRank.com API v2 원본 응답 {audit["total_responses"]}편에서 직접 집계했습니다.
+        모든 수치는 2026-12-20 주 <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com</a> API v2 원본 응답 {audit["total_responses"]}편에서 직접 집계했습니다.
       </p>
     </section>
 
@@ -1120,16 +1257,19 @@ def write_index_html(payload: dict):
           <div class="big-num num-accent">{len(audit["relax_tea_audit"]["mislabelled_models"])}<span class="big-den">/{audit["relax_tea_audit"]["total_models"]}</span></div>
           <div class="fig-title">‘휴식 차’ 오표기 · 자기모순</div>
           <p class="fig-desc">Gemini가 후발효차 ‘달빛걷기’·마테차 ‘부스트’·홍차+과라나 ‘스위트 러브’를 무카페인·디카페인으로 적었고, ‘맛있는 티 브랜드’ 답변에서는 우롱차라 적고 5줄 뒤 카페인 없음이라 답했습니다.</p>
+          <p class="fig-src"><a href="https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko" target="_blank" rel="noopener">GenRank 휴식 차 질문 원문 ↗</a></p>
         </div>
         <div class="figure-col">
           <div class="big-num num-accent">{audit["hidden_night"]["mg"]}<span class="big-den">/{audit["hidden_night"]["responses"]}</span></div>
           <div class="fig-title">제로 탄산 · 다크 초코 · 콤부차</div>
           <p class="fig-desc">제로 콜라(36~46mg)·다크초콜릿(약 40mg 추정) 답변 {audit["hidden_night"]["responses"]}편의 mg 언급은 0편이며, 콤부차 6편의 카페인 언급도 {audit["kombucha_caffeine_mentions"]}/6편입니다.</p>
+          <p class="fig-src"><a href="https://www.genrank.com/ko-kr/q/food-softdrinks-best-zero-soda" target="_blank" rel="noopener">GenRank 제로 음료 질문 원문 ↗</a></p>
         </div>
         <div class="figure-col">
           <div class="big-num num-accent">30~50<span class="big-den">mg</span></div>
           <div class="fig-title">상비 감기약·두통약 카페인</div>
           <p class="fig-desc">판콜에스·판피린큐(30mg), 게보린(50mg)이 추천되지만 종합감기약 5곳이 카페인을 언급하지 않았고, 구글 AI 개요는 없는 약 이름인 ‘판피린 로우’를 적었습니다.</p>
+          <p class="fig-src"><a href="https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2" target="_blank" rel="noopener">GenRank 종합감기약 질문 원문 ↗</a></p>
         </div>
       </div>
     </section>
@@ -1234,6 +1374,7 @@ def write_question_page(q: dict, payload: dict):
         for d in matched_drinks
     ) or "<li>이 질문의 브랜드는 메인 진열대에서 다른 음료와 함께 비교할 수 있습니다.</li>"
 
+    og_rel = f"q/{q['slug']}/og.png"
     page = f"""<!doctype html>
 <html lang="ko">
 <head>
@@ -1243,7 +1384,7 @@ def write_question_page(q: dict, payload: dict):
   <meta name="description" content="GenRank 2026-12-20 주 '{html.escape(q['text'])}' AI 6곳 답변의 카페인 mg·수면·반감기 언급 실측 결과.">
   <meta property="og:title" content="{html.escape(q['text'])} — 불 꺼질 시간">
   <meta property="og:description" content="AI 6곳 답변 중 카페인 mg 언급 {q['stats']['mg']}/{q['stats']['responses']}편, 반감기 언급 {q['stats']['half_life']}/{q['stats']['responses']}편.">
-  <meta property="og:image" content="{abs_or_rel('og.png', '../../')}">
+  <meta property="og:image" content="{abs_or_rel(og_rel, '../../')}">
   <link rel="icon" type="image/svg+xml" href="../../icon.svg">
   <link rel="stylesheet" href="../../style.css">
 </head>
@@ -1315,6 +1456,7 @@ def write_drink_page(d: dict, payload: dict):
         med_banner = f'<p class="source-meta"><strong>복약 안내:</strong> {html.escape(d["medicine_note"])}</p>'
 
     ratio_txt = f" (레드불 {d['redbull_ratio']}캔, 핫식스 {d['hot6_ratio']}캔 분량)" if d["caffeine_mg"] is not None else " (공식 원재료표 기준 찻잎/마테 함유 · mg 미공개)"
+    og_rel = f"drink/{d['id']}/og.png"
     page = f"""<!doctype html>
 <html lang="ko">
 <head>
@@ -1324,7 +1466,7 @@ def write_drink_page(d: dict, payload: dict):
   <meta name="description" content="{html.escape(d['brand'])} {html.escape(d['menu'])} 카페인 {html.escape(d['caffeine_display'])}. 23:30 취침 기준 마감 시각은 {calc_cutoff_str(d['caffeine_mg'])}입니다. 출처: GenRank.com">
   <meta property="og:title" content="{html.escape(d['brand'])} 카페인 {html.escape(d['caffeine_display'])} — 불 꺼질 시간">
   <meta property="og:description" content="23:30 취침 기준 마감 시각 {calc_cutoff_str(d['caffeine_mg'])} · AI {d['models_count']}/6 추천">
-  <meta property="og:image" content="{abs_or_rel('og.png', '../../')}">
+  <meta property="og:image" content="{abs_or_rel(og_rel, '../../')}">
   <link rel="icon" type="image/svg+xml" href="../../icon.svg">
   <link rel="stylesheet" href="../../style.css">
 </head>

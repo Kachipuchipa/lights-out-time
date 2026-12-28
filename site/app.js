@@ -12,7 +12,7 @@
   const state = {
     data: null,
     bedtimeMin: 23 * 60 + 30, // 1410 (1260..1620 -> 21:00..03:00)
-    drinkTimeMin: getDefaultDrinkMin(),
+    drinkTimeMin: 22 * 60 + 30, // 1350 clear evening default; overridden by ?at or live evening time
     halfLife: 5.0,
     profile: "adult",
     teenWeight: 60,
@@ -21,7 +21,12 @@
     onlySafe: false,
     soundOn: false,
     tray: [], // [{ id, brand, menu, mg, timeMin, loggedAtMs, container, is_medicine }]
-    selectedDrinkId: "mega-americano",
+    selectedDrinkId: "redbull-original",
+    paperIdx: 0,
+    activePaperItemIdx: 0, // null when user selects a drink from the bottom 47-item shelf
+    sipPct: 100, // 10..100 interactive cup-level cutoff drag (never applied to OTC medicines)
+    hasExplicitAt: false,
+    hasExplicitDrink: false,
     inspectOffsetMin: 0,
     aiSimActive: false,
     savedUserTray: null,
@@ -38,6 +43,7 @@
   let stage = null;
   let timePlayTimer = null;
   let timePlayActive = false;
+  let introSweepTimer = null;
   let pushedDrawerHistory = false;
   let lastFocusBeforeDrawer = null;
 
@@ -101,6 +107,7 @@
     const at = parseInt(sp.get("at"), 10);
     if (!Number.isNaN(at) && at >= 0 && at <= 1620) {
       state.drinkTimeMin = Calc.toNightAxis(at);
+      state.hasExplicitAt = true;
     }
     const hl = parseFloat(sp.get("hl"));
     if ([3.5, 5, 6.5].includes(hl)) state.halfLife = hl;
@@ -132,6 +139,8 @@
     if (drink) {
       state.selectedDrinkId = drink;
       state.openDrinkId = drink;
+      state.activePaperItemIdx = null;
+      state.hasExplicitDrink = true;
     }
   }
 
@@ -238,6 +247,55 @@
     return state.data.drinks.find((d) => d.id === state.selectedDrinkId) || state.data.drinks[0];
   }
 
+  function getActivePaper() {
+    const papers = (state.data && state.data.fading_papers) || [];
+    if (papers.length === 0) return null;
+    return papers[state.paperIdx % papers.length];
+  }
+
+  function getActiveStageItem() {
+    const paper = getActivePaper();
+    if (paper && state.activePaperItemIdx !== null && paper.items[state.activePaperItemIdx]) {
+      const pi = paper.items[state.activePaperItemIdx];
+      const linked = pi.drink_id ? findDrink(pi.drink_id) : null;
+      return {
+        isPaper: true,
+        id: pi.drink_id || `paper-${state.paperIdx}-${state.activePaperItemIdx}`,
+        brand: pi.name,
+        menu: `${Number.isInteger(pi.mg) ? pi.mg : pi.mg}mg${pi.volume_ml ? ` (${pi.volume_ml}mL)` : ""}`,
+        caffeine_mg: pi.mg,
+        volume_ml: pi.volume_ml || (linked ? linked.volume_ml : 250),
+        container: pi.container || (linked ? linked.container : "can"),
+        is_medicine: false,
+        genrank_url: paper.genrank_url,
+        actual_ingredient_label: null,
+        linkedDrink: linked,
+      };
+    }
+    const d = getSelectedDrink();
+    if (!d) return null;
+    return {
+      isPaper: false,
+      id: d.id,
+      brand: d.brand,
+      menu: d.menu,
+      caffeine_mg: d.caffeine_mg,
+      volume_ml: d.volume_ml || 250,
+      container: d.container,
+      is_medicine: !!d.is_medicine,
+      genrank_url: d.genrank_url,
+      actual_ingredient_label: d.actual_ingredient_label,
+      linkedDrink: d,
+    };
+  }
+
+  function stopIntroSweep() {
+    if (introSweepTimer) {
+      clearInterval(introSweepTimer);
+      introSweepTimer = null;
+    }
+  }
+
   function stopTimePlayback() {
     if (timePlayTimer) {
       clearInterval(timePlayTimer);
@@ -247,49 +305,65 @@
   }
 
   function resetInspectTime() {
+    stopIntroSweep();
     stopTimePlayback();
     state.inspectOffsetMin = 0;
   }
 
+  function formatApproxCutoff10(cutoffInfo) {
+    if (!cutoffInfo || cutoffInfo.alwaysSafe) return "언제든";
+    if (cutoffInfo.impossible) return "기준 초과";
+    const floored = Math.floor(cutoffInfo.cutoffMin / 10) * 10;
+    const tStr = Calc.formatTime24(floored);
+    if (cutoffInfo.daysBefore >= 2) return `${cutoffInfo.daysBefore}일 전 ${tStr}쯤까지`;
+    if (cutoffInfo.daysBefore === 1) return `전날 ${tStr}쯤까지`;
+    return `${tStr}쯤까지`;
+  }
+
   function getStageSnapshot() {
-    const drink = getSelectedDrink();
-    if (!drink) return null;
+    const active = getActiveStageItem();
+    if (!active) return null;
     const now = new Date();
     const hl = effectiveHL();
-    const rawEv = evalDrink(drink);
+    const sipFactor = !active.is_medicine && active.caffeine_mg > 0 ? state.sipPct / 100 : 1.0;
+    const effectiveDrink = {
+      ...active,
+      caffeine_mg: active.caffeine_mg === null ? null : Math.round(active.caffeine_mg * sipFactor * 10) / 10,
+    };
+    const rawEv = evalDrink(effectiveDrink);
+    const fullEv = evalDrink(active);
+
     // Avoid double-counting if selected drink is already logged in tray at the same time
-    const alreadyInTray = state.tray.some(
-      (t) => t.id === drink.id && Math.abs(Calc.toNightAxis(t.timeMin) - Calc.toNightAxis(state.drinkTimeMin)) <= 5
-    );
+    const alreadyInTray =
+      state.sipPct === 100 &&
+      state.tray.some(
+        (t) => t.id === active.id && Math.abs(Calc.toNightAxis(t.timeMin) - Calc.toNightAxis(state.drinkTimeMin)) <= 5
+      );
     const trayRemExact = Calc.totalRemainingAtBedtime(state.tray, state.bedtimeMin, hl, now);
     const trayTotalMg = state.tray.reduce((a, b) => a + b.mg, 0);
-    const ev = alreadyInTray && !rawEv.unknownMg
-      ? {
-          ...rawEv,
-          totalRem: Math.round(trayRemExact * 10) / 10,
-          exactTotalRem: trayRemExact,
-          projectedTotal: trayTotalMg,
-          overLimit: trayTotalMg > rawEv.limit,
-          status: trayTotalMg > rawEv.limit ? "on" : Calc.lampStatus(trayRemExact),
-        }
-      : rawEv;
+    const ev =
+      alreadyInTray && !rawEv.unknownMg
+        ? {
+            ...rawEv,
+            totalRem: Math.round(trayRemExact * 10) / 10,
+            exactTotalRem: trayRemExact,
+            projectedTotal: trayTotalMg,
+            overLimit: trayTotalMg > rawEv.limit,
+            status: trayTotalMg > rawEv.limit ? "on" : Calc.lampStatus(trayRemExact),
+          }
+        : rawEv;
 
     // Build exact item list for multi-hour bedside clock inspection
     let stageCalcItems = state.tray.slice();
-    if (!alreadyInTray && !rawEv.unknownMg && drink.caffeine_mg > 0) {
-      stageCalcItems.push({ mg: drink.caffeine_mg, timeMin: state.drinkTimeMin });
+    if (!alreadyInTray && !rawEv.unknownMg && effectiveDrink.caffeine_mg > 0) {
+      stageCalcItems.push({ mg: effectiveDrink.caffeine_mg, timeMin: state.drinkTimeMin });
     }
 
+    // Consistent night-axis day labels (fixes 00:00..04:59 '어제 23:30' / '오늘 새벽 vs 내일' mismatch)
     const inspectAxis = state.bedtimeMin + state.inspectOffsetMin;
     const clockStr = Calc.formatTime24(inspectAxis);
     const dayOff = Math.floor(inspectAxis / 1440);
-    const nowH = now.getHours();
-    let dayNote = "오늘";
-    if (nowH < 5) {
-      dayNote = dayOff >= 3 ? `${dayOff - 1}일 뒤` : dayOff === 2 ? "내일" : dayOff === 1 ? "오늘 새벽" : "어제";
-    } else {
-      dayNote = dayOff <= 0 ? "오늘" : dayOff === 1 ? "내일" : dayOff === 2 ? "모레" : `${dayOff}일 뒤`;
-    }
+    const dayNote = dayOff <= 0 ? "오늘" : dayOff === 1 ? "내일" : dayOff === 2 ? "모레" : `${dayOff}일 뒤`;
 
     const unknownOnly = ev.unknownMg && state.tray.length === 0;
     let inspectRemExact = ev.exactTotalRem;
@@ -317,7 +391,9 @@
     }
 
     return {
-      drink,
+      drink: active,
+      effectiveDrink,
+      fullEv,
       now,
       hl,
       ev,
@@ -330,9 +406,143 @@
       inspectRem,
       inspectOverLimit,
       inspectStatus,
-      peakMg: Math.max(150, ev.exactTotalRem || 0),
+      peakMg: Math.max(150, fullEv.exactTotalRem || ev.exactTotalRem || 0),
       maxOffsetMin,
     };
+  }
+
+  function renderFadingPaper() {
+    const paper = getActivePaper();
+    const listEl = document.getElementById("paper-list");
+    if (!paper || !listEl) return;
+
+    const hl = effectiveHL();
+    const now = new Date();
+    const trayRem = Calc.totalRemainingAtBedtime(state.tray, state.bedtimeMin, hl, now);
+    const bedStr = Calc.formatTime24(state.bedtimeMin);
+    const drinkAxis = Calc.toNightAxis(state.drinkTimeMin);
+    const { hours, pastBedtime } = Calc.hoursToBedtime(drinkAxis, state.bedtimeMin);
+
+    const qEl = document.getElementById("paper-question");
+    const hEl = document.getElementById("paper-heading");
+    const mEl = document.getElementById("paper-model");
+    const linkEl = document.getElementById("paper-genrank-link");
+    const basisEl = document.getElementById("paper-basis");
+    const nextBtn = document.getElementById("btn-next-paper");
+
+    if (qEl) qEl.textContent = `“${paper.question}”`;
+    if (hEl) hEl.textContent = paper.heading;
+    if (mEl) mEl.textContent = `${paper.model_label}의 답 (${paper.week_start} 주)`;
+    if (linkEl) linkEl.href = paper.genrank_url;
+    if (basisEl) {
+      basisEl.textContent = `${bedStr}에 25mg 넘게 남으면 불이 켜집니다 (반감기 ${hl}h 기준 어림)`;
+    }
+    const totalPapers = (state.data.fading_papers || []).length;
+    if (nextBtn) {
+      nextBtn.textContent = `다른 AI의 답 ${(state.paperIdx % totalPapers) + 1}/${totalPapers}`;
+      nextBtn.hidden = totalPapers <= 1;
+    }
+
+    listEl.innerHTML = paper.items
+      .map((it, idx) => {
+        const remOnly = Calc.remainingMg(it.mg, hours, hl);
+        const totalRem = trayRem + remOnly;
+        const isLate = it.mg > 0 && (pastBedtime || totalRem >= Calc.SAFE_MG);
+        const cut = Calc.latestCutoffTime(it.mg, state.bedtimeMin, hl, Calc.SAFE_MG, trayRem);
+        const isSelected = state.activePaperItemIdx === idx;
+        const mgTxt = `${Number.isInteger(it.mg) ? it.mg : it.mg}mg`;
+        const metaTxt = isLate ? formatApproxCutoff10(cut) : it.mg === 0 ? "0mg · 남음" : `${mgTxt} · 남음`;
+        return `<button type="button" class="paper-row${isLate ? " is-faded" : " is-safe"}${isSelected ? " is-selected" : ""}" data-paper-idx="${idx}">
+          <span class="paper-name">${esc(it.name)}</span>
+          <span class="paper-meta">${esc(metaTxt)}</span>
+        </button>`;
+      })
+      .join("");
+
+    listEl.querySelectorAll("[data-paper-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.paperIdx);
+        resetInspectTime();
+        state.activePaperItemIdx = idx;
+        state.sipPct = 100;
+        const pi = paper.items[idx];
+        if (pi && pi.drink_id) {
+          state.selectedDrinkId = pi.drink_id;
+        }
+        const s = getStageSnapshot();
+        playSwitchClick(s ? s.inspectStatus === "off" : false);
+        renderFadingPaper();
+        renderStageAndClock();
+        renderShelf();
+      });
+    });
+
+    // Update Verdict + Interactive Sip Cutoff Drag Bar inside the paper
+    const s = getStageSnapshot();
+    const verdictEl = document.getElementById("paper-verdict-text");
+    const sipBox = document.getElementById("sip-control-box");
+    const sipRange = document.getElementById("sip-range");
+    const sipDisp = document.getElementById("sip-display");
+    const sipHint = document.getElementById("sip-cutoff-hint");
+    const sipLabel = document.getElementById("sip-label");
+
+    if (!s || !verdictEl || !sipBox) return;
+    const active = s.drink;
+    const drinkClock = Calc.formatTime24(drinkAxis);
+    const fullMg = active.caffeine_mg;
+    const vol = active.volume_ml || 250;
+
+    if (pastBedtime) {
+      verdictEl.textContent = `${drinkClock} — 설정한 잘 시각(${bedStr})이 지났습니다. 남은 0mg 음료를 눌러 보세요.`;
+      sipBox.hidden = true;
+      return;
+    }
+
+    if (s.unknownOnly) {
+      verdictEl.textContent = `${active.brand}: 공식 카페인 mg이 공개되지 않은 찻잎·마테 원료입니다.`;
+      sipBox.hidden = true;
+      return;
+    }
+
+    if (fullMg === 0 || (s.fullEv.exactTotalRem < Calc.SAFE_MG && !s.fullEv.overLimit)) {
+      verdictEl.textContent = `${active.brand}: ${bedStr}에는 불을 끌 수 있습니다.`;
+      sipBox.hidden = true;
+      return;
+    }
+
+    // Active item would keep the lamp ON if drunk 100% -> compute exact safe sip cutoff!
+    const budgetAtBed = Math.max(0, Calc.SAFE_MG - trayRem);
+    const decayFactor = Math.pow(0.5, hours / hl);
+    const maxSafeDoseMg = decayFactor > 0 ? budgetAtBed / decayFactor : 0;
+    const safeRatio = fullMg > 0 ? Math.min(1, maxSafeDoseMg / fullMg) : 0;
+    const safeMl = Math.floor((vol * safeRatio) / 10) * 10;
+    const curMl = Math.round((vol * state.sipPct) / 100);
+    const curDoseMg = Math.round(fullMg * (state.sipPct / 100));
+
+    if (active.is_medicine) {
+      verdictEl.textContent = `${active.brand}(${fullMg}mg): ${bedStr} 잔량 ${Math.round(s.fullEv.totalRem)}mg. 상비약 용량은 임의로 줄이지 말고 약사·의사와 상담하세요.`;
+      sipBox.hidden = true;
+      return;
+    }
+
+    if (safeMl >= 20 && safeMl < vol && trayRem < Calc.SAFE_MG) {
+      const isNowOff = s.ev.status === "off";
+      verdictEl.textContent = isNowOff
+        ? `${curMl}mL(${curDoseMg}mg)까지만 마시면 ${bedStr}에 불을 끌 수 있습니다.`
+        : `다 마시면 ${bedStr}에도 불이 켜져 있습니다. ${vol}mL 중 ${safeMl}mL까지면 끌 수 있습니다.`;
+      sipBox.hidden = false;
+      if (sipRange) sipRange.value = String(state.sipPct);
+      if (sipLabel) sipLabel.textContent = `${active.brand} 마실 양`;
+      if (sipDisp) sipDisp.textContent = `${curMl}mL (${state.sipPct}% · ${curDoseMg}mg)`;
+      if (sipHint) {
+        sipHint.textContent = isNowOff
+          ? `소등 남김선 도달 (${bedStr} 잔량 ${Math.round(s.ev.totalRem)}mg)`
+          : `소등 남김선: ${safeMl}mL 이하로 끌어내리면 불이 꺼집니다`;
+      }
+    } else {
+      verdictEl.textContent = `다 마시면 ${bedStr} 잔량 ${Math.round(s.fullEv.totalRem)}mg으로 불이 켜져 있습니다. 남은 0mg 음료를 눌러 보세요.`;
+      sipBox.hidden = true;
+    }
   }
 
   function renderStageAndClock(snap = false, pulseClock = false) {
@@ -405,11 +615,15 @@
     const subEl = document.getElementById("stage-drink-sub");
     const playBtn = document.getElementById("btn-time-play");
     const thumbEl = document.getElementById("stage-drink-thumb");
+    const stageLink = document.getElementById("stage-genrank-link");
 
     if (thumbEl) {
       thumbEl.src = `./img/${drink.container}.webp`;
       thumbEl.alt = drink.brand;
       thumbEl.className = `stage-thumb thumb-${inspectStatus}`;
+    }
+    if (stageLink && drink.genrank_url) {
+      stageLink.href = drink.genrank_url;
     }
 
     document.querySelectorAll("[data-scene-id]").forEach((b) => {
@@ -551,10 +765,12 @@
     const spec = [
       { id: "starbucks-americano", timeMin: 10 * 60 + 30 },
       { id: "pepsi-zero-lime", timeMin: 19 * 60 + 30 },
-      { id: "lipton-yellow-blacktea", timeMin: 21 * 60 + 30 },
+      { id: "boseong-zero-icetea", timeMin: 21 * 60 + 30 },
       { id: "pancold-s", timeMin: 22 * 60 + 30 },
     ];
     state.aiSimActive = true;
+    state.activePaperItemIdx = null;
+    state.sipPct = 100;
     state.bedtimeMin = 23 * 60 + 30;
     state.drinkTimeMin = 22 * 60 + 30;
     state.profile = "adult";
@@ -579,6 +795,7 @@
     state.selectedDrinkId = "pancold-s";
     playSwitchClick(false);
     syncControls();
+    renderFadingPaper();
     renderStageAndClock();
     renderMyStatusStrip();
     renderShelf();
@@ -591,10 +808,12 @@
     state.aiSimActive = false;
     state.tray = Array.isArray(state.savedUserTray) ? state.savedUserTray.slice() : [];
     state.savedUserTray = null;
-    state.selectedDrinkId = state.savedSelectedDrinkId || "mega-americano";
+    state.selectedDrinkId = state.savedSelectedDrinkId || "redbull-original";
     state.savedSelectedDrinkId = null;
+    state.sipPct = 100;
     saveState();
     syncControls();
+    renderFadingPaper();
     renderStageAndClock();
     renderMyStatusStrip();
     renderShelf();
@@ -670,13 +889,14 @@
     const profSumText = document.getElementById("profile-summary-text");
     if (profSumText) {
       const hl = effectiveHL();
+      const bedStr = Calc.formatTime24(state.bedtimeMin);
       const pLbl =
         state.profile === "pregnant"
           ? "임산부 300mg (10.5h 지연)"
           : state.profile === "teen"
           ? `청소년 ${Calc.dailyLimitMg("teen", state.teenWeight)}mg`
           : "성인 400mg";
-      profSumText.textContent = `내 기준: 반감기 ${hl}h · ${pLbl}`;
+      profSumText.textContent = `오늘 잘 시각 ${bedStr} · 반감기 ${hl}h · ${pLbl}`;
     }
 
     document.querySelectorAll("[data-shelf]").forEach((b) => {
@@ -829,9 +1049,15 @@
       grid.innerHTML = shelvesToShow
         .map((sh, sIdx) => {
           const items = list.filter((x) => x.drink.shelf === sh.id);
+          const grLink = sh.genrank_url
+            ? `<a class="shelf-src-link" href="${esc(sh.genrank_url)}" target="_blank" rel="noopener">GenRank 원문 ↗</a>`
+            : "";
           return `<div class="cooler-shelf">
             <div class="cooler-head">
-              <h3 class="cooler-title"><span class="cooler-title-num">0${sIdx + 1}</span>${esc(sh.label)} <span class="mobile-swipe-hint" aria-hidden="true">옆으로 넘기기 →</span></h3>
+              <div class="cooler-title-wrap">
+                <h3 class="cooler-title"><span class="cooler-title-num">0${sIdx + 1}</span>${esc(sh.label)} <span class="mobile-swipe-hint" aria-hidden="true">옆으로 넘기기 →</span></h3>
+                ${grLink}
+              </div>
               <p class="cooler-desc">${esc(sh.desc)}</p>
             </div>
             <div class="cooler-row">${items.map(renderCard).join("")}</div>
@@ -845,8 +1071,11 @@
         const id = card.dataset.drinkId;
         const already = state.selectedDrinkId === id;
         resetInspectTime();
+        state.activePaperItemIdx = null;
+        state.sipPct = 100;
         state.selectedDrinkId = id;
         saveState();
+        renderFadingPaper();
         renderStageAndClock();
         renderAISwitchboard();
         renderMyStatusStrip();
@@ -976,8 +1205,8 @@
 
     const simNoteHtml = state.aiSimActive
       ? `<div class="ai-sim-banner">
-          <span><strong>예시 체험 중:</strong> 오전 10:30 커피만 마셨는데(23:30 잔량 24.7mg · 소등 가능), 저녁에 AI가 카페인 언급 없이 권한 제로콜라·휴식용 홍차·상비 감기약을 얹으면 23:30 잔량이 <strong>${st.bedRem}mg</strong>으로 뜁니다.</span>
-          <a href="https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko" target="_blank" rel="noopener">GenRank 원문 ↗</a>
+          <span><strong>예시 체험 중:</strong> 오전 10:30 커피만 마셨는데(23:30 잔량 24.7mg · 소등 가능), 저녁에 AI가 카페인 언급 없이 권한 펩시 제로 라임·보성홍차 제로·상비 감기약을 얹으면 23:30 잔량이 <strong>${st.bedRem}mg</strong>으로 뜁니다.</span>
+          <a href="https://www.genrank.com/ko-kr/q/convenience-store-zero-calorie-drinks-ko" target="_blank" rel="noopener">GenRank 원문 ↗</a>
         </div>`
       : "";
 
@@ -1900,8 +2129,8 @@
       state.bedtimeMin = val;
       saveState();
       syncControls();
+      renderFadingPaper();
       renderStageAndClock();
-      renderAISwitchboard();
       renderMyStatusStrip();
       renderShelf();
     });
@@ -1909,10 +2138,62 @@
     attachScrollSafeRange(document.getElementById("drink-range"), (val) => {
       resetInspectTime();
       state.drinkTimeMin = val;
+      state.sipPct = 100;
       syncControls();
+      renderFadingPaper();
       renderStageAndClock();
-      renderAISwitchboard();
       renderMyStatusStrip();
+      renderShelf();
+    });
+
+    attachScrollSafeRange(document.getElementById("sip-range"), (val) => {
+      resetInspectTime();
+      const prevStatus = getStageSnapshot()?.inspectStatus;
+      state.sipPct = Math.max(10, Math.min(100, val));
+      renderFadingPaper();
+      renderStageAndClock();
+      const nextStatus = getStageSnapshot()?.inspectStatus;
+      if (prevStatus && nextStatus && prevStatus !== "off" && nextStatus === "off") {
+        playSwitchClick(true);
+      }
+    });
+
+    document.getElementById("btn-log-sip")?.addEventListener("click", () => {
+      const s = getStageSnapshot();
+      if (!s || !s.drink || s.drink.caffeine_mg === null) return;
+      const vol = s.drink.volume_ml || 250;
+      const curMl = Math.round((vol * state.sipPct) / 100);
+      const curMg = Math.round(s.drink.caffeine_mg * (state.sipPct / 100));
+      addDrinkToTray({
+        id: s.drink.id,
+        brand: s.drink.brand,
+        menu: state.sipPct < 100 ? `${curMl}mL만 마심 (${state.sipPct}%)` : s.drink.menu,
+        caffeine_mg: curMg,
+        container: s.drink.container,
+        is_medicine: !!s.drink.is_medicine,
+      });
+      state.sipPct = 100;
+      syncControls();
+      renderFadingPaper();
+      renderStageAndClock();
+      renderMyStatusStrip();
+      renderShelf();
+      showToast(`${s.drink.brand} ${curMl}mL (${curMg}mg)를 오늘 기록에 담았습니다.`);
+    });
+
+    document.getElementById("btn-next-paper")?.addEventListener("click", () => {
+      const papers = (state.data && state.data.fading_papers) || [];
+      if (papers.length <= 1) return;
+      resetInspectTime();
+      state.paperIdx = (state.paperIdx + 1) % papers.length;
+      state.activePaperItemIdx = 0;
+      state.sipPct = 100;
+      const p = getActivePaper();
+      if (p && p.items[0] && p.items[0].drink_id) {
+        state.selectedDrinkId = p.items[0].drink_id;
+      }
+      renderFadingPaper();
+      renderStageAndClock();
       renderShelf();
     });
 
@@ -1923,8 +2204,8 @@
         playSwitchClick(true);
         saveState();
         syncControls();
+        renderFadingPaper();
         renderStageAndClock();
-        renderAISwitchboard();
         renderMyStatusStrip();
         renderShelf();
       });
@@ -1934,10 +2215,11 @@
       btn.addEventListener("click", () => {
         resetInspectTime();
         state.drinkTimeMin = btn.dataset.now === "now" ? getDefaultDrinkMin() : Number(btn.dataset.now);
+        state.sipPct = 100;
         playSwitchClick(false);
         syncControls();
+        renderFadingPaper();
         renderStageAndClock();
-        renderAISwitchboard();
         renderMyStatusStrip();
         renderShelf();
       });
@@ -1951,8 +2233,8 @@
         playSwitchClick(true);
         saveState();
         syncControls();
+        renderFadingPaper();
         renderStageAndClock();
-        renderAISwitchboard();
         renderMyStatusStrip();
         renderShelf();
       });
@@ -1964,10 +2246,11 @@
         const delta = Number(btn.dataset.drinkStep);
         const cur = Calc.toNightAxis(state.drinkTimeMin);
         state.drinkTimeMin = Math.max(360, Math.min(1560, cur + delta));
+        state.sipPct = 100;
         playSwitchClick(false);
         syncControls();
+        renderFadingPaper();
         renderStageAndClock();
-        renderAISwitchboard();
         renderMyStatusStrip();
         renderShelf();
       });
@@ -1979,8 +2262,8 @@
         state.halfLife = Number(btn.dataset.hl);
         saveState();
         syncControls();
+        renderFadingPaper();
         renderStageAndClock();
-        renderAISwitchboard();
         renderMyStatusStrip();
         renderShelf();
       });
@@ -1992,8 +2275,8 @@
         state.profile = btn.dataset.prof;
         saveState();
         syncControls();
+        renderFadingPaper();
         renderStageAndClock();
-        renderAISwitchboard();
         renderMyStatusStrip();
         renderShelf();
       });
@@ -2008,8 +2291,8 @@
           state.teenWeight = v;
           saveState();
           syncControls();
+          renderFadingPaper();
           renderStageAndClock();
-          renderAISwitchboard();
           renderMyStatusStrip();
           renderShelf();
         }
@@ -2058,8 +2341,9 @@
     });
     document.getElementById("btn-stage-detail")?.addEventListener("click", () => {
       stopTimePlayback();
-      const d = getSelectedDrink();
-      if (d) openDrinkDrawer(d.id);
+      const s = getStageSnapshot();
+      const target = s && s.drink && s.drink.linkedDrink ? s.drink.linkedDrink : getSelectedDrink();
+      if (target) openDrinkDrawer(target.id);
     });
 
     document.getElementById("ns-close")?.addEventListener("click", () => closeNightstandMode(false));
@@ -2160,9 +2444,83 @@
       state.data = await resp.json();
       clearTimeout(slowTimer);
       if (banner) banner.hidden = true;
+
+      // Choose a crisp, unambiguous initial state ('불 못 끔', never '애매함')
+      const paper0 = getActivePaper();
+      if (!state.hasExplicitDrink) {
+        if (state.hasExplicitAt) {
+          // Honor explicit ?at=...: pick highest-mg paper item if it's clearly 'on', else mega-americano
+          let pickedPaperIdx = null;
+          if (paper0) {
+            const hl = effectiveHL();
+            const { hours } = Calc.hoursToBedtime(state.drinkTimeMin, state.bedtimeMin);
+            let bestIdx = -1;
+            let bestMg = -1;
+            paper0.items.forEach((it, idx) => {
+              const rem = Calc.remainingMg(it.mg, hours, hl);
+              if (rem >= Calc.CAUTION_MG && it.mg > bestMg) {
+                bestMg = it.mg;
+                bestIdx = idx;
+              }
+            });
+            if (bestIdx >= 0) pickedPaperIdx = bestIdx;
+          }
+          if (pickedPaperIdx !== null) {
+            state.activePaperItemIdx = pickedPaperIdx;
+            if (paper0.items[pickedPaperIdx].drink_id) {
+              state.selectedDrinkId = paper0.items[pickedPaperIdx].drink_id;
+            }
+          } else {
+            state.activePaperItemIdx = null;
+            state.selectedDrinkId = "mega-americano";
+          }
+        } else {
+          // Clean landing: clear evening time where 4/5 paper drinks fade and Red Bull is clearly '불 못 끔'
+          const curAxis = getDefaultDrinkMin();
+          const targetAxis =
+            curAxis >= 21 * 60 && curAxis <= state.bedtimeMin - 30 ? curAxis : 22 * 60 + 30;
+          state.drinkTimeMin = targetAxis;
+          if (paper0) {
+            let maxIdx = 0;
+            paper0.items.forEach((it, idx) => {
+              if (it.mg > paper0.items[maxIdx].mg) maxIdx = idx;
+            });
+            state.activePaperItemIdx = maxIdx;
+            if (paper0.items[maxIdx].drink_id) {
+              state.selectedDrinkId = paper0.items[maxIdx].drink_id;
+            }
+          }
+          // One-shot gentle sweep 06:00 -> targetAxis so first-time visitors see late names fade away
+          const reduced =
+            window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (!reduced && paper0) {
+            const sweepStart = 360;
+            const steps = 14;
+            let curStep = 0;
+            state.drinkTimeMin = sweepStart;
+            introSweepTimer = setInterval(() => {
+              curStep += 1;
+              const frac = Math.min(1, curStep / steps);
+              state.drinkTimeMin = Math.round((sweepStart + (targetAxis - sweepStart) * frac) / 10) * 10;
+              syncControls();
+              renderFadingPaper();
+              renderStageAndClock(false, false);
+              if (curStep >= steps) {
+                stopIntroSweep();
+                state.drinkTimeMin = targetAxis;
+                syncControls();
+                renderFadingPaper();
+                renderStageAndClock(false, false);
+                renderShelf();
+              }
+            }, 65);
+          }
+        }
+      }
+
       syncControls();
+      renderFadingPaper();
       renderStageAndClock(true);
-      renderAISwitchboard();
       renderMyStatusStrip();
       renderShelf();
       renderFactVisual();
