@@ -86,7 +86,7 @@
           </div>
 
           <div class="paper-list" id="paper-list" role="group" aria-label="AI 답변 속 추천 음료">
-            <button type="button" class="paper-prose-item" data-paper-idx="0"><span class="pp-text"><mark class="pp-name">이마트24 블루 이글 밸런스 (카페인 30mg / 355ml)</mark><span class="pp-after">. 연세 사이언스와 협업해 출시된 제품으로, 기존 에너지 드링크 대비 카페인 함량을…</span></span><span class="pp-stamp">30mg</span></button><button type="button" class="paper-prose-item" data-paper-idx="1"><span class="pp-text"><mark class="pp-name">동아제약 박카스 F (카페인 30mg / 120ml)</mark><span class="pp-after">. 편의점이나 마트에서 쉽게 구할 수 있으며 카페인 함량이 30mg으로 매우 낮은 편입니다.</span></span><span class="pp-stamp">30mg</span></button><button type="button" class="paper-prose-item" data-paper-idx="2"><span class="pp-text"><mark class="pp-name">롯데칠성 핫식스 오리지널 (카페인 60mg / 250ml)</mark><span class="pp-after">. 캔 형태의 탄산 에너지 드링크 중에서는 카페인 함량이 가장 낮은 편에 속합니다.</span></span><span class="pp-stamp">60mg</span></button><button type="button" class="paper-prose-item" data-paper-idx="3"><span class="pp-text"><mark class="pp-name">동서식품 레드불 에너지 드링크 (카페인 62.5mg / 250ml)</mark><span class="pp-after">. 핫식스와 비슷한 60mg 초반대의 카페인을 함유하고 있으며, 깔끔하고 상큼한 맛이 특징입니다.</span></span><span class="pp-stamp">62.5mg</span></button><button type="button" class="paper-prose-item" data-paper-idx="4"><span class="pp-text">(참고: 카페인이 전혀 없는 비타민 음료를 원하신다면 <mark class="pp-name">광동 비타500(카페인 0mg)</mark><span class="pp-after"> 같은 제품도 대안이 될 수 있습니다.</span></span><span class="pp-stamp">0mg</span></button>
+            <button type="button" class="paper-row" data-paper-idx="0"><span class="paper-name">이마트24 블루 이글 밸런스</span><span class="paper-meta">30mg</span></button><button type="button" class="paper-row" data-paper-idx="1"><span class="paper-name">동아제약 박카스 F</span><span class="paper-meta">30mg</span></button><button type="button" class="paper-row" data-paper-idx="2"><span class="paper-name">롯데칠성 핫식스 오리지널</span><span class="paper-meta">60mg</span></button><button type="button" class="paper-row" data-paper-idx="3"><span class="paper-name">동서식품 레드불 에너지 드링크</span><span class="paper-meta">62.5mg</span></button><button type="button" class="paper-row" data-paper-idx="4"><span class="paper-name">광동 비타500</span><span class="paper-meta">0mg</span></button>
           </div>
 
           <div class="paper-slider-box">
@@ -331,12 +331,12 @@
     </div>
   </div>
 
-  <!-- Unified 24-Hour Fast 2-Tap Grid Time Picker Modal -->
+  <!-- Minimal 60fps Draggable 24-Hour Clock Time Picker Modal -->
   <div id="time-picker-backdrop" class="drawer-backdrop" hidden>
     <div id="time-picker-modal" class="drawer time-picker-drawer" role="dialog" aria-modal="true" aria-labelledby="tp-title" tabindex="-1">
       <div class="drawer-head">
         <div>
-          <p class="drawer-kicker">24시간 시각 설정 · 오전/오후 · 시 · 분 2탭 선택</p>
+          <p class="drawer-kicker">시계 바늘을 돌려 24시간 어디든 맞출 수 있습니다</p>
           <h2 id="tp-title" class="drawer-title">시각 설정</h2>
         </div>
         <button id="tp-close" class="close-btn" type="button" aria-label="닫기">완료</button>
@@ -345,7 +345,7 @@
         <div class="tp-mode-tabs" role="tablist" aria-label="설정할 시각 선택">
           <button type="button" class="tp-tab" id="tp-tab-drink" data-tp-mode="drink" role="tab" aria-selected="false">
             <span class="tp-tab-k">마시는 시각</span>
-            <strong id="tp-tab-drink-val">12:45</strong>
+            <strong id="tp-tab-drink-val">12:55</strong>
           </button>
           <button type="button" class="tp-tab is-active" id="tp-tab-bed" data-tp-mode="bed" role="tab" aria-selected="true">
             <span class="tp-tab-k">잘 시각 (24h)</span>
@@ -353,36 +353,17 @@
           </button>
         </div>
 
-        <div id="tp-timeline-wrap" class="tp-timeline-wrap" aria-live="polite"></div>
+        <div id="tp-dial-wrap" class="tp-dial-wrap" aria-label="드래그 가능한 24시간 시계"></div>
 
-        <div class="tp-grid-controls">
-          <div class="tp-period-bar">
-            <div class="tp-period-row" role="group" aria-label="오전 오후 선택">
-              <button type="button" class="tp-period-btn" id="tp-am" data-tp-period="am">오전 (00~11시)</button>
-              <button type="button" class="tp-period-btn" id="tp-pm" data-tp-period="pm">오후 (12~23시)</button>
-            </div>
-            <div class="tp-fine-steps">
-              <button type="button" class="tp-fine-btn" data-tp-step="-5" aria-label="5분 빼기">−5분</button>
-              <strong id="tp-live-clock" class="tp-live-clock">23:30</strong>
-              <button type="button" class="tp-fine-btn" data-tp-step="5" aria-label="5분 더하기">+5분</button>
-            </div>
-          </div>
-
-          <div class="tp-block">
-            <span class="tp-step-label">시 선택</span>
-            <div id="tp-hour-grid" class="tp-hour-grid" role="group" aria-label="시 선택"></div>
-          </div>
-
-          <div class="tp-block">
-            <span class="tp-step-label">분 선택</span>
-            <div id="tp-min-grid" class="tp-min-grid" role="group" aria-label="분 선택"></div>
-          </div>
+        <div class="tp-fine-bar" role="group" aria-label="미세 시각 조정">
+          <button type="button" class="tp-fine-btn" data-tp-step="-15" aria-label="15분 앞당기기">−15분</button>
+          <button type="button" class="tp-fine-btn" data-tp-step="-5" aria-label="5분 앞당기기">−5분</button>
+          <strong id="tp-live-clock" class="tp-live-clock">23:30</strong>
+          <button type="button" class="tp-fine-btn" data-tp-step="5" aria-label="5분 미루기">+5분</button>
+          <button type="button" class="tp-fine-btn" data-tp-step="15" aria-label="15분 미루기">+15분</button>
         </div>
 
-        <div class="tp-presets-section">
-          <p id="tp-presets-label" class="tp-presets-label">자주 쓰는 취침 시각 (교대근무·낮잠 포함 24시간)</p>
-          <div id="tp-presets-row" class="tp-presets-row"></div>
-        </div>
+        <div id="tp-presets-row" class="tp-presets-row"></div>
       </div>
     </div>
   </div>

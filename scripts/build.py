@@ -991,11 +991,9 @@ def write_index_html(payload: dict):
     ssr_paper_items = ""
     if first_paper:
         ssr_paper_items = "".join(
-            f'<button type="button" class="paper-prose-item" data-paper-idx="{idx}">'
-            f'<span class="pp-text">{html.escape(it.get("prose_before", ""))}'
-            f'<mark class="pp-name">{html.escape(it.get("prose_name") or it["name"])}</mark>'
-            f'<span class="pp-after">{html.escape(it.get("prose_after", ""))}</span></span>'
-            f'<span class="pp-stamp">{int(it["mg"]) if float(it["mg"]).is_integer() else it["mg"]}mg</span>'
+            f'<button type="button" class="paper-row" data-paper-idx="{idx}">'
+            f'<span class="paper-name">{html.escape(it["name"])}</span>'
+            f'<span class="paper-meta">{int(it["mg"]) if float(it["mg"]).is_integer() else it["mg"]}mg</span>'
             f"</button>"
             for idx, it in enumerate(first_paper["items"])
         )
@@ -1340,12 +1338,12 @@ def write_index_html(payload: dict):
     </div>
   </div>
 
-  <!-- Unified 24-Hour Fast 2-Tap Grid Time Picker Modal -->
+  <!-- Minimal 60fps Draggable 24-Hour Clock Time Picker Modal -->
   <div id="time-picker-backdrop" class="drawer-backdrop" hidden>
     <div id="time-picker-modal" class="drawer time-picker-drawer" role="dialog" aria-modal="true" aria-labelledby="tp-title" tabindex="-1">
       <div class="drawer-head">
         <div>
-          <p class="drawer-kicker">24시간 시각 설정 · 오전/오후 · 시 · 분 2탭 선택</p>
+          <p class="drawer-kicker">시계 바늘을 돌려 24시간 어디든 맞출 수 있습니다</p>
           <h2 id="tp-title" class="drawer-title">시각 설정</h2>
         </div>
         <button id="tp-close" class="close-btn" type="button" aria-label="닫기">완료</button>
@@ -1354,7 +1352,7 @@ def write_index_html(payload: dict):
         <div class="tp-mode-tabs" role="tablist" aria-label="설정할 시각 선택">
           <button type="button" class="tp-tab" id="tp-tab-drink" data-tp-mode="drink" role="tab" aria-selected="false">
             <span class="tp-tab-k">마시는 시각</span>
-            <strong id="tp-tab-drink-val">12:45</strong>
+            <strong id="tp-tab-drink-val">12:55</strong>
           </button>
           <button type="button" class="tp-tab is-active" id="tp-tab-bed" data-tp-mode="bed" role="tab" aria-selected="true">
             <span class="tp-tab-k">잘 시각 (24h)</span>
@@ -1362,36 +1360,17 @@ def write_index_html(payload: dict):
           </button>
         </div>
 
-        <div id="tp-timeline-wrap" class="tp-timeline-wrap" aria-live="polite"></div>
+        <div id="tp-dial-wrap" class="tp-dial-wrap" aria-label="드래그 가능한 24시간 시계"></div>
 
-        <div class="tp-grid-controls">
-          <div class="tp-period-bar">
-            <div class="tp-period-row" role="group" aria-label="오전 오후 선택">
-              <button type="button" class="tp-period-btn" id="tp-am" data-tp-period="am">오전 (00~11시)</button>
-              <button type="button" class="tp-period-btn" id="tp-pm" data-tp-period="pm">오후 (12~23시)</button>
-            </div>
-            <div class="tp-fine-steps">
-              <button type="button" class="tp-fine-btn" data-tp-step="-5" aria-label="5분 빼기">−5분</button>
-              <strong id="tp-live-clock" class="tp-live-clock">23:30</strong>
-              <button type="button" class="tp-fine-btn" data-tp-step="5" aria-label="5분 더하기">+5분</button>
-            </div>
-          </div>
-
-          <div class="tp-block">
-            <span class="tp-step-label">시 선택</span>
-            <div id="tp-hour-grid" class="tp-hour-grid" role="group" aria-label="시 선택"></div>
-          </div>
-
-          <div class="tp-block">
-            <span class="tp-step-label">분 선택</span>
-            <div id="tp-min-grid" class="tp-min-grid" role="group" aria-label="분 선택"></div>
-          </div>
+        <div class="tp-fine-bar" role="group" aria-label="미세 시각 조정">
+          <button type="button" class="tp-fine-btn" data-tp-step="-15" aria-label="15분 앞당기기">−15분</button>
+          <button type="button" class="tp-fine-btn" data-tp-step="-5" aria-label="5분 앞당기기">−5분</button>
+          <strong id="tp-live-clock" class="tp-live-clock">23:30</strong>
+          <button type="button" class="tp-fine-btn" data-tp-step="5" aria-label="5분 미루기">+5분</button>
+          <button type="button" class="tp-fine-btn" data-tp-step="15" aria-label="15분 미루기">+15분</button>
         </div>
 
-        <div class="tp-presets-section">
-          <p id="tp-presets-label" class="tp-presets-label">자주 쓰는 취침 시각 (교대근무·낮잠 포함 24시간)</p>
-          <div id="tp-presets-row" class="tp-presets-row"></div>
-        </div>
+        <div id="tp-presets-row" class="tp-presets-row"></div>
       </div>
     </div>
   </div>

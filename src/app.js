@@ -449,8 +449,7 @@
       nextBtn.hidden = totalPapers <= 1;
     }
 
-    // Evaluate each AI-recommended drink ON ITS OWN so sliding drink/bedtime ALWAYS animates live
-    // Render as VERBATIM AI PROSE sentences (not a table!) with inline editorial redaction strike-through
+    // Clean, airy 1-line AI recommendation items (zero cramped wall of text!)
     listEl.innerHTML = paper.items
       .map((it, idx) => {
         const remOnly = Calc.remainingMg(it.mg, hours, hl);
@@ -459,17 +458,14 @@
         const isSelected = state.activePaperItemIdx === idx;
         const cutFloor = Math.floor(cut.cutoffMin / 10) * 10;
         const cutStr = Calc.formatTime24(cutFloor);
-        const stampTxt = isLate
-          ? formatApproxCutoff10(cut)
+        const metaTxt = isLate
+          ? `${cutStr} 마감`
           : it.mg === 0
-          ? "0mg · 언제든"
-          : `${cutStr}까지 가능`;
-        const pBefore = it.prose_before || "";
-        const pName = it.prose_name || `${it.name} (${Number.isInteger(it.mg) ? it.mg : it.mg}mg)`;
-        const pAfter = it.prose_after || "";
-        return `<button type="button" class="paper-prose-item${isLate ? " is-faded" : " is-safe"}${isSelected ? " is-selected" : ""}" data-paper-idx="${idx}">
-          <span class="pp-text">${esc(pBefore)}<mark class="pp-name">${esc(pName)}</mark><span class="pp-after">${esc(pAfter)}</span></span>
-          <span class="pp-stamp">${esc(stampTxt)}</span>
+          ? "0mg · 가능"
+          : `${cutStr}까지`;
+        return `<button type="button" class="paper-row${isLate ? " is-faded" : " is-safe"}${isSelected ? " is-selected" : ""}" data-paper-idx="${idx}">
+          <span class="paper-name"><span class="paper-bullet" aria-hidden="true">·</span>${esc(it.name)}</span>
+          <span class="paper-meta">${esc(metaTxt)}</span>
         </button>`;
       })
       .join("");
@@ -2256,46 +2252,132 @@
     if (!fromPopstate) popHistoryOnDrawerClose();
   }
 
-  /* ===== Unified 24-Hour Tactile Circular Time Picker Modal ===== */
+  /* ===== Minimal 60fps Draggable 24-Hour Clock Time Picker Modal (In-Place SVG Mutation) ===== */
   const BED_PRESETS_24H = [
-    { label: "초저녁 22:00", min: 22 * 60 },
     { label: "보통 23:30", min: 23 * 60 + 30 },
-    { label: "자정 00:00", min: 0 },
     { label: "야행성 02:00", min: 2 * 60 },
-    { label: "새벽 04:00", min: 4 * 60 },
-    { label: "교대·아침 08:00", min: 8 * 60 },
+    { label: "교대 08:00", min: 8 * 60 },
     { label: "낮잠 14:30", min: 14 * 60 + 30 },
   ];
 
   const DRINK_PRESETS_24H = [
-    { label: "지금 시각", min: "now" },
-    { label: "출근 08:30", min: 8 * 60 + 30 },
+    { label: "지금", min: "now" },
     { label: "점심 13:00", min: 13 * 60 },
     { label: "오후 16:00", min: 16 * 60 },
-    { label: "저녁 19:30", min: 19 * 60 + 30 },
-    { label: "야근 22:30", min: 22 * 60 + 30 },
-    { label: "새벽 01:00", min: 1 * 60 },
+    { label: "밤 22:30", min: 22 * 60 + 30 },
   ];
 
-  function applyTimePickerValue(mode, newClockMin) {
+  let tpDialMounted = false;
+  let tpDragging = false;
+
+  function applyTimePickerValue(mode, newClockMin, isDragMove = false) {
     const norm = Calc.normClockMin(newClockMin);
     resetInspectTime();
     if (mode === "bed") {
       state.bedtimeMin = norm;
-      saveState();
+      if (!isDragMove) saveState();
     } else {
       state.drinkTimeMin = norm;
       state.sipPct = 100;
     }
     syncControls();
     renderFadingPaper();
-    renderStageAndClock();
-    renderMyStatusStrip();
-    renderShelf();
+    renderStageAndClock(false, false);
+    if (!isDragMove) {
+      renderMyStatusStrip();
+      renderShelf();
+    }
     renderTimePickerModal();
   }
 
+  function ensureTimePickerDial() {
+    const dialWrap = document.getElementById("tp-dial-wrap");
+    if (!dialWrap || tpDialMounted) return;
+    tpDialMounted = true;
+
+    const cx = 130;
+    const cy = 130;
+    const r = 98;
+    const toRad = (min) => ((min / 1440) * 360 - 90) * (Math.PI / 180);
+    const pt = (min, rad = r) => [cx + rad * Math.cos(toRad(min)), cy + rad * Math.sin(toRad(min))];
+
+    let ticks = "";
+    for (let hr = 0; hr < 24; hr++) {
+      const major = hr % 3 === 0;
+      const [x1, y1] = pt(hr * 60, r - (major ? 10 : 5));
+      const [x2, y2] = pt(hr * 60, r + 2);
+      ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${major ? "rgba(242,237,228,0.48)" : "rgba(242,237,228,0.16)"}" stroke-width="${major ? 1.5 : 1}"/>`;
+      if (major) {
+        const [lx, ly] = pt(hr * 60, r - 23);
+        ticks += `<text x="${lx.toFixed(1)}" y="${(ly + 3.5).toFixed(1)}" fill="#8e8980" font-size="11" text-anchor="middle" font-family="ui-monospace,monospace">${String(hr).padStart(2, "0")}</text>`;
+      }
+    }
+
+    dialWrap.innerHTML = `<svg id="tp-dial-svg" class="tp-dial-svg" viewBox="0 0 260 260" role="slider" aria-label="드래그 가능한 24시간 시계" aria-valuemin="0" aria-valuemax="1435" aria-valuenow="1410">
+      <circle cx="${cx}" cy="${cy}" r="${r + 12}" fill="#0c0c0f" stroke="rgba(242,237,228,0.08)" stroke-width="1"/>
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(242,237,228,0.11)" stroke-width="14"/>
+      ${ticks}
+      <path id="tp-arc-path" d="" fill="none" stroke="rgba(223,165,84,0.58)" stroke-width="10" stroke-linecap="round"/>
+      <line id="tp-hand-line" x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - r}" stroke="#dfa554" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="${cx}" cy="${cy}" r="4.5" fill="#dfa554" stroke="#0c0c0f" stroke-width="1.5"/>
+      <circle id="tp-inactive-knob" cx="${cx}" cy="${cy - r}" r="6.5" fill="#0f0e0d" stroke="rgba(242,237,228,0.72)" stroke-width="2"/>
+      <circle id="tp-active-halo" cx="${cx}" cy="${cy - r}" r="18" fill="rgba(223,165,84,0.22)"/>
+      <circle id="tp-active-knob" cx="${cx}" cy="${cy - r}" r="9.5" fill="#dfa554" stroke="#0b0b0c" stroke-width="2.5"/>
+      <rect x="${cx - 56}" y="${cy + 14}" width="112" height="44" rx="4" fill="rgba(12,12,15,0.82)"/>
+      <text id="tp-center-label" x="${cx}" y="${cy + 29}" fill="#a8a39a" font-size="10.5" text-anchor="middle">잘 시각 · 오후</text>
+      <text id="tp-center-time" x="${cx}" y="${cy + 50}" fill="#f2ede4" font-size="22" font-weight="700" text-anchor="middle" font-family="ui-monospace,monospace">23:30</text>
+      <text id="tp-center-gap" x="${cx}" y="${cy - 18}" fill="#dfa554" font-size="10.5" font-weight="600" text-anchor="middle">취침까지 1시간</text>
+    </svg>`;
+
+    const dialSvg = document.getElementById("tp-dial-svg");
+    if (!dialSvg) return;
+
+    const updateFromClientXY = (clientX, clientY, isMove) => {
+      const rect = dialSvg.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const px = clientX - (rect.left + rect.width / 2);
+      const py = clientY - (rect.top + rect.height / 2);
+      let deg = (Math.atan2(py, px) * 180) / Math.PI + 90;
+      if (deg < 0) deg += 360;
+      // Smooth 5-minute snap across full 24 hours
+      const snappedMin = (Math.round(((deg / 360) * 1440) / 5) * 5) % 1440;
+      applyTimePickerValue(state.timePickerMode, snappedMin, isMove);
+    };
+
+    dialSvg.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      tpDragging = true;
+      dialSvg.classList.add("is-dragging");
+      try {
+        dialSvg.setPointerCapture(e.pointerId);
+      } catch (_) {}
+      updateFromClientXY(e.clientX, e.clientY, true);
+    });
+
+    const onMove = (e) => {
+      if (!tpDragging) return;
+      e.preventDefault();
+      updateFromClientXY(e.clientX, e.clientY, true);
+    };
+
+    const onUp = () => {
+      if (!tpDragging) return;
+      tpDragging = false;
+      dialSvg.classList.remove("is-dragging");
+      if (state.timePickerMode === "bed") saveState();
+      renderMyStatusStrip();
+      renderShelf();
+    };
+
+    dialSvg.addEventListener("pointermove", onMove);
+    dialSvg.addEventListener("pointerup", onUp);
+    dialSvg.addEventListener("pointercancel", onUp);
+    window.addEventListener("pointermove", onMove, { passive: false });
+    window.addEventListener("pointerup", onUp);
+  }
+
   function renderTimePickerModal() {
+    ensureTimePickerDial();
     const mode = state.timePickerMode;
     const drinkC = Calc.normClockMin(state.drinkTimeMin);
     const bedC = Calc.normClockMin(state.bedtimeMin);
@@ -2319,95 +2401,75 @@
       tabB.setAttribute("aria-selected", mode === "bed" ? "true" : "false");
     }
 
-    const h24 = Math.floor(activeC / 60);
-    const mm = activeC % 60;
-    const isPM = h24 >= 12;
-
-    const amBtn = document.getElementById("tp-am");
-    const pmBtn = document.getElementById("tp-pm");
-    if (amBtn) amBtn.classList.toggle("is-active", !isPM);
-    if (pmBtn) pmBtn.classList.toggle("is-active", isPM);
     const liveClockEl = document.getElementById("tp-live-clock");
     if (liveClockEl) liveClockEl.textContent = Calc.formatTime24(activeC);
 
-    // Visual 24-Hour Horizontal Timeline Bar (drink -> bedtime clearance span)
-    const tlWrap = document.getElementById("tp-timeline-wrap");
-    if (tlWrap) {
-      const { pastBedtime } = Calc.hoursToBedtime(drinkC, bedC);
-      const dPct = (drinkC / 1440) * 100;
-      const bPct = (bedC / 1440) * 100;
-      let spansHtml = "";
-      if (!pastBedtime) {
-        if (bPct >= dPct) {
-          spansHtml = `<div class="tp-tl-span" style="left:${dPct.toFixed(1)}%;width:${Math.max(1, bPct - dPct).toFixed(1)}%"></div>`;
-        } else {
-          spansHtml = `<div class="tp-tl-span" style="left:${dPct.toFixed(1)}%;width:${(100 - dPct).toFixed(1)}%"></div>
-            <div class="tp-tl-span" style="left:0%;width:${bPct.toFixed(1)}%"></div>`;
-        }
+    // Mutate persistent SVG dial attributes in-place (0 DOM teardown -> silky 60fps drag!)
+    const cx = 130;
+    const cy = 130;
+    const r = 98;
+    const toRad = (min) => ((min / 1440) * 360 - 90) * (Math.PI / 180);
+    const pt = (min, rad = r) => [cx + rad * Math.cos(toRad(min)), cy + rad * Math.sin(toRad(min))];
+
+    const { pastBedtime, diffMins } = Calc.hoursToBedtime(drinkC, bedC);
+    const spanMin = pastBedtime ? 0 : Math.min(1430, diffMins);
+    const arcEl = document.getElementById("tp-arc-path");
+    if (arcEl) {
+      if (spanMin > 0) {
+        const [sx, sy] = pt(drinkC);
+        const [ex, ey] = pt(bedC);
+        const largeArc = spanMin > 720 ? 1 : 0;
+        arcEl.setAttribute("d", `M ${sx.toFixed(1)} ${sy.toFixed(1)} A ${r} ${r} 0 ${largeArc} 1 ${ex.toFixed(1)} ${ey.toFixed(1)}`);
+      } else {
+        arcEl.setAttribute("d", "");
       }
-      tlWrap.innerHTML = `
-        <div class="tp-tl-head">
-          <span>${Calc.formatTime24(drinkC)} 마심 → ${Calc.formatTime24(bedC)} 취침</span>
-          <strong class="tp-tl-gap${pastBedtime ? " is-past" : ""}">${esc(Calc.formatGapKo(drinkC, bedC))}</strong>
-        </div>
-        <div class="tp-tl-track" aria-hidden="true">
-          ${spansHtml}
-          <span class="tp-tl-pin is-drink" style="left:${dPct.toFixed(1)}%" title="마시는 시각"></span>
-          <span class="tp-tl-pin is-bed" style="left:${bPct.toFixed(1)}%" title="잘 시각"></span>
-        </div>
-        <div class="tp-tl-ticks" aria-hidden="true">
-          <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
-        </div>
-      `;
     }
 
-    // Fast 1-Tap Hour Grid (12 buttons for current AM/PM half -> 2 taps to any of 24 hours!)
-    const hGrid = document.getElementById("tp-hour-grid");
-    if (hGrid) {
-      const startH = isPM ? 12 : 0;
-      hGrid.innerHTML = Array.from({ length: 12 }, (_, i) => {
-        const hr = startH + i;
-        const isAct = hr === h24;
-        return `<button type="button" class="tp-grid-btn${isAct ? " is-active" : ""}" data-tp-hour="${hr}">${String(hr).padStart(2, "0")}시</button>`;
-      }).join("");
-      hGrid.querySelectorAll("[data-tp-hour]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const hr = Number(btn.dataset.tpHour);
-          playSwitchClick(mode === "bed");
-          applyTimePickerValue(mode, hr * 60 + mm);
-        });
-      });
+    const [dx, dy] = pt(drinkC);
+    const [bx, by] = pt(bedC);
+    const [ax, ay] = mode === "bed" ? [bx, by] : [dx, dy];
+    const [ix, iy] = mode === "bed" ? [dx, dy] : [bx, by];
+    const [hx, hy] = pt(activeC, r - 11);
+
+    const handEl = document.getElementById("tp-hand-line");
+    const inKnob = document.getElementById("tp-inactive-knob");
+    const actHalo = document.getElementById("tp-active-halo");
+    const actKnob = document.getElementById("tp-active-knob");
+    const dialSvg = document.getElementById("tp-dial-svg");
+    if (handEl) {
+      handEl.setAttribute("x2", hx.toFixed(1));
+      handEl.setAttribute("y2", hy.toFixed(1));
+    }
+    if (inKnob) {
+      inKnob.setAttribute("cx", ix.toFixed(1));
+      inKnob.setAttribute("cy", iy.toFixed(1));
+    }
+    if (actHalo) {
+      actHalo.setAttribute("cx", ax.toFixed(1));
+      actHalo.setAttribute("cy", ay.toFixed(1));
+    }
+    if (actKnob) {
+      actKnob.setAttribute("cx", ax.toFixed(1));
+      actKnob.setAttribute("cy", ay.toFixed(1));
+    }
+    if (dialSvg) {
+      dialSvg.setAttribute("aria-valuenow", String(activeC));
     }
 
-    // Fast 1-Tap Minute Grid (00, 10, 20, 30, 40, 50 + fine ±5분 above)
-    const mGrid = document.getElementById("tp-min-grid");
-    if (mGrid) {
-      const mins = [0, 10, 20, 30, 40, 50];
-      mGrid.innerHTML = mins
-        .map((mVal) => {
-          const isAct = Math.abs(mm - mVal) < 5;
-          return `<button type="button" class="tp-grid-btn${isAct ? " is-active" : ""}" data-tp-min="${mVal}">${String(mVal).padStart(2, "0")}분</button>`;
-        })
-        .join("");
-      mGrid.querySelectorAll("[data-tp-min]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const mVal = Number(btn.dataset.tpMin);
-          playSwitchClick(mode === "bed");
-          applyTimePickerValue(mode, h24 * 60 + mVal);
-        });
-      });
+    const periodKo = activeC >= 720 ? "오후" : "오전";
+    const cLbl = document.getElementById("tp-center-label");
+    const cTime = document.getElementById("tp-center-time");
+    const cGap = document.getElementById("tp-center-gap");
+    if (cLbl) cLbl.textContent = `${mode === "bed" ? "잘 시각" : "마시는 시각"} · ${periodKo}`;
+    if (cTime) cTime.textContent = Calc.formatTime24(activeC);
+    if (cGap) {
+      cGap.textContent = Calc.formatGapKo(drinkC, bedC);
+      cGap.setAttribute("fill", pastBedtime ? "#d4694a" : "#dfa554");
     }
 
-    // Presets
-    const preLbl = document.getElementById("tp-presets-label");
+    // Minimal 4 quiet presets
     const preRow = document.getElementById("tp-presets-row");
     const presets = mode === "bed" ? BED_PRESETS_24H : DRINK_PRESETS_24H;
-    if (preLbl) {
-      preLbl.textContent =
-        mode === "bed"
-          ? "자주 쓰는 취침 시각 (교대근무·낮잠 포함 24시간)"
-          : "자주 쓰는 섭취 시각 (원탭 선택)";
-    }
     if (preRow) {
       preRow.innerHTML = presets
         .map((p) => {
@@ -2421,7 +2483,7 @@
           const raw = btn.dataset.tpPreset;
           const val = raw === "now" ? Calc.normClockMin(getDefaultDrinkMin()) : Number(raw);
           playSwitchClick(mode === "bed");
-          applyTimePickerValue(mode, val);
+          applyTimePickerValue(mode, val, false);
         });
       });
     }

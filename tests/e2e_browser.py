@@ -66,18 +66,18 @@ def main():
             page.on("pageerror", lambda e: errors.append(f"desktop pageerror: {e}"))
             page.on("console", lambda m: errors.append(f"desktop console.{m.type}: {m.text}") if m.type == "error" else None)
 
-            # First verify default landing '/' opens at REAL current clock time with 5 verbatim AI prose sentences
+            # First verify default landing '/' opens at REAL current clock time with 5 clean AI recommendation lines
             page.goto(f"{base}/", wait_until="networkidle")
-            page.wait_for_selector(".paper-prose-item")
+            page.wait_for_selector(".paper-row")
             page.wait_for_timeout(300)
             check_layout(page, "desktop-landing")
-            assert page.locator(".paper-prose-item").count() == 5, "첫 종이 5개 원문 문장 누락"
+            assert page.locator(".paper-row").count() == 5, "첫 종이 5개 품목 누락"
             assert "is-active" in (page.locator("#btn-drink-now").get_attribute("class") or ""), "초기 시각이 실제 지금 시각이 아님"
 
-            # Tap 1-click '22:30' night preview -> 4/5 verbatim sentences crossed out, clear '불 못 끔', sip-cutoff visible
+            # Tap 1-click '22:30' night preview -> 4/5 names crossed out, clear '불 못 끔', sip-cutoff visible
             page.locator("#btn-drink-night").click()
             page.wait_for_timeout(350)
-            assert page.locator(".paper-prose-item.is-faded").count() >= 4, "22:30 지워진 문장 4개 미만"
+            assert page.locator(".paper-row.is-faded").count() >= 4, "22:30 지워진 음료 4개 미만"
             assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "22:30 판정은 분명한 '불 못 끔'이어야 함"
             assert page.locator("#sip-control-box").is_visible(), "소등 남김선 막대 미표시"
             visible_q_links = page.evaluate(
@@ -99,12 +99,12 @@ def main():
             assert "소등 가능" in page.locator("#stage-status-pill").inner_text(), "남김선 드래그 소등 실패"
 
             # Click surviving 0mg drink ('광동 비타500') -> stays OFF cleanly; switch to Paper 2/2
-            page.locator(".paper-prose-item.is-safe").first.click()
+            page.locator(".paper-row.is-safe").first.click()
             page.wait_for_timeout(300)
             assert "소등 가능" in page.locator("#stage-status-pill").inner_text()
             page.locator("#btn-next-paper").click()
             page.wait_for_timeout(250)
-            assert page.locator(".paper-prose-item").count() == 3, "둘째 종이(네이버 브리핑 3개) 전환 실패"
+            assert page.locator(".paper-row").count() == 3, "둘째 종이(네이버 브리핑 3개) 전환 실패"
 
             # Explicit afternoon URL (?at=960&bed=1410) -> Mega Coffee 83mg + Braun bedside clock step-by-step
             page.goto(f"{base}/?at=960&bed=1410", wait_until="networkidle")
@@ -168,14 +168,25 @@ def main():
             page.wait_for_timeout(350)
             assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "취침 시각 복귀 실패"
 
-            # Test Fast 2-Tap 24-hour Hour x Minute Grid Time Picker (including shift-worker 08:30 bedtime!)
+            # Test REAL continuous pointer drag on the 24-hour Circular Clock Hand (00:00 -> 06:00 -> 08:00 + fine +5m!)
             page.locator("#btn-edit-bed-time").click()
-            page.wait_for_selector("#tp-hour-grid .tp-grid-btn")
-            page.locator("#tp-am").click()
-            page.locator('[data-tp-hour="8"]').click()
-            page.locator('[data-tp-min="30"]').click()
+            page.wait_for_selector("#tp-dial-svg")
+            dial_box = page.locator("#tp-dial-svg").bounding_box()
+            cx = dial_box["x"] + dial_box["width"] / 2
+            cy = dial_box["y"] + dial_box["height"] / 2
+            # Drag smoothly from 3 o'clock (06:00) -> 4 o'clock (08:00) on the 24h ring!
+            page.mouse.move(cx + 95, cy)
+            page.mouse.down()
+            page.mouse.move(cx + 82, cy + 48, steps=8)
+            page.mouse.up()
             page.wait_for_timeout(150)
-            assert page.locator("#bed-display").inner_text().strip() == "08:30", "24시간 2탭 08:30 취침 설정 실패"
+            dragged_bed = page.locator("#bed-display").inner_text().strip()
+            assert dragged_bed.startswith("08:"), f"24시간 원형 시계 드래그 실패: {dragged_bed}"
+            # Verify fine +5m stepper works on top of dragged position
+            page.locator('[data-tp-step="5"]').click()
+            page.wait_for_timeout(100)
+            stepped_bed = page.locator("#bed-display").inner_text().strip()
+            assert stepped_bed != dragged_bed, f"미세 +5분 조정 실패: {stepped_bed}"
             check_layout(page, "desktop-time-picker")
             page.screenshot(path=str(SHOTS / "desktop-time-picker.png"), full_page=False)
             page.locator('[data-tp-preset="1410"]').click()
@@ -258,19 +269,19 @@ def main():
             page.on("pageerror", lambda e: errors.append(f"mobile pageerror: {e}"))
             page.on("console", lambda m: errors.append(f"mobile console.{m.type}: {m.text}") if m.type == "error" else None)
             page.goto(f"{base}/?at=1350&bed=1410", wait_until="networkidle")
-            page.wait_for_selector(".paper-prose-item")
+            page.wait_for_selector(".paper-row")
             page.wait_for_timeout(350)
             check_layout(page, "mobile-390")
-            # Verify Mobile First-Screen Rule: Lamp + Time Slider + Verbatim AI Answer ALL visible in 844px fold!
+            # Verify Mobile First-Screen Rule: Lamp + Time Slider + AI Answer ALL visible in 844px fold!
             fold_check = page.evaluate(
                 """() => {
                     const lamp = document.getElementById('bedroom-canvas').getBoundingClientRect();
                     const slider = document.getElementById('drink-range').getBoundingClientRect();
-                    const firstProse = document.querySelector('.paper-prose-item').getBoundingClientRect();
-                    return { lampB: Math.round(lamp.bottom), sliderB: Math.round(slider.bottom), proseB: Math.round(firstProse.bottom) };
+                    const firstRow = document.querySelector('.paper-row').getBoundingClientRect();
+                    return { lampB: Math.round(lamp.bottom), sliderB: Math.round(slider.bottom), rowB: Math.round(firstRow.bottom) };
                 }"""
             )
-            assert fold_check["sliderB"] < 844 and fold_check["proseB"] < 844, f"모바일 첫 화면에 전등·막대·AI답 동시 노출 실패: {fold_check}"
+            assert fold_check["sliderB"] < 844 and fold_check["rowB"] < 844, f"모바일 첫 화면에 전등·막대·AI답 동시 노출 실패: {fold_check}"
             mobile_h = page.evaluate("() => document.documentElement.scrollHeight")
             # Mobile-only horizontal shelves keep total vertical height super compact
             assert mobile_h < 6200, f"모바일 세로 높이가 너무 김: {mobile_h}px"
