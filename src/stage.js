@@ -55,15 +55,15 @@
     let height = 270;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    let targetIntensity = 0.82;
-    let curIntensity = 0.82;
-    let curStatus = "on";
-    let curRemMg = 83;
+    let targetIntensity = 0.55;
+    let curIntensity = 0.55;
+    let curStatus = "dim";
+    let curRemMg = null;
     let curUnknownMg = false;
     let curClockStr = "23:30";
     let curDayNote = "오늘";
     let curOffsetMin = 0;
-    let curHudLabel = "";
+    let curHudLabel = "GenRank 응답 확인 중…";
     let curDawnLabel = "";
     let curNightstand = []; // [{ container, label }]
 
@@ -611,7 +611,9 @@
       ctx.font = "600 12px ui-monospace, SFMono-Regular, Menlo, monospace";
       ctx.fillStyle =
         curStatus === "off" ? "#7eb8a0" : curStatus === "dim" ? "#dfa554" : "#d4694a";
-      const tag = curHudLabel || `${curClockStr} · 추정 잔량 ${Math.round(curRemMg)}mg`;
+      const tag =
+        curHudLabel ||
+        (curRemMg === null ? `${curClockStr} · 데이터 대기 중` : `${curClockStr} · 추정 잔량 ${Math.round(curRemMg)}mg`);
       ctx.fillText(tag, 16, h - 14);
 
       if (w >= 460) {

@@ -2296,3 +2296,138 @@ code { font-family: var(--font-mono); font-size: 0.9em; color: var(--ink-2); }
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+
+/* ===== v14 Top-of-Hero Reliability Banner + 2 Direct Next-Action Buttons + Clean Mobile Stage ===== */
+.hero-status-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border: 1px solid rgba(212, 105, 74, 0.55);
+  background: rgba(24, 15, 13, 0.94);
+  color: var(--ink);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.hero-status-banner[hidden] {
+  display: none !important;
+}
+.hero-status-banner[data-ui-state="slow"] {
+  border-color: rgba(223, 165, 84, 0.48);
+  background: rgba(24, 20, 14, 0.92);
+}
+.ui-state-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--tungsten);
+}
+.ui-state-dot.is-error {
+  background: var(--terracotta);
+}
+.ui-state-dot.is-empty {
+  background: var(--tungsten);
+}
+.ui-retry-btn,
+.ui-reset-btn {
+  border-color: var(--tungsten);
+  color: var(--tungsten);
+  font-weight: 600;
+  margin-left: auto;
+}
+.ui-retry-btn:hover,
+.ui-reset-btn:hover {
+  background: var(--tungsten);
+  color: #0b0b0c;
+}
+.paper-error-empty {
+  padding: 16px 10px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  text-align: center;
+  border: 1px dashed var(--line-strong);
+}
+
+/* Immediate 1-Tap Next-Action Row inside Paper Verdict */
+.verdict-next-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px;
+  margin-top: 7px;
+}
+.verdict-next-actions:empty {
+  display: none;
+}
+.verdict-act-btn {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  background: rgba(242, 237, 228, 0.03);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 2px;
+  cursor: pointer;
+  text-align: center;
+  word-break: keep-all;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.verdict-act-btn:hover {
+  border-color: var(--tungsten);
+  color: var(--tungsten);
+}
+.verdict-act-btn.is-primary {
+  background: rgba(126, 184, 160, 0.14);
+  border-color: rgba(126, 184, 160, 0.62);
+  color: #b7e2cf;
+}
+.verdict-act-btn.is-primary:hover {
+  background: var(--sage);
+  border-color: var(--sage);
+  color: #08100d;
+}
+.verdict-act-btn.is-accent {
+  background: rgba(223, 165, 84, 0.13);
+  border-color: rgba(223, 165, 84, 0.58);
+  color: var(--tungsten);
+}
+.verdict-act-btn.is-accent:hover {
+  background: var(--tungsten);
+  border-color: var(--tungsten);
+  color: #0b0b0c;
+}
+
+/* Mobile First-Screen Decluttering: keep 3 secondary stage buttons BELOW the hero paper on mobile! */
+.mobile-stage-tools {
+  display: none;
+}
+@media (max-width: 920px) {
+  .hero-stage-grid .cinema-caption .stage-cta-row {
+    display: none;
+  }
+  .mobile-stage-tools {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .mobile-stage-tools .stage-btn {
+    padding: 0 6px;
+    font-size: 11.5px;
+  }
+}
+
+/* Why this exists: the maker's own messages to AI */
+.why-section { max-width: 680px; margin: 36px auto 24px; }
+.why-section h2 { margin: 0 0 20px; font-size: 26px; line-height: 1.4; }
+.why-chat { list-style: none; margin: 0 0 20px; padding: 0; }
+.why-chat li { display: grid; grid-template-columns: 84px 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid rgba(223, 165, 84, 0.18); }
+.why-chat li:last-child { border-bottom: 1px solid rgba(223, 165, 84, 0.18); }
+.why-chat time { font-size: 13px; line-height: 27px; color: #a8a39a; }
+.why-chat q { font-size: 17px; line-height: 27px; word-break: keep-all; }
+.why-section p { margin: 0; font-size: 15px; line-height: 1.8; word-break: keep-all; }

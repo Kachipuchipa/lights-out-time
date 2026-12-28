@@ -930,7 +930,7 @@ def build(cache_dir: pathlib.Path | None = None) -> dict:
         json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
-    for fname in ("calc.js", "vessels.js", "stage.js", "app.js", "style.css"):
+    for fname in ("calc.js", "vessels.js", "stage.js", "ui-states.js", "app.js", "style.css"):
         shutil.copy2(SRC_DIR / fname, SITE_DIR / fname)
     img_src = ROOT / "assets" / "img"
     if img_src.exists():
@@ -950,13 +950,7 @@ def build(cache_dir: pathlib.Path | None = None) -> dict:
     (SITE_DIR / "icon.svg").write_text(icon_svg, encoding="utf-8")
 
     total_half = audit["coffee"]["half_life"] + audit["energy"]["half_life"] + audit["night"]["half_life"] + audit["otc"]["half_life"]
-    og_gen.make_og(
-        SITE_DIR / "og.png",
-        title="불 꺼질 시간",
-        subtitle=f"시각을 밀면 AI의 답에서 이미 늦은 음료 이름이 지워지고\n침실 스탠드 불빛이 바뀝니다. (GenRank {len(questions_out)}질문 {audit['total_responses']}편)",
-        badge=f"GENRANK.COM · {audit['week_start']} 주 실측",
-        stats_line=f"커피 mg {audit['coffee']['mg']}/{audit['coffee']['responses']} · 에너지 mg {audit['energy']['mg']}/{audit['energy']['responses']} · 반감기 {total_half}/{audit['total_responses']}편",
-    )
+    og_gen.make_hero_og(SITE_DIR / "og.png", week=audit["week_start"])
 
     write_index_html(payload)
 
@@ -1098,6 +1092,8 @@ def write_index_html(payload: dict):
         <p class="hero-sub">시각을 밀면 취침 시 체내 카페인이 25mg(박카스 1병 미만) 넘게 남는 음료가 AI 답에서 지워지고 침실 불빛이 켜집니다.</p>
       </div>
 
+      <div id="hero-status-banner" class="status-banner hero-status-banner" role="alert" aria-live="assertive" hidden></div>
+
       <div class="hero-stage-grid" id="hero-stage-grid">
         <figure class="cinema-frame" id="stage-shell">
           <canvas id="bedroom-canvas" class="bedroom-canvas" aria-label="침실 스탠드 조명과 탁자 위 시계 시뮬레이션"></canvas>
@@ -1106,9 +1102,9 @@ def write_index_html(payload: dict):
               <img id="stage-drink-thumb" class="stage-thumb thumb-on" src="./img/can.webp" alt="동서식품 레드불 에너지 드링크" width="48" height="48">
               <div class="stage-drink-meta">
                 <div class="meta-kicker-line">
-                  <span id="stage-status-pill" class="status-word word-on">불 못 끔</span>
+                  <span id="stage-status-pill" class="status-word word-dim">불러오는 중</span>
                   <span class="meta-sep" aria-hidden="true">/</span>
-                  <span id="stage-drink-sub">23:30 잔량 · 마감 16:50쯤까지</span>
+                  <span id="stage-drink-sub">GenRank 응답 데이터를 확인하고 있습니다…</span>
                 </div>
                 <div class="stage-name-row">
                   <strong id="stage-drink-name">동서식품 레드불 에너지 드링크 · 62.5mg</strong>
@@ -1161,7 +1157,8 @@ def write_index_html(payload: dict):
           </div>
 
           <div class="paper-verdict" id="paper-verdict" aria-live="polite">
-            <p id="paper-verdict-text" class="paper-verdict-text">남은 이름을 누르면 불이 꺼지고, 지워진 이름을 누르면 남김선이 나옵니다.</p>
+            <p id="paper-verdict-text" class="paper-verdict-text">시각 막대를 밀어 AI의 추천이 몇 시부터 지워지는지 확인해 보세요.</p>
+            <div id="verdict-next-actions" class="verdict-next-actions"></div>
             <div id="sip-control-box" class="sip-control-box" hidden>
               <div class="sip-head">
                 <label for="sip-range" id="sip-label" class="sip-label">마실 양 덜어내기</label>
@@ -1180,6 +1177,12 @@ def write_index_html(payload: dict):
             <button type="button" id="btn-next-paper" class="paper-next-btn">다른 AI의 답 1/{paper_total}</button>
           </div>
         </aside>
+      </div>
+
+      <div class="mobile-stage-tools" aria-label="침실 시계 및 상세 보조 기능">
+        <button type="button" class="btn-line stage-btn" data-proxy-click="btn-time-play">시간 흘려보기</button>
+        <button type="button" class="btn-line stage-btn" data-proxy-click="btn-nightstand-mode">침실 시계 모드</button>
+        <button type="button" class="btn-line stage-btn" data-proxy-click="btn-stage-detail">상세 · 곡선</button>
       </div>
 
       <div class="settings-bar" id="switchboard" aria-label="취침 시각 및 개인 기준 설정">
@@ -1229,9 +1232,9 @@ def write_index_html(payload: dict):
       <div class="shelf-intro">
         <div>
           <p class="eyebrow">AI 답변 등장 메뉴 {len(drinks)}종 · GenRank {len(questions)}개 질문 실측</p>
-          <h2 class="shelf-heading">지금 마실 음료나 오늘 마신 기록을 골라보세요</h2>
+          <h2 class="shelf-heading">커피·편의점 음료·야간 차·상비약 {len(drinks)}종, 몇 시부터 지워질까요?</h2>
         </div>
-        <p class="shelf-sub">AI 6곳 답변에 등장한 카페·편의점·야간 차·상비약 {len(drinks)}종입니다. 사진이 어둡게 꺼진 메뉴만 설정한 취침 시각에 25mg(박카스 1병 미만) 아래로 내려갑니다.</p>
+        <p class="shelf-sub">AI 6곳 답변에 등장한 {len(drinks)}종입니다. 사진이 어둡게 꺼진 메뉴만 설정한 취침 시각에 25mg(박카스 1병 미만) 아래로 내려갑니다.</p>
       </div>
       <div class="shelf-toolbar">
         <div class="shelf-tabs" id="shelf-tabs" role="tablist" aria-label="진열대 선반 선택">
@@ -1346,6 +1349,17 @@ def write_index_html(payload: dict):
       </details>
     </section>
 
+    <section class="why-section" aria-labelledby="why-title">
+      <h2 id="why-title">“낼시험인데 지금 어케”</h2>
+      <ol class="why-chat" aria-label="올해 만든 사람이 AI에게 실제로 보낸 말">
+        <li><time datetime="2026-04-27">4월 27일</time><q>밤샜는데 커피 오어 몬스터</q></li>
+        <li><time datetime="2026-08-27">8월 27일</time><q>자 지금까지 못잠 어캄</q></li>
+        <li><time datetime="2026-08-31">8월 31일</time><q>지금 안자도 되는거야? 낼쓰러지는거아님?</q></li>
+        <li><time datetime="2026-12-03">12월 3일</time><q>7시에 몬스터도마셨고 … 잠이 안드네</q></li>
+      </ol>
+      <p>올해 제가 AI에게 실제로 보낸 말들입니다. 저는 카페인에 약하고 밤낮이 자주 바뀌는데, 시험 기간이면 또 카페인을 찾습니다. AI는 커피를 골라 주고 반감기도 설명해 줬지만, 마신 카페인으로 몇 시에 잘 수 있는지 계산해 준 적은 없었습니다. 새벽 1시에 “지금 어케”라고 묻는 건 이미 늦은 때라, 마시기 전에 여는 화면을 만들었습니다.</p>
+    </section>
+
     <footer class="site-footer">
       <p><strong>출처: <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com</a></strong> (측정 주 {week}, 방법론 {audit["methodology_version"]}) · <a href="https://nedrug.mfds.go.kr/searchDrug" target="_blank" rel="noopener">식품의약품안전처 의약품안전나라</a> · <a href="https://astro.kasi.re.kr/life/pageView/9" target="_blank" rel="noopener">한국천문연구원 출몰시각 기준</a> · 각 브랜드 공식 영양성분표.</p>
       <p class="disclaimer">안내: 성인 평균 반감기(5시간, 개인차 3~7시간 · 임신 후반 10.5시간)와 25mg/50mg 구간은 이해를 돕기 위한 본 서비스 자체 표시선이며 의학적 진단이나 수면 시각 보장이 아닙니다. 감기약·진통제에는 항히스타민 등 타 유효성분이 함께 들어 있으므로 무수카페인 합산 참고용으로만 확인하시고 복약 선택·변경은 반드시 약사·의사와 상담하세요. 입력한 기록은 브라우저 안에만 저장됩니다.</p>
@@ -1444,6 +1458,7 @@ def write_index_html(payload: dict):
   <script src="./calc.js"></script>
   <script src="./vessels.js"></script>
   <script src="./stage.js"></script>
+  <script src="./ui-states.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

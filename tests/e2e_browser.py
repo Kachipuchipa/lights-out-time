@@ -74,11 +74,13 @@ def main():
             assert page.locator(".paper-row").count() == 5, "첫 종이 5개 품목 누락"
             assert "is-active" in (page.locator("#btn-drink-now").get_attribute("class") or ""), "초기 시각이 실제 지금 시각이 아님"
 
-            # Tap 1-click '22:30' night preview -> 4/5 names crossed out, clear '불 못 끔', sip-cutoff visible
+            # Tap 1-click '22:30' night preview -> 4/5 names crossed out, clear '불 못 끔', 2 direct action buttons + sip-cutoff visible
             page.locator("#btn-drink-night").click()
             page.wait_for_timeout(350)
             assert page.locator(".paper-row.is-faded").count() >= 4, "22:30 지워진 음료 4개 미만"
             assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "22:30 판정은 분명한 '불 못 끔'이어야 함"
+            assert page.locator("#btn-act-swap-safe").is_visible(), "판정 직후 0mg 교체 버튼 미표시"
+            assert page.locator("#btn-act-cut-sip").is_visible(), "판정 직후 남김선 기록 버튼 미표시"
             assert page.locator("#sip-control-box").is_visible(), "소등 남김선 막대 미표시"
             visible_q_links = page.evaluate(
                 """() => Array.from(document.querySelectorAll('a[href*="genrank.com/ko-kr/q/"]'))
@@ -86,6 +88,16 @@ def main():
             )
             assert visible_q_links >= 12, f"보이는 GenRank 질문 링크 부족: {visible_q_links}"
             page.screenshot(path=str(SHOTS / "desktop-home.png"), full_page=False)
+
+            # Test immediate 1-tap action '#btn-act-cut-sip' -> lamp OFF + logged (1) -> clear tray back to 0
+            page.locator("#btn-act-cut-sip").click()
+            page.wait_for_timeout(350)
+            assert "소등 가능" in page.locator("#stage-status-pill").inner_text(), "110mL 바로 기록 버튼 소등 실패"
+            assert page.locator("#tray-count").inner_text() == "1", "110mL 바로 기록 버튼 저장 실패"
+            page.evaluate("() => localStorage.clear()")
+            page.goto(f"{base}/", wait_until="networkidle")
+            page.locator("#btn-drink-night").click()
+            page.wait_for_timeout(300)
 
             # Drag interactive sip-cutoff slider down to 40% -> bedroom lamp clicks OFF without swapping drink!
             page.evaluate(
@@ -287,7 +299,13 @@ def main():
             assert first_sb == "스타벅스", f"Expected 스타벅스 first, got {first_sb}"
             page.locator("#search-input").fill("판콜")
             assert page.locator(".drink-card").count() >= 1
-            page.locator("#search-input").fill("")
+            # Empty search result state check (UIStates.showEmptyResultState)
+            page.locator("#search-input").fill("존재하지않는음료xyz")
+            page.wait_for_timeout(150)
+            assert page.locator('#status-banner[data-ui-state="empty"]').is_visible(), "빈 결과 안내 미표시"
+            page.locator("#btn-reset-filter").click()
+            page.wait_for_timeout(150)
+            assert page.locator(".drink-card").count() == 47, "조건 초기화 버튼 미작동"
 
             # Item 18: Teen daily limit exceeded (60kg = 150mg) must NOT show '소등 가능'
             page.goto(f"{base}/?at=480&bed=1410&prof=teen", wait_until="networkidle")
@@ -316,20 +334,28 @@ def main():
             page.wait_for_selector(".paper-row")
             page.wait_for_timeout(350)
             check_layout(page, "mobile-390")
-            # Verify Mobile First-Screen Rule: Lamp + Time Slider + ALL 5 AI Answer rows (including Vita500!) fit inside 844px!
+            # Verify Mobile First-Screen Rule: Lamp + Time Slider + ALL 5 AI Answer rows + 2 Next-Action buttons fit inside 844px!
             fold_check = page.evaluate(
                 """() => {
                     const lamp = document.getElementById('bedroom-canvas').getBoundingClientRect();
                     const slider = document.getElementById('drink-range').getBoundingClientRect();
                     const rows = document.querySelectorAll('.paper-row');
                     const lastRow = rows[rows.length - 1].getBoundingClientRect();
-                    return { lampB: Math.round(lamp.bottom), sliderB: Math.round(slider.bottom), lastRowB: Math.round(lastRow.bottom) };
+                    const nextAct = document.getElementById('verdict-next-actions').getBoundingClientRect();
+                    return {
+                        lampB: Math.round(lamp.bottom),
+                        sliderB: Math.round(slider.bottom),
+                        lastRowB: Math.round(lastRow.bottom),
+                        nextActB: Math.round(nextAct.bottom),
+                    };
                 }"""
             )
-            assert fold_check["sliderB"] < 844 and fold_check["lastRowB"] <= 844, f"모바일 첫 화면에 전등·막대·비타500까지 5줄 전체 노출 실패: {fold_check}"
+            assert fold_check["sliderB"] < 844 and fold_check["lastRowB"] <= 844 and fold_check["nextActB"] <= 844, (
+                f"모바일 첫 화면에 전등·막대·비타500·다음행동 버튼 동시 노출 실패: {fold_check}"
+            )
             mobile_h = page.evaluate("() => document.documentElement.scrollHeight")
             # Mobile-only horizontal shelves keep total vertical height super compact
-            assert mobile_h < 6200, f"모바일 세로 높이가 너무 김: {mobile_h}px"
+            assert mobile_h < 6400, f"모바일 세로 높이가 너무 김: {mobile_h}px"
             page.screenshot(path=str(SHOTS / "mobile-home.png"), full_page=False)
 
             # Verify horizontal shelf display on mobile
@@ -386,6 +412,33 @@ def main():
                 page.wait_for_selector(".drink-card")
                 check_layout(page, f"mobile-{w}")
                 ctx.close()
+
+            # 4. Blocked data.json on 390x844 mobile -> visible top #hero-status-banner, NO wrong 83mg, working retry!
+            err_ctx = browser.new_context(viewport={"width": 390, "height": 844})
+            err_page = err_ctx.new_page()
+            block_active = True
+
+            def handle_data_route(route):
+                if block_active:
+                    route.fulfill(status=503, body="Service Unavailable")
+                else:
+                    route.continue_()
+
+            err_page.route("**/data.json*", handle_data_route)
+            err_page.goto(f"{base}/", wait_until="domcontentloaded")
+            err_page.wait_for_selector('#hero-status-banner[data-ui-state="error"]')
+            err_page.wait_for_timeout(250)
+            banner_box = err_page.locator("#hero-status-banner").bounding_box()
+            assert banner_box and banner_box["y"] < 260, f"오류 배너가 첫 화면 상단에 없음: {banner_box}"
+            body_txt = err_page.locator("body").inner_text()
+            assert "83mg" not in body_txt, "data.json 실패 시 잘못된 83mg 노출됨"
+            err_page.screenshot(path=str(SHOTS / "mobile-error-state.png"), full_page=False)
+            # Unblock and click retry -> recovers cleanly!
+            block_active = False
+            err_page.locator("#btn-retry-load").click()
+            err_page.wait_for_selector(".paper-row")
+            assert err_page.locator("#hero-status-banner").is_hidden(), "재시도 후 오류 배너가 닫히지 않음"
+            err_ctx.close()
 
             browser.close()
     finally:

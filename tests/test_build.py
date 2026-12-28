@@ -103,7 +103,7 @@ class TestCaffeineBuild(unittest.TestCase):
 
     def test_static_seo_pages_and_lightweight_assets(self):
         for fname in (
-            "index.html", "data.json", "calc.js", "vessels.js", "stage.js", "app.js", "style.css",
+            "index.html", "data.json", "calc.js", "vessels.js", "stage.js", "ui-states.js", "app.js", "style.css",
             "og.png", "icon.svg", "robots.txt", "sitemap.xml",
             "fonts/GowunBatang-Bold.woff2", "fonts/GowunBatang-Regular.woff2",
             "img/room-lit.webp", "img/room-off.webp", "img/cup-tall.webp",
@@ -168,6 +168,14 @@ class TestCaffeineBuild(unittest.TestCase):
         glow = [it for p in papers for it in p["items"] if "글로우" in it["name"]]
         self.assertTrue(vita and all(it["drink_id"] is None and it["volume_ml"] is None for it in vita))
         self.assertTrue(glow and all(it["drink_id"] is None for it in glow))
+
+        # 11. v14 top hero status banner + ui-states.js + clean objective README (no self-praise or other entry names)
+        idx_html = (SITE / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="hero-status-banner"', idx_html)
+        self.assertIn('src="./ui-states.js"', idx_html)
+        readme_txt = (ROOT / "README.md").read_text(encoding="utf-8")
+        for banned in ("독창적", "최초", "혁신적", "아까 마신 거까지", "어젯잔"):
+            self.assertNotIn(banned, readme_txt, f"README 금지어 발견: {banned}")
 
 
 if __name__ == "__main__":
