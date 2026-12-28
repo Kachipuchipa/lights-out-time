@@ -46,7 +46,7 @@
           <p class="eyebrow">GENRANK.COM · 2026-12-20 주 · AI 6곳 답변 150편 분석 · 취침 잔량 계산 0/150편</p>
           <h1 class="hero-title">AI가 추천한 이 음료, 오늘 밤 불 끌 수 있을까요?</h1>
         </div>
-        <p class="hero-sub">시각을 밀면 취침 시 체내 카페인이 25mg(박카스 1병 미만) 넘게 남는 음료가 AI 답에서 지워집니다. 음료를 누르면 마셨을 때 불을 끌 수 있는지 보입니다.</p>
+        <p class="hero-sub">시각을 밀면 취침 시 남은 카페인에 따라 25mg 미만 괜찮음(초록)·25~50mg 주의(노랑)·50mg 이상 위험(빨강·잠들기 어려울 수 있음)으로 바뀌고, 위험 음료에 취소선이 그어집니다.</p>
       </div>
 
       <div id="hero-status-banner" class="status-banner hero-status-banner" role="alert" aria-live="assertive" hidden></div>
@@ -78,6 +78,9 @@
         </figure>
 
         <aside class="fading-paper" id="fading-paper" aria-label="시각에 따라 늦은 음료가 지워지는 AI 답변">
+          <div class="paper-scene-tabs" id="paper-scene-tabs" role="tablist" aria-label="AI 추천 질문 선택">
+            <button type="button" class="paper-tab-btn is-active" data-paper-tab="energy" role="tab" aria-selected="true">에너지</button><button type="button" class="paper-tab-btn" data-paper-tab="coffee" role="tab" aria-selected="false">저가 커피</button><button type="button" class="paper-tab-btn" data-paper-tab="otc" role="tab" aria-selected="false">감기약</button><button type="button" class="paper-tab-btn" data-paper-tab="tea" role="tab" aria-selected="false">밤 휴식 차</button>
+          </div>
           <div class="paper-head">
             <p class="paper-q" id="paper-question">AI 실제 추천 답안 · 시각을 밀면 늦은 음료가 지워집니다</p>
             <h2 class="paper-title" id="paper-heading">“카페인 적게 든 에너지 드링크 추천해 줘”</h2>
@@ -114,17 +117,18 @@
           </div>
 
           <div class="paper-verdict" id="paper-verdict" aria-live="polite">
-            <p id="paper-verdict-text" class="paper-verdict-text">시각 막대를 밀어 AI의 추천이 몇 시부터 지워지는지 확인해 보세요.</p>
+            <p id="paper-verdict-text" class="paper-verdict-text">시각 막대를 밀어 AI의 추천이 몇 시부터 주의·위험 구간에 드는지 확인해 보세요.</p>
             <div id="sip-control-box" class="sip-control-box" hidden>
               <label for="sip-range" id="sip-label" class="sip-label">마실 양</label>
               <input id="sip-range" class="precision-slider sip-slider" type="range" min="10" max="250" step="10" value="250" aria-label="마실 양 조절">
               <output id="sip-display" class="sip-val" for="sip-range">250mL</output>
+              <button type="button" id="btn-snap-safe-sip" class="sip-snap-btn" hidden>110mL 맞춤</button>
             </div>
             <div id="verdict-next-actions" class="verdict-next-actions"></div>
           </div>
 
           <div class="paper-footer">
-            <span class="paper-basis" id="paper-basis">23:30 잔량 25mg(박카스 1병 미만) 넘으면 지워짐 · 수면 보장 아님</span>
+            <span class="paper-basis" id="paper-basis">25mg 미만 괜찮음 · 25~50mg 주의 · 50mg 이상 위험(잠들기 어려울 수 있음)</span>
             <button type="button" id="btn-next-paper" class="paper-next-btn">다른 AI의 답 1/2</button>
           </div>
         </aside>
@@ -144,7 +148,6 @@
           </div>
           <div class="settings-summary-right">
             <span id="time-gap-badge" class="gap-badge">취침까지 1시간</span>
-            <button type="button" id="btn-hero-curve" class="hero-curve-btn">내 해독 곡선 · 현황 ↗</button>
           </div>
         </div>
 
@@ -179,13 +182,13 @@
 
     <section class="my-status-strip" id="my-status-strip" aria-label="오늘 내 카페인 및 소등 예상 통계"></section>
 
-    <section class="shelf-section" aria-label="AI 답변 등장 음료 및 상비약 진열대">
+    <section class="shelf-section" aria-label="AI 답변 등장 음료 및 상비약 마감 시간표">
       <div class="shelf-intro">
         <div>
           <p class="eyebrow">AI 답변 등장 메뉴 47종 · GenRank 25개 질문 실측</p>
-          <h2 class="shelf-heading">커피·편의점 음료·야간 차·상비약 47종, 몇 시부터 지워질까요?</h2>
+          <h2 class="shelf-heading">커피·편의점 음료·야간 차·상비약 47종 마감 시간표</h2>
         </div>
-        <p class="shelf-sub">AI 6곳 답변에 등장한 47종입니다. 사진이 어둡게 꺼진 메뉴만 설정한 취침 시각에 25mg(박카스 1병 미만) 아래로 내려갑니다.</p>
+        <p class="shelf-sub">AI 6곳 답변에 등장한 47종의 취침 전 마감 시각입니다. 불이 꺼진 항목만 설정한 취침 시각에 25mg(박카스 1병 미만) 아래로 내려갑니다.</p>
       </div>
       <div class="shelf-toolbar">
         <div class="shelf-tabs" id="shelf-tabs" role="tablist" aria-label="진열대 선반 선택">
@@ -205,7 +208,7 @@
           </label>
           <label class="safe-toggle">
             <input id="only-safe" type="checkbox">
-            <span>불 끌 수 있는 것만</span>
+            <span>괜찮은 것만 (25mg 미만)</span>
           </label>
         </div>
       </div>

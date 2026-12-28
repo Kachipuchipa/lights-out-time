@@ -88,12 +88,29 @@ class TestCaffeineBuild(unittest.TestCase):
 
     def test_fading_papers_and_visible_genrank_links(self):
         papers = self.data.get("fading_papers") or []
-        self.assertGreaterEqual(len(papers), 2, "API 자동 추출 종이 2편 이상 필요")
+        self.assertGreaterEqual(len(papers), 5, "API 에너지 종이 2편 + 3개 추가 일상 질문 종이 필요")
         p0 = papers[0]
         self.assertEqual(p0["slug"], "food-energy-drinks-best-caffeine-content")
         self.assertEqual(len(p0["items"]), 5)
         self.assertTrue(any(it["mg"] == 0 for it in p0["items"]))
         self.assertTrue(any(it["mg"] >= 60 for it in p0["items"]))
+        tab_ids = {p.get("tab_id") for p in papers}
+        self.assertEqual(tab_ids, {"energy", "coffee", "otc", "tea"})
+
+        # Every single item name on every paper MUST appear verbatim in that exact model's exact GenRank response!
+        for paper in papers:
+            slug = paper["slug"]
+            mid = paper["model_id"]
+            raw = json.loads((CACHE / f"{slug}.json").read_text(encoding="utf-8"))
+            resp = next((r for r in raw.get("responses", []) if r.get("model_id") == mid), None)
+            self.assertIsNotNone(resp, f"{slug}에서 {mid} 응답 누락")
+            raw_txt = resp.get("response_text") or ""
+            for it in paper["items"]:
+                self.assertIn(
+                    it["name"],
+                    raw_txt,
+                    f"'{it['name']}'이 {slug}의 {mid} 실제 원문에 없습니다!",
+                )
 
         idx_html = (SITE / "index.html").read_text(encoding="utf-8")
         # Visible main sections (before collapsed evidence-details) must contain direct GenRank /q/ links

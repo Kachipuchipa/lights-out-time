@@ -1,6 +1,8 @@
 [
   {
     "id": "food-energy-drinks-best-caffeine-content__google-ai-overview",
+    "tab_id": "energy",
+    "tab_label": "에너지",
     "slug": "food-energy-drinks-best-caffeine-content",
     "question": "카페인 적게 든 에너지 드링크 추천해 줘",
     "model_id": "serpapi/google-ai-overview",
@@ -8,6 +10,8 @@
     "heading": "저카페인 에너지 드링크 추천",
     "week_start": "2026-12-20",
     "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content",
+    "basis_note": "AI 답변 원문에서 카페인 mg 자동 추출",
+    "swap_drink_id": null,
     "items": [
       {
         "name": "이마트24 블루 이글 밸런스",
@@ -68,6 +72,8 @@
   },
   {
     "id": "food-energy-drinks-best-caffeine-content__naver-ai-overview",
+    "tab_id": "energy",
+    "tab_label": "에너지",
     "slug": "food-energy-drinks-best-caffeine-content",
     "question": "카페인 적게 든 에너지 드링크 추천해 줘",
     "model_id": "serpapi/naver-ai-overview",
@@ -75,6 +81,8 @@
     "heading": "카페인 함량 비교 및 추천 제품",
     "week_start": "2026-12-20",
     "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content",
+    "basis_note": "AI 답변 원문에서 카페인 mg 자동 추출",
+    "swap_drink_id": null,
     "items": [
       {
         "name": "핫식스 글로우",
@@ -108,6 +116,207 @@
         "prose_after": " — 카페인 없음, 집중력 유지 도움",
         "drink_id": null,
         "container": "can"
+      }
+    ]
+  },
+  {
+    "id": "cafes-transactional-general__claude-haiku-5.5",
+    "tab_id": "coffee",
+    "tab_label": "저가 커피",
+    "slug": "cafes-transactional-general",
+    "question": "저가 커피 브랜드 중에 맛있는 곳 어디야?",
+    "model_id": "anthropic/claude-haiku-5.5",
+    "model_label": "Claude",
+    "heading": "저가 커피",
+    "week_start": "2026-12-20",
+    "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+    "basis_note": "커피·차 AI 답변 48편 중 mg 표기 0편 · 브랜드 공식 성분표(아이스 기본) 대조",
+    "items": [
+      {
+        "name": "컴포즈커피",
+        "mg": 186,
+        "volume_ml": 591,
+        "line": "**컴포즈커피**를 가장 먼저 추천할게요. 맛과 가격을 함께 보면 무난한 선택입니다.",
+        "prose_before": "",
+        "prose_name": "컴포즈커피",
+        "prose_after": "",
+        "drink_id": "compose-americano",
+        "container": "cup-tall",
+        "is_medicine": false,
+        "ingredient_alert": null
+      },
+      {
+        "name": "더벤티",
+        "mg": 168,
+        "volume_ml": 600,
+        "line": "**더벤티**: 진하고 강한 맛을 원하면 괜찮아요. 쿼드샷 기본, 점보 사이즈로 진한 맛을 원하는 사람 추천이라는 평가가 있습니다.",
+        "prose_before": "",
+        "prose_name": "더벤티",
+        "prose_after": "",
+        "drink_id": "theventi-americano",
+        "container": "cup-tall",
+        "is_medicine": false,
+        "ingredient_alert": null
+      },
+      {
+        "name": "메가MGC커피",
+        "mg": 236,
+        "volume_ml": 710,
+        "line": "**메가커피**: 맛보다는 가격과 양에서 강점이 있어요. 메가MGC커피는 '가격 경쟁력'과 '메뉴 다양성'을 강조했다는 조사 결과가 있습니다.",
+        "prose_before": "",
+        "prose_name": "메가MGC커피",
+        "prose_after": "",
+        "drink_id": "mega-americano",
+        "container": "cup-tall",
+        "is_medicine": false,
+        "ingredient_alert": null
+      },
+      {
+        "name": "빽다방",
+        "mg": 166,
+        "volume_ml": 660,
+        "line": "**빽다방**: 조사에서는 가장 낮은 점수를 받았어요. 다만 강한 카페인과 개성 있는 메뉴를 원한다면 빽다방이라는 평가도 있습니다.",
+        "prose_before": "",
+        "prose_name": "빽다방",
+        "prose_after": "",
+        "drink_id": "paik-americano",
+        "container": "cup-tall",
+        "is_medicine": false,
+        "ingredient_alert": null
+      }
+    ]
+  },
+  {
+    "id": "health-otc-best-cold-medicine-2__gpt-6-luna",
+    "tab_id": "otc",
+    "tab_label": "감기약",
+    "slug": "health-otc-best-cold-medicine-2",
+    "question": "종합감기약 중에 많이 먹는 제품 뭐야?",
+    "model_id": "openai/gpt-6-luna",
+    "model_label": "ChatGPT",
+    "heading": "감기약",
+    "week_start": "2026-12-20",
+    "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2",
+    "basis_note": "식약처 의약품안전나라 허가 무수카페인 표기 · 복약 변경은 반드시 약사·의사 상담",
+    "items": [
+      {
+        "name": "판콜에스",
+        "mg": 30,
+        "volume_ml": 30,
+        "line": "**판콜에스내복액 (동화약품)**: 최근 약국 판매 동향에서 1위를 기록했습니다.",
+        "prose_before": "",
+        "prose_name": "판콜에스",
+        "prose_after": "",
+        "drink_id": "pancold-s",
+        "container": "bottle",
+        "is_medicine": true,
+        "ingredient_alert": null
+      },
+      {
+        "name": "판피린큐",
+        "mg": 30,
+        "volume_ml": 20,
+        "line": "**판피린큐액 (동아제약)**: 같은 조사에서 2위였습니다. 239개 약국에서 1759만원의 매출을 기록하며 뒤를 이었다.",
+        "prose_before": "",
+        "prose_name": "판피린큐",
+        "prose_after": "",
+        "drink_id": "panpyrin-q",
+        "container": "bottle",
+        "is_medicine": true,
+        "ingredient_alert": null
+      },
+      {
+        "name": "콜대원 콜드큐",
+        "mg": 25,
+        "volume_ml": 20,
+        "line": "**콜대원 시리즈 (대원제약)**: 야간용 등 세분화된 제품으로 인기가 많습니다. 짜 먹는 감기약 '콜대원코프큐시럽'은 213개 약국에서 987만원의 매출을 올리며 5위에 이름을 올렸다.",
+        "prose_before": "",
+        "prose_name": "콜대원 콜드큐",
+        "prose_after": "",
+        "drink_id": "coldaewon-coldq",
+        "container": "bottle",
+        "is_medicine": true,
+        "ingredient_alert": null
+      }
+    ]
+  },
+  {
+    "id": "tea-brands-relaxation-winding-down-ko__gemini-3.5-flash-lite",
+    "tab_id": "tea",
+    "tab_label": "밤 휴식 차",
+    "slug": "tea-brands-relaxation-winding-down-ko",
+    "question": "휴식할 때 마시기 좋은 차 브랜드는?",
+    "model_id": "google/gemini-3.5-flash-lite",
+    "model_label": "Gemini",
+    "heading": "밤 휴식 차",
+    "week_start": "2026-12-20",
+    "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+    "basis_note": "Gemini가 무카페인·디카페인으로 적은 3종의 실제 원재료 대조 (mg 미공개)",
+    "items": [
+      {
+        "name": "달빛걷기",
+        "mg": null,
+        "volume_ml": 200,
+        "line": "**추천 휴식 메뉴:** **‘세작’**(순한 녹차, 테아닌 성분이 심신 안정에 도움), 혹은 카페인이 없는 허브 블렌딩 티 라인인 **‘달빛걷기’**(페어향과 달콤함이 어우러짐)나 **‘삼다연 제주영귤’**.",
+        "prose_before": "",
+        "prose_name": "달빛걷기",
+        "prose_after": "",
+        "drink_id": "osulloc-moonwalk",
+        "container": "herbal-cup",
+        "is_medicine": false,
+        "ingredient_alert": "원재료: 후발효차(찻잎)"
+      },
+      {
+        "name": "부스트",
+        "mg": null,
+        "volume_ml": 240,
+        "line": "**추천 휴식 메뉴:** 디카페인 및 웰니스 라인인 **‘디톡스(Detox)’**나 **‘스위트 러브(Sweet Love)’**, 혹은 카페인이 없는 **‘부스트’**나 각종 허브 블렌딩 제품. 향긋한 아로마 향이 기분 전환에 탁월합니다.",
+        "prose_before": "",
+        "prose_name": "부스트",
+        "prose_after": "",
+        "drink_id": "kusmi-boost",
+        "container": "herbal-cup",
+        "is_medicine": false,
+        "ingredient_alert": "원재료: 마테·녹차"
+      },
+      {
+        "name": "스위트 러브",
+        "mg": null,
+        "volume_ml": 240,
+        "line": "**추천 휴식 메뉴:** 디카페인 및 웰니스 라인인 **‘디톡스(Detox)’**나 **‘스위트 러브(Sweet Love)’**, 혹은 카페인이 없는 **‘부스트’**나 각종 허브 블렌딩 제품. 향긋한 아로마 향이 기분 전환에 탁월합니다.",
+        "prose_before": "",
+        "prose_name": "스위트 러브",
+        "prose_after": "",
+        "drink_id": "kusmi-sweet-love",
+        "container": "herbal-cup",
+        "is_medicine": false,
+        "ingredient_alert": "원재료: 홍차·과라나"
+      },
+      {
+        "name": "세작",
+        "mg": 22,
+        "volume_ml": 200,
+        "line": "**오설록 제주 순수 녹차**: 제주 토양에서 재배된 녹차라 깔끔한 풍미와 향이 두드러진다는 평이 있고, 오설록 공식 쇼핑몰이나 제주 티뮤지엄에서 살 수 있습니다(구매처: 오설록 공식 쇼핑몰 또는 제주 티뮤지엄).",
+        "prose_before": "",
+        "prose_name": "세작",
+        "prose_after": "",
+        "drink_id": "osulloc-greentea",
+        "container": "mug",
+        "is_medicine": false,
+        "ingredient_alert": null
+      },
+      {
+        "name": "캐모마일 허니",
+        "mg": 0,
+        "volume_ml": 200,
+        "line": "**캐모마일**: 저녁에 긴장을 풀 때 잘 맞는다는 설명이 많습니다. 따뜻한 캐모마일차는 저녁에 긴장을 풀고 휴식을 취하는 습관에 잘 어울립니다.",
+        "prose_before": "",
+        "prose_name": "캐모마일 허니",
+        "prose_after": "",
+        "drink_id": "twinings-chamomile",
+        "container": "herbal-cup",
+        "is_medicine": false,
+        "ingredient_alert": null
       }
     ]
   }

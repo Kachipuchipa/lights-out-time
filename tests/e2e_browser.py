@@ -74,20 +74,24 @@ def main():
             assert page.locator(".paper-row").count() == 5, "첫 종이 5개 품목 누락"
             assert "is-active" in (page.locator("#btn-drink-now").get_attribute("class") or ""), "초기 시각이 실제 지금 시각이 아님"
 
-            # Tap 1-click '22:30' night preview -> 4/5 names crossed out, clear '불 못 끔', one 마시기 button + amount slider visible
+            # Tap 1-click '22:30' night preview -> 3-tier: 2 위험(crossed out), 2 주의(no strike), 1 괜찮음!
             page.locator("#btn-drink-night").click()
             page.wait_for_timeout(350)
-            assert page.locator(".paper-row.is-faded").count() >= 4, "22:30 지워진 음료 4개 미만"
+            assert page.locator(".paper-row.is-faded.is-danger").count() == 2, "22:30 위험(50mg+) 취소선 2개 불일치"
+            assert page.locator(".paper-row.is-caution").count() == 2, "22:30 주의(25~50mg) 2개 불일치"
+            assert page.locator(".paper-row.is-safe").count() == 1, "22:30 괜찮음(0mg) 1개 불일치"
             # Nothing drunk and nothing tapped yet -> lamp stays OFF, no 마시기 button, no preselected can
             assert "아직 마신 것이 없습니다" in page.locator("#stage-drink-name").inner_text(), "처음부터 음료가 골라져 있음"
-            assert "소등 가능" in page.locator("#stage-status-pill").inner_text(), "아무것도 안 마셨는데 불이 켜져 있음"
+            assert "괜찮음" in page.locator("#stage-status-pill").inner_text(), "아무것도 안 마셨는데 불이 켜져 있음"
             assert page.locator("#btn-act-drink").count() == 0, "고르기 전에 마시기 버튼이 보임"
             page.locator(".paper-row", has_text="레드불").click()
             page.wait_for_timeout(250)
-            assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "22:30 판정은 분명한 '불 못 끔'이어야 함"
+            assert "위험" in page.locator("#stage-status-pill").inner_text(), "22:30 레드불 판정은 '위험'이어야 함"
+            assert "잠들기 어려울 수 있어요" in page.locator("#paper-verdict-text").inner_text(), "위험 판정에 수면 맥락 문구 누락"
             assert page.locator("#btn-act-drink").is_visible(), "마시기 버튼 미표시"
+            assert page.locator("#btn-act-swap").count() == 0, "어색한 교체 버튼이 남아 있으면 안 됨"
             assert page.locator("#btn-act-open-curve").count() == 0, "마시기 전에는 내 현황 버튼이 없어야 함"
-            assert page.locator("#sip-control-box").is_visible(), "소등 남김선 막대 미표시"
+            assert page.locator("#sip-control-box").is_visible(), "마실 양 막대 미표시"
             visible_q_links = page.evaluate(
                 """() => Array.from(document.querySelectorAll('a[href*="genrank.com/ko-kr/q/"]'))
                     .filter(a => a.getBoundingClientRect().width > 0 && a.getBoundingClientRect().height > 0).length"""
@@ -95,14 +99,14 @@ def main():
             assert visible_q_links >= 12, f"보이는 GenRank 질문 링크 부족: {visible_q_links}"
             page.screenshot(path=str(SHOTS / "desktop-home.png"), full_page=False)
 
-            # Reduce the amount -> 마시기 -> lamp OFF + logged (1) + 내 현황 appears -> clear tray back to 0
+            # Reduce the amount -> 마시기 -> lamp OFF (괜찮음) + logged (1) + 내 해독 곡선 appears -> clear tray back to 0
             page.evaluate("() => { const el = document.getElementById('sip-range'); el.value = '100'; el.dispatchEvent(new Event('input', { bubbles: true })); }")
             page.wait_for_timeout(200)
             page.locator("#btn-act-drink").click()
             page.wait_for_timeout(350)
-            assert "소등 가능" in page.locator("#stage-status-pill").inner_text(), "100mL 마시기 뒤 소등 실패"
+            assert "괜찮음" in page.locator("#stage-status-pill").inner_text(), "100mL 마시기 뒤 괜찮음 전환 실패"
             assert page.locator("#tray-count").inner_text() == "1", "마시기 저장 실패"
-            assert page.locator("#btn-act-open-curve").is_visible(), "마신 뒤 내 현황 버튼 미표시"
+            assert page.locator("#btn-act-open-curve").is_visible(), "마신 뒤 내 해독 곡선 버튼 미표시"
             assert page.locator("#btn-act-drink").count() == 0, "마신 직후 마시기 버튼이 남아 있음"
             page.evaluate("() => localStorage.clear()")
             page.goto(f"{base}/", wait_until="networkidle")
@@ -110,7 +114,7 @@ def main():
             page.locator(".paper-row", has_text="레드불").click()
             page.wait_for_timeout(300)
 
-            # Drag interactive sip-cutoff slider down to 40% -> bedroom lamp clicks OFF without swapping drink!
+            # Drag interactive sip-cutoff slider down to 40% -> bedroom lamp clicks OFF (괜찮음)!
             page.evaluate(
                 """() => {
                     const el = document.getElementById('sip-range');
@@ -119,9 +123,9 @@ def main():
                 }"""
             )
             page.wait_for_timeout(450)
-            assert "소등 가능" in page.locator("#stage-status-pill").inner_text(), "남김선 드래그 소등 실패"
+            assert "괜찮음" in page.locator("#stage-status-pill").inner_text(), "남김선 드래그 소등 실패"
 
-            # Click faded drink at 18:00 (~29mg at 23:30) -> crossed-out item MUST say '불 못 끔', NEVER '애매함'!
+            # Click caution drink at 18:00 (~29mg at 23:30) -> 3-tier MUST say '주의' (NO strikethrough)!
             page.evaluate(
                 """() => {
                     const el = document.getElementById('drink-range');
@@ -130,15 +134,16 @@ def main():
                 }"""
             )
             page.wait_for_timeout(200)
-            assert page.locator(".paper-row.is-faded").count() >= 1
-            page.locator(".paper-row.is-faded").first.click()
+            assert page.locator(".paper-row.is-caution").count() >= 1, "18:00 주의(25~50mg) 항목 누락"
+            assert page.locator(".paper-row.is-faded").count() == 0, "18:00에는 50mg+ 위험 취소선이 없어야 함"
+            page.locator(".paper-row.is-caution").first.click()
             page.wait_for_timeout(200)
-            assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "지워진 음료가 '애매함'으로 표시되면 안 됨"
+            assert "주의" in page.locator("#stage-status-pill").inner_text(), "18:00 29mg 구간은 '주의'여야 함"
 
-            # Click surviving 0mg drink ('광동 비타500') -> stays OFF cleanly & NO unverified 355mL; switch to Paper 2/2
+            # Click surviving 0mg drink ('광동 비타500') -> stays 괜찮음 & NO unverified 355mL; switch to Paper 2/2
             page.locator(".paper-row.is-safe").last.click()
             page.wait_for_timeout(300)
-            assert "소등 가능" in page.locator("#stage-status-pill").inner_text()
+            assert "괜찮음" in page.locator("#stage-status-pill").inner_text()
             assert "355mL" not in page.locator("#stage-drink-name").inner_text(), "비타500에 없는 355mL 표기가 들어가면 안 됨"
             page.locator("#btn-next-paper").click()
             page.wait_for_timeout(250)
@@ -182,7 +187,7 @@ def main():
             # Verify 47 items & initial Mega Coffee radial lit state at 16:00
             assert page.locator(".drink-card").count() == 47, "47종 카드 누락"
             assert "메가MGC커피" in page.locator("#stage-drink-name").inner_text(), "16:00 초기 선택 메가커피 불일치"
-            assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "초기 상태 불 못 끔 불일치"
+            assert "위험" in page.locator("#stage-status-pill").inner_text(), "초기 상태 위험 불일치"
 
             # Interactive Braun bedside clock inside bedroom canvas: tap +1h step-by-step
             # Must NEVER swap drink AND must keep 0px shift on all 3 stage buttons!
@@ -202,22 +207,22 @@ def main():
             )
             assert clock_box["cx"] > 0 and clock_box["cy"] > 0, f"탁자 시계 좌표 없음: {clock_box}"
 
-            # Step +4 hours (23:30 -> 03:30, ~48mg, medium radial lamp pool)
+            # Step +4 hours (23:30 -> 03:30, ~48mg, medium radial lamp pool -> 주의!)
             for _ in range(4):
                 page.mouse.click(clock_box["cx"], clock_box["cy"])
                 page.wait_for_timeout(120)
             page.wait_for_timeout(450)
             assert "메가MGC커피" in page.locator("#stage-drink-name").inner_text(), "시계 클릭 시 음료가 바뀌면 안 됨"
             assert "03:30" in page.locator("#stage-drink-sub").inner_text(), "시계 +4시간 반영 실패"
-            assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "03:30 48mg은 기준(25mg)을 넘으므로 '불 못 끔'이어야 함"
+            assert "주의" in page.locator("#stage-status-pill").inner_text(), "03:30 48mg은 25~50mg 구간이므로 '주의'여야 함"
             page.screenshot(path=str(SHOTS / "desktop-mid.png"), full_page=False)
 
-            # Step +5 more hours (03:30 -> 08:30, ~24mg < 25mg, radial lamp completely OFF!)
+            # Step +5 more hours (03:30 -> 08:30, ~24mg < 25mg, radial lamp completely OFF -> 괜찮음!)
             for _ in range(5):
                 page.mouse.click(clock_box["cx"], clock_box["cy"])
                 page.wait_for_timeout(120)
             page.wait_for_timeout(550)
-            assert "소등 가능" in page.locator("#stage-status-pill").inner_text(), "08:30 소등 도달 실패"
+            assert "괜찮음" in page.locator("#stage-status-pill").inner_text(), "08:30 괜찮음 도달 실패"
             assert "메가MGC커피" in page.locator("#stage-drink-name").inner_text(), "소등 후에도 선택 음료 유지 필요"
             assert page.locator("#btn-time-play").inner_text().strip() == "취침 시각으로"
             btn_boxes_after = page.evaluate(
@@ -230,10 +235,10 @@ def main():
                 assert abs(b0["x"] - b1["x"]) <= 1 and abs(b0["y"] - b1["y"]) <= 1, f"버튼 위치 이동 발생: {b0} -> {b1}"
             page.screenshot(path=str(SHOTS / "desktop-lightsout.png"), full_page=False)
 
-            # Click '취침 시각으로' -> resets cleanly back to 23:30 (83mg)
+            # Click '취침 시각으로' -> resets cleanly back to 23:30 (83mg -> 위험)
             page.locator("#btn-time-play").click()
             page.wait_for_timeout(350)
-            assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "취침 시각 복귀 실패"
+            assert "위험" in page.locator("#stage-status-pill").inner_text(), "취침 시각 복귀 실패"
 
             # Test REAL continuous pointer drag on the 24-hour Circular Clock Hand (00:00 -> 06:00 -> 08:00 + fine +5m!)
             page.locator("#btn-edit-bed-time").click()
@@ -347,33 +352,81 @@ def main():
             page.wait_for_selector(".paper-row")
             page.wait_for_timeout(350)
             check_layout(page, "mobile-390")
-            # Verify Mobile First-Screen Rule: Lamp + Time Slider + ALL 5 AI Answer rows + 2 Next-Action buttons fit inside 844px!
+            # Verify Mobile First-Screen Rule (384/390x844):
+            # Single-line title + Lamp + 4 Tabs + Slider + ALL 5 rows + Sip slider ABOVE 마시기 button ALL inside 844px!
             fold_check = page.evaluate(
                 """() => {
+                    const h1 = document.querySelector('.hero-title').getBoundingClientRect();
                     const lamp = document.getElementById('bedroom-canvas').getBoundingClientRect();
                     const slider = document.getElementById('drink-range').getBoundingClientRect();
                     const rows = document.querySelectorAll('.paper-row');
                     const lastRow = rows[rows.length - 1].getBoundingClientRect();
+                    const sip = document.getElementById('sip-control-box').getBoundingClientRect();
                     const nextAct = document.getElementById('verdict-next-actions').getBoundingClientRect();
                     return {
+                        h1H: Math.round(h1.height),
                         lampB: Math.round(lamp.bottom),
                         sliderB: Math.round(slider.bottom),
                         lastRowB: Math.round(lastRow.bottom),
+                        sipTop: Math.round(sip.top),
+                        sipB: Math.round(sip.bottom),
+                        nextActTop: Math.round(nextAct.top),
                         nextActB: Math.round(nextAct.bottom),
                     };
                 }"""
             )
-            assert fold_check["sliderB"] < 844 and fold_check["lastRowB"] <= 844 and fold_check["nextActB"] <= 844, (
-                f"모바일 첫 화면에 전등·막대·비타500·다음행동 버튼 동시 노출 실패: {fold_check}"
+            assert fold_check["h1H"] <= 30, f"모바일 제목이 2줄로 꺾임: {fold_check}"
+            assert fold_check["sipTop"] < fold_check["nextActTop"], f"마실 양 막대가 마시기 버튼 위에 없음: {fold_check}"
+            assert fold_check["sliderB"] < 844 and fold_check["lastRowB"] <= 844 and fold_check["sipB"] <= 844 and fold_check["nextActB"] <= 844, (
+                f"모바일 첫 화면에 전등·막대·비타500·마실양·마시기 동시 노출 실패: {fold_check}"
             )
             mobile_h = page.evaluate("() => document.documentElement.scrollHeight")
-            # Mobile-only horizontal shelves keep total vertical height super compact
             assert mobile_h < 6400, f"모바일 세로 높이가 너무 김: {mobile_h}px"
             page.screenshot(path=str(SHOTS / "mobile-home.png"), full_page=False)
 
-            # Verify horizontal shelf display on mobile
-            shelf_disp = page.evaluate("() => getComputedStyle(document.querySelector('.cooler-row')).display")
-            assert shelf_disp == "flex", f"모바일 가로 선반 미적용: {shelf_disp}"
+            # Verify horizontal 2-row Braun cutoff ledger on mobile
+            shelf_style = page.evaluate(
+                """() => {
+                    const cs = getComputedStyle(document.querySelector('.cooler-row'));
+                    return { display: cs.display, overflowX: cs.overflowX, flow: cs.gridAutoFlow };
+                }"""
+            )
+            assert shelf_style["display"] in ("flex", "grid") and shelf_style["overflowX"] == "auto", (
+                f"모바일 가로 스크롤 시간표 미적용: {shelf_style}"
+            )
+
+            # v16: Verify 1-tap safe sip snap (110mL 맞춤), 3-tier coffee/medicine/tea tabs, and zero 기준 초과!
+            page.locator("#btn-snap-safe-sip").click()
+            page.wait_for_timeout(200)
+            assert "괜찮음" in page.locator("#stage-status-pill").inner_text(), "110mL 맞춤 원탭 괜찮음 실패"
+            # Switch to 저가 커피 tab -> 22:30 all 4 coffee chains 위험(crossed out), NO swap button!
+            page.locator('[data-paper-tab="coffee"]').click()
+            page.wait_for_timeout(200)
+            assert page.locator(".paper-row.is-faded.is-danger").count() == 4, "저가 커피 4곳 22:30 위험 취소선 미표시"
+            page.locator(".paper-row").first.click()
+            page.wait_for_timeout(150)
+            assert page.locator("#btn-act-swap").count() == 0, "교체 버튼이 남아 있으면 안 됨"
+            # Switch to 감기약 tab (ChatGPT verbatim 3 products) -> ZERO strikethrough, NO sip slider!
+            page.locator('[data-paper-tab="otc"]').click()
+            page.wait_for_timeout(200)
+            assert page.locator(".paper-row.is-faded").count() == 0, "감기약에 취소선이 그어지면 안 됨"
+            assert page.locator(".paper-row.is-medicine").count() == 3, "감기약 3종 미표시"
+            page.locator(".paper-row").first.click()
+            page.wait_for_timeout(150)
+            assert page.locator("#sip-control-box").is_hidden(), "감기약에 용량 줄이기 막대가 뜨면 안 됨"
+            assert page.locator("#btn-act-detail").is_visible(), "감기약 식약처 안내 버튼 미표시"
+            # Switch to 밤 휴식 차 tab (Gemini verbatim 5 products) -> ZERO strikethrough, 3 원재료 확인!
+            page.locator('[data-paper-tab="tea"]').click()
+            page.wait_for_timeout(200)
+            assert page.locator(".paper-row.is-faded").count() == 0, "mg 미공개 차에 취소선이 그어지면 안 됨"
+            assert page.locator(".paper-row.is-ingredient").count() == 3, "휴식 차 원재료 확인 3종 미표시"
+            page.locator(".paper-row.is-ingredient").first.click()
+            page.wait_for_timeout(150)
+            assert "원재료 확인" in page.locator("#stage-status-pill").inner_text()
+            assert page.locator("#btn-act-swap").count() == 0, "교체 버튼이 남아 있으면 안 됨"
+            # Return cleanly to energy tab for remaining mobile tests
+            page.locator('[data-paper-tab="energy"]').click()
+            page.wait_for_timeout(150)
 
             # Verify Item 15 vertical touch scroll guard on drink-range scrubber
             drink_after_scroll = page.evaluate(
@@ -453,6 +506,7 @@ def main():
             same_count(2, "가운데 기록에서 빼기")
             assert "오늘 2잔" in page.locator("#paper-verdict-text").inner_text(), "뺀 음료가 미리보기로 다시 나타남"
             page.locator("#btn-act-open-curve").click()
+            assert page.locator("#btn-curve-export-png").is_visible(), "내 해독 곡선 PNG 저장 버튼 미표시"
             page.locator("[data-del-idx]").first.click()
             same_count(1, "내 현황에서 빼기")
             page.locator("#tray-close").click()
@@ -466,13 +520,17 @@ def main():
             assert "236mg" in page.locator(".static-page .hero-sub").inner_text()
             ctx.close()
 
-            # 3. Small mobile viewports: 360x740 & 320x568
-            for w, h in ((360, 740), (320, 568)):
+            # 3. Small mobile viewports: 384x844 (Galaxy single-line title!), 360x740 & 320x568
+            for w, h in ((384, 844), (360, 740), (320, 568)):
                 ctx = browser.new_context(viewport={"width": w, "height": h})
                 page = ctx.new_page()
                 page.goto(f"{base}/?at=960&bed=1410", wait_until="networkidle")
                 page.wait_for_selector(".drink-card")
                 check_layout(page, f"mobile-{w}")
+                if w == 384:
+                    h1_h = page.evaluate("() => Math.round(document.querySelector('.hero-title').getBoundingClientRect().height)")
+                    assert h1_h <= 30, f"384px에서 제목이 두 줄로 꺾임: {h1_h}px"
+                    assert "기준 초과" not in page.locator("#stage-drink-sub").inner_text(), "기준 초과 문구 잔존"
                 ctx.close()
 
             # 4. Blocked data.json on 390x844 mobile -> visible top #hero-status-banner, NO wrong 83mg, working retry!

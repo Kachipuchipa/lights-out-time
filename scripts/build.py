@@ -594,6 +594,8 @@ def extract_fading_papers(raw_by_slug: dict[str, dict], drinks_out: list[dict]) 
                     })
                 papers.append({
                     "id": f"{slug}__{mid.split('/')[-1]}",
+                    "tab_id": "energy",
+                    "tab_label": "에너지",
                     "slug": slug,
                     "question": qtxt,
                     "model_id": mid,
@@ -601,11 +603,112 @@ def extract_fading_papers(raw_by_slug: dict[str, dict], drinks_out: list[dict]) 
                     "heading": next((x[0] for x in dedup if x[0]), "카페인 함량 비교 및 추천"),
                     "week_start": week,
                     "genrank_url": f"https://www.genrank.com/ko-kr/q/{slug}",
+                    "basis_note": "AI 답변 원문에서 카페인 mg 자동 추출",
+                    "swap_drink_id": None,
                     "items": items_out,
                 })
 
     # Prefer paper with the most items first (Google AI Overview 5 items -> Naver AI Briefing 3 items)
     papers.sort(key=lambda p: (-len(p["items"]), p["model_label"]))
+
+    # Append 3 additional real GenRank daily-moment papers dynamically matched from raw API responses
+    # Every item name MUST appear verbatim in that exact model's response_text!
+    by_id = {d["id"]: d for d in drinks_out}
+
+    def build_matched_paper(tab_id, tab_label, slug, model_id, item_specs, basis_note):
+        raw_q = raw_by_slug.get(slug)
+        if not raw_q:
+            return None
+        resp = next((r for r in raw_q.get("responses", []) if r.get("model_id") == model_id), None)
+        if not resp:
+            return None
+        txt = resp.get("response_text") or ""
+        qtxt = raw_q.get("question", {}).get("text") or slug
+        week = raw_q.get("week_start") or CACHE_DIR.name
+        items_out = []
+        for spec in item_specs:
+            did = spec["drink_id"]
+            verbatim_name = spec["name"]
+            if verbatim_name not in txt:
+                continue
+            d = by_id.get(did)
+            if not d:
+                continue
+            items_out.append({
+                "name": verbatim_name,
+                "mg": d["caffeine_mg"],
+                "volume_ml": d["volume_ml"],
+                "line": d.get("quote_text") or "",
+                "prose_before": "",
+                "prose_name": verbatim_name,
+                "prose_after": "",
+                "drink_id": d["id"],
+                "container": d["container"],
+                "is_medicine": bool(d.get("is_medicine", False)),
+                "ingredient_alert": spec.get("ingredient_alert"),
+            })
+        if len(items_out) < 2:
+            return None
+        return {
+            "id": f"{slug}__{model_id.split('/')[-1]}",
+            "tab_id": tab_id,
+            "tab_label": tab_label,
+            "slug": slug,
+            "question": qtxt,
+            "model_id": model_id,
+            "model_label": MODEL_LABELS.get(model_id, model_id),
+            "heading": tab_label,
+            "week_start": week,
+            "genrank_url": f"https://www.genrank.com/ko-kr/q/{slug}",
+            "basis_note": basis_note,
+            "items": items_out,
+        }
+
+    extra_specs = [
+        (
+            "coffee",
+            "저가 커피",
+            "cafes-transactional-general",
+            "anthropic/claude-haiku-5.5",
+            [
+                {"drink_id": "compose-americano", "name": "컴포즈커피"},
+                {"drink_id": "theventi-americano", "name": "더벤티"},
+                {"drink_id": "mega-americano", "name": "메가MGC커피"},
+                {"drink_id": "paik-americano", "name": "빽다방"},
+            ],
+            "커피·차 AI 답변 48편 중 mg 표기 0편 · 브랜드 공식 성분표(아이스 기본) 대조",
+        ),
+        (
+            "otc",
+            "감기약",
+            "health-otc-best-cold-medicine-2",
+            "openai/gpt-6-luna",
+            [
+                {"drink_id": "pancold-s", "name": "판콜에스"},
+                {"drink_id": "panpyrin-q", "name": "판피린큐"},
+                {"drink_id": "coldaewon-coldq", "name": "콜대원 콜드큐"},
+            ],
+            "식약처 의약품안전나라 허가 무수카페인 표기 · 복약 변경은 반드시 약사·의사 상담",
+        ),
+        (
+            "tea",
+            "밤 휴식 차",
+            "tea-brands-relaxation-winding-down-ko",
+            "google/gemini-3.5-flash-lite",
+            [
+                {"drink_id": "osulloc-moonwalk", "name": "달빛걷기", "ingredient_alert": "원재료: 후발효차(찻잎)"},
+                {"drink_id": "kusmi-boost", "name": "부스트", "ingredient_alert": "원재료: 마테·녹차"},
+                {"drink_id": "kusmi-sweet-love", "name": "스위트 러브", "ingredient_alert": "원재료: 홍차·과라나"},
+                {"drink_id": "osulloc-greentea", "name": "세작"},
+                {"drink_id": "twinings-chamomile", "name": "캐모마일 허니"},
+            ],
+            "Gemini가 무카페인·디카페인으로 적은 3종의 실제 원재료 대조 (mg 미공개)",
+        ),
+    ]
+    for spec in extra_specs:
+        ep = build_matched_paper(*spec)
+        if ep:
+            papers.append(ep)
 
     fallback_path = ROOT / "data" / "last_good_papers.json"
     if papers:
@@ -1038,7 +1141,16 @@ def write_index_html(payload: dict):
     paper_head = html.escape(first_paper["heading"]) if first_paper else "저카페인 에너지 드링크 추천"
     paper_model = html.escape(first_paper["model_label"]) if first_paper else "구글 AI 개요"
     paper_url = first_paper["genrank_url"] if first_paper else "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content"
-    paper_total = max(1, len(fading_papers))
+    energy_total = max(1, sum(1 for p in fading_papers if p.get("tab_id", "energy") == "energy"))
+    seen_tabs = []
+    for p in fading_papers:
+        tid = p.get("tab_id", "energy")
+        if tid not in [t[0] for t in seen_tabs]:
+            seen_tabs.append((tid, p.get("tab_label", "에너지")))
+    ssr_scene_tabs = "".join(
+        f'<button type="button" class="paper-tab-btn{" is-active" if idx == 0 else ""}" data-paper-tab="{tid}" role="tab" aria-selected="{"true" if idx == 0 else "false"}">{html.escape(tlbl)}</button>'
+        for idx, (tid, tlbl) in enumerate(seen_tabs)
+    )
 
     canonical_home = f'  <link rel="canonical" href="{abs_or_rel("")}">\n' if SITE_URL else ""
 
@@ -1089,7 +1201,7 @@ def write_index_html(payload: dict):
           <p class="eyebrow">GENRANK.COM · {week} 주 · AI 6곳 답변 {audit["total_responses"]}편 분석 · 취침 잔량 계산 {total_half}/{audit["total_responses"]}편</p>
           <h1 class="hero-title">AI가 추천한 이 음료, 오늘 밤 불 끌 수 있을까요?</h1>
         </div>
-        <p class="hero-sub">시각을 밀면 취침 시 체내 카페인이 25mg(박카스 1병 미만) 넘게 남는 음료가 AI 답에서 지워집니다. 음료를 누르면 마셨을 때 불을 끌 수 있는지 보입니다.</p>
+        <p class="hero-sub">시각을 밀면 취침 시 남은 카페인에 따라 25mg 미만 괜찮음(초록)·25~50mg 주의(노랑)·50mg 이상 위험(빨강·잠들기 어려울 수 있음)으로 바뀌고, 위험 음료에 취소선이 그어집니다.</p>
       </div>
 
       <div id="hero-status-banner" class="status-banner hero-status-banner" role="alert" aria-live="assertive" hidden></div>
@@ -1121,6 +1233,9 @@ def write_index_html(payload: dict):
         </figure>
 
         <aside class="fading-paper" id="fading-paper" aria-label="시각에 따라 늦은 음료가 지워지는 AI 답변">
+          <div class="paper-scene-tabs" id="paper-scene-tabs" role="tablist" aria-label="AI 추천 질문 선택">
+            {ssr_scene_tabs}
+          </div>
           <div class="paper-head">
             <p class="paper-q" id="paper-question">AI 실제 추천 답안 · 시각을 밀면 늦은 음료가 지워집니다</p>
             <h2 class="paper-title" id="paper-heading">“{paper_q_text}”</h2>
@@ -1157,18 +1272,19 @@ def write_index_html(payload: dict):
           </div>
 
           <div class="paper-verdict" id="paper-verdict" aria-live="polite">
-            <p id="paper-verdict-text" class="paper-verdict-text">시각 막대를 밀어 AI의 추천이 몇 시부터 지워지는지 확인해 보세요.</p>
+            <p id="paper-verdict-text" class="paper-verdict-text">시각 막대를 밀어 AI의 추천이 몇 시부터 주의·위험 구간에 드는지 확인해 보세요.</p>
             <div id="sip-control-box" class="sip-control-box" hidden>
               <label for="sip-range" id="sip-label" class="sip-label">마실 양</label>
               <input id="sip-range" class="precision-slider sip-slider" type="range" min="10" max="250" step="10" value="250" aria-label="마실 양 조절">
               <output id="sip-display" class="sip-val" for="sip-range">250mL</output>
+              <button type="button" id="btn-snap-safe-sip" class="sip-snap-btn" hidden>110mL 맞춤</button>
             </div>
             <div id="verdict-next-actions" class="verdict-next-actions"></div>
           </div>
 
           <div class="paper-footer">
-            <span class="paper-basis" id="paper-basis">23:30 잔량 25mg(박카스 1병 미만) 넘으면 지워짐 · 수면 보장 아님</span>
-            <button type="button" id="btn-next-paper" class="paper-next-btn">다른 AI의 답 1/{paper_total}</button>
+            <span class="paper-basis" id="paper-basis">25mg 미만 괜찮음 · 25~50mg 주의 · 50mg 이상 위험(잠들기 어려울 수 있음)</span>
+            <button type="button" id="btn-next-paper" class="paper-next-btn">다른 AI의 답 1/{energy_total}</button>
           </div>
         </aside>
       </div>
@@ -1187,7 +1303,6 @@ def write_index_html(payload: dict):
           </div>
           <div class="settings-summary-right">
             <span id="time-gap-badge" class="gap-badge">취침까지 1시간</span>
-            <button type="button" id="btn-hero-curve" class="hero-curve-btn">내 해독 곡선 · 현황 ↗</button>
           </div>
         </div>
 
@@ -1222,13 +1337,13 @@ def write_index_html(payload: dict):
 
     <section class="my-status-strip" id="my-status-strip" aria-label="오늘 내 카페인 및 소등 예상 통계"></section>
 
-    <section class="shelf-section" aria-label="AI 답변 등장 음료 및 상비약 진열대">
+    <section class="shelf-section" aria-label="AI 답변 등장 음료 및 상비약 마감 시간표">
       <div class="shelf-intro">
         <div>
           <p class="eyebrow">AI 답변 등장 메뉴 {len(drinks)}종 · GenRank {len(questions)}개 질문 실측</p>
-          <h2 class="shelf-heading">커피·편의점 음료·야간 차·상비약 {len(drinks)}종, 몇 시부터 지워질까요?</h2>
+          <h2 class="shelf-heading">커피·편의점 음료·야간 차·상비약 {len(drinks)}종 마감 시간표</h2>
         </div>
-        <p class="shelf-sub">AI 6곳 답변에 등장한 {len(drinks)}종입니다. 사진이 어둡게 꺼진 메뉴만 설정한 취침 시각에 25mg(박카스 1병 미만) 아래로 내려갑니다.</p>
+        <p class="shelf-sub">AI 6곳 답변에 등장한 {len(drinks)}종의 취침 전 마감 시각입니다. 불이 꺼진 항목만 설정한 취침 시각에 25mg(박카스 1병 미만) 아래로 내려갑니다.</p>
       </div>
       <div class="shelf-toolbar">
         <div class="shelf-tabs" id="shelf-tabs" role="tablist" aria-label="진열대 선반 선택">
@@ -1248,7 +1363,7 @@ def write_index_html(payload: dict):
           </label>
           <label class="safe-toggle">
             <input id="only-safe" type="checkbox">
-            <span>불 끌 수 있는 것만</span>
+            <span>괜찮은 것만 (25mg 미만)</span>
           </label>
         </div>
       </div>

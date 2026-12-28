@@ -156,7 +156,7 @@ def make_hero_og(
     f_clock_sm = load_font(18)
     f_clock_lg = load_font(36)
     draw.rectangle([34, 496, 252, 588], fill=(15, 14, 14), outline=(223, 165, 84), width=2)
-    draw.text((52, 507), "오늘 밤 23:30 · 불 못 끔", fill=(212, 105, 74), font=f_clock_sm)
+    draw.text((52, 507), "23:30에 자려면", fill=(212, 105, 74), font=f_clock_sm)
     draw.text((52, 535), "22:30 섭취", fill=(246, 210, 148), font=f_clock_lg)
 
     # Right half: editorial headline + actual crossed-out AI answer card
@@ -184,10 +184,10 @@ def make_hero_og(
     draw.line([(bx0 + 20, by0 + 52), (bx1 - 20, by0 + 52)], fill=(54, 50, 44), width=1)
 
     sample_rows = rows or [
-        ("동아제약 박카스 F", "22:10 마감", True),
-        ("롯데칠성 핫식스 오리지널", "17:10 마감", True),
-        ("동서식품 레드불 에너지 드링크", "16:50 마감", True),
-        ("광동 비타500", "0mg · 소등 가능", False),
+        ("동아제약 박카스 F", "주의", None),
+        ("롯데칠성 핫식스 오리지널", "22:10부터 위험", True),
+        ("동서식품 레드불 에너지 드링크", "21:50부터 위험", True),
+        ("광동 비타500", "0mg · 괜찮음", False),
     ]
 
     ry = by0 + 70
@@ -195,6 +195,9 @@ def make_hero_og(
         if faded:
             ncol = (124, 118, 110)
             mcol = (212, 105, 74)
+        elif faded is None:  # 주의: 이름은 지우지 않는다
+            ncol = (245, 241, 234)
+            mcol = (223, 165, 84)
         else:
             draw.rectangle([bx0 + 14, ry - 8, bx1 - 14, ry + 42], fill=(32, 42, 37), outline=(126, 184, 160), width=1)
             ncol = (245, 241, 234)
