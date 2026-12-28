@@ -560,11 +560,7 @@
         state.justDrankKey = drankKey();
         const after = getStageSnapshot();
         playSwitchClick(after ? after.inspectStatus === "off" : false);
-        syncControls();
-        renderFadingPaper();
-        renderStageAndClock();
-        renderMyStatusStrip();
-        renderShelf();
+        refreshAll();
       });
     };
     sipBox.hidden = true;
@@ -909,11 +905,7 @@
     state.selectedDrinkId = "pancold-s";
     state.noneSelected = false;
     playSwitchClick(false);
-    syncControls();
-    renderFadingPaper();
-    renderStageAndClock();
-    renderMyStatusStrip();
-    renderShelf();
+    refreshAll();
     showToast("AI 추천 하루 예시를 불러왔습니다. 그림 속 시계를 눌러 소등 시각을 확인해 보세요.");
   }
 
@@ -928,11 +920,7 @@
     state.savedSelectedDrinkId = null;
     state.sipPct = 100;
     saveState();
-    syncControls();
-    renderFadingPaper();
-    renderStageAndClock();
-    renderMyStatusStrip();
-    renderShelf();
+    refreshAll();
     showToast("내 기록으로 돌아왔습니다.");
   }
 
@@ -1272,6 +1260,15 @@
     };
   }
 
+  // Every change to what was drunk must redraw all of these together
+  function refreshAll() {
+    syncControls();
+    renderFadingPaper();
+    renderStageAndClock();
+    renderMyStatusStrip();
+    renderShelf();
+  }
+
   function addDrinkToTray(drink) {
     if (!drink || drink.caffeine_mg === null || drink.caffeine_mg === undefined) return;
     resetInspectTime();
@@ -1395,10 +1392,7 @@
       btn.addEventListener("click", () => {
         state.tray.splice(Number(btn.dataset.stripDel), 1);
         if (!state.aiSimActive) saveState();
-        syncControls();
-        renderStageAndClock();
-        renderMyStatusStrip();
-        renderShelf();
+        refreshAll();
       });
     });
     document.getElementById("btn-ai-sim-toggle")?.addEventListener("click", enterAISimulation);
@@ -1420,10 +1414,7 @@
         }
         state.tray = [];
         saveState();
-        syncControls();
-        renderStageAndClock();
-        renderMyStatusStrip();
-        renderShelf();
+        refreshAll();
         showToast("오늘 마신 것을 모두 비웠습니다.");
       });
     }
@@ -2005,12 +1996,15 @@
     });
 
     document.getElementById("btn-add-tray").addEventListener("click", () => {
+      // The answer card and the lamp follow the drink that was just drunk
+      state.activePaperItemIdx = null;
+      state.selectedDrinkId = drink.id;
+      state.noneSelected = false;
+      state.sipPct = 100;
       addDrinkToTray(drink);
-      syncControls();
-      renderStageAndClock();
+      state.justDrankKey = drankKey();
+      refreshAll();
       renderAISwitchboard();
-      renderMyStatusStrip();
-      renderShelf();
       openDrinkDrawer(drink.id, "tray");
       showToast(`${drink.brand} (${drink.caffeine_mg}mg)를 오늘 마신 것에 더했습니다.`);
     });
@@ -2268,11 +2262,7 @@
     document.getElementById("btn-curve-log-cur")?.addEventListener("click", () => {
       if (!previewDrink) return;
       addDrinkToTray(previewDrink);
-      syncControls();
-      renderFadingPaper();
-      renderStageAndClock();
-      renderMyStatusStrip();
-      renderShelf();
+      refreshAll();
       openTrayDrawer();
       showToast(`${previewDrink.brand} (${previewDrink.caffeine_mg}mg)를 오늘 마신 것에 더했습니다.`);
     });
@@ -2303,11 +2293,7 @@
           item.loggedAtMs += delta * 60000;
         }
         saveState();
-        syncControls();
-        renderFadingPaper();
-        renderStageAndClock();
-        renderMyStatusStrip();
-        renderShelf();
+        refreshAll();
         openTrayDrawer();
       });
     });
@@ -2316,11 +2302,7 @@
       btn.addEventListener("click", () => {
         state.tray.splice(Number(btn.dataset.delIdx), 1);
         saveState();
-        syncControls();
-        renderFadingPaper();
-        renderStageAndClock();
-        renderMyStatusStrip();
-        renderShelf();
+        refreshAll();
         openTrayDrawer();
       });
     });
@@ -2341,11 +2323,7 @@
         state.tray = [];
         state.aiSimActive = false;
         saveState();
-        syncControls();
-        renderFadingPaper();
-        renderStageAndClock();
-        renderMyStatusStrip();
-        renderShelf();
+        refreshAll();
         openTrayDrawer();
         showToast("기록을 모두 비웠습니다.");
       });
@@ -2901,11 +2879,7 @@
       resetInspectTime();
       state.drinkTimeMin = Calc.normClockMin(val);
       state.sipPct = 100;
-      syncControls();
-      renderFadingPaper();
-      renderStageAndClock();
-      renderMyStatusStrip();
-      renderShelf();
+      refreshAll();
     });
 
     document.getElementById("btn-drink-now")?.addEventListener("click", () => {
@@ -2913,11 +2887,7 @@
       state.drinkTimeMin = Calc.normClockMin(getDefaultDrinkMin());
       state.sipPct = 100;
       playSwitchClick(false);
-      syncControls();
-      renderFadingPaper();
-      renderStageAndClock();
-      renderMyStatusStrip();
-      renderShelf();
+      refreshAll();
     });
 
     document.getElementById("btn-drink-night")?.addEventListener("click", () => {
@@ -2925,11 +2895,7 @@
       state.drinkTimeMin = 22 * 60 + 30;
       state.sipPct = 100;
       playSwitchClick(false);
-      syncControls();
-      renderFadingPaper();
-      renderStageAndClock();
-      renderMyStatusStrip();
-      renderShelf();
+      refreshAll();
     });
 
     document.getElementById("btn-edit-drink-time")?.addEventListener("click", () => openTimePicker("drink"));
@@ -2999,11 +2965,7 @@
         state.bedtimeMin = Number(btn.dataset.bed);
         playSwitchClick(true);
         saveState();
-        syncControls();
-        renderFadingPaper();
-        renderStageAndClock();
-        renderMyStatusStrip();
-        renderShelf();
+        refreshAll();
       });
     });
 
@@ -3013,11 +2975,7 @@
         state.drinkTimeMin = btn.dataset.now === "now" ? getDefaultDrinkMin() : Number(btn.dataset.now);
         state.sipPct = 100;
         playSwitchClick(false);
-        syncControls();
-        renderFadingPaper();
-        renderStageAndClock();
-        renderMyStatusStrip();
-        renderShelf();
+        refreshAll();
       });
     });
 
@@ -3028,11 +2986,7 @@
         state.bedtimeMin = Math.max(1260, Math.min(1620, state.bedtimeMin + delta));
         playSwitchClick(true);
         saveState();
-        syncControls();
-        renderFadingPaper();
-        renderStageAndClock();
-        renderMyStatusStrip();
-        renderShelf();
+        refreshAll();
       });
     });
 
@@ -3044,11 +2998,7 @@
         state.drinkTimeMin = Math.max(360, Math.min(1560, cur + delta));
         state.sipPct = 100;
         playSwitchClick(false);
-        syncControls();
-        renderFadingPaper();
-        renderStageAndClock();
-        renderMyStatusStrip();
-        renderShelf();
+        refreshAll();
       });
     });
 
@@ -3057,11 +3007,7 @@
         resetInspectTime();
         state.halfLife = Number(btn.dataset.hl);
         saveState();
-        syncControls();
-        renderFadingPaper();
-        renderStageAndClock();
-        renderMyStatusStrip();
-        renderShelf();
+        refreshAll();
       });
     });
 
@@ -3070,11 +3016,7 @@
         resetInspectTime();
         state.profile = btn.dataset.prof;
         saveState();
-        syncControls();
-        renderFadingPaper();
-        renderStageAndClock();
-        renderMyStatusStrip();
-        renderShelf();
+        refreshAll();
       });
     });
 
@@ -3086,11 +3028,7 @@
           resetInspectTime();
           state.teenWeight = v;
           saveState();
-          syncControls();
-          renderFadingPaper();
-          renderStageAndClock();
-          renderMyStatusStrip();
-          renderShelf();
+          refreshAll();
         }
       });
     }
@@ -3163,10 +3101,12 @@
       btn.addEventListener("click", () => {
         const id = btn.dataset.sceneId;
         resetInspectTime();
+        state.activePaperItemIdx = null;
         state.selectedDrinkId = id;
         state.noneSelected = false;
         playSwitchClick(false);
         saveState();
+        renderFadingPaper();
         renderStageAndClock();
         renderAISwitchboard();
         renderMyStatusStrip();

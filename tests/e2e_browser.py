@@ -411,6 +411,43 @@ def main():
             assert page.locator("#drink-drawer .swap-item").count() == 0, "의약품에 자동 음료 교체 버튼이 뜨면 안 됨"
             page.locator("#drawer-close").click()
 
+            # Every way to drink or remove must update the header, answer card, status strip and saved record together
+            page.evaluate("() => localStorage.clear()")
+            page.goto(f"{base}/", wait_until="networkidle")
+
+            def same_count(n, where):
+                page.wait_for_timeout(250)
+                got = page.evaluate(
+                    """() => ({
+                        header: Number(document.getElementById('tray-count').textContent),
+                        card: Number((document.getElementById('btn-act-open-curve')?.textContent.match(/\\d+/) || [0])[0]),
+                        strip: document.querySelectorAll('[data-strip-del]').length,
+                        saved: (JSON.parse(localStorage.getItem('lightsout_caffeine_v2') || '{}').tray || []).length,
+                    })"""
+                )
+                assert set(got.values()) == {n}, f"{where}: 잔 수가 서로 다름 {got}, 기대 {n}"
+
+            same_count(0, "처음")
+            page.locator('[data-drink-id="mega-americano"]').click()
+            page.locator("#btn-add-tray").click()
+            same_count(1, "진열대에서 마시기")
+            assert "마셨습니다" in page.locator("#paper-verdict-text").inner_text(), "진열대에서 마신 뒤 카드 문구 미반영"
+            page.locator("#btn-add-tray").click()
+            same_count(2, "진열대에서 한 잔 더")
+            page.locator("#drawer-close").click()
+            page.locator(".paper-row").first.click()
+            page.locator("#btn-act-drink").click()
+            same_count(3, "AI 답 카드에서 마시기")
+            page.locator("[data-strip-del]").first.click()
+            same_count(2, "가운데 기록에서 빼기")
+            page.locator("#btn-act-open-curve").click()
+            page.locator("[data-del-idx]").first.click()
+            same_count(1, "내 현황에서 빼기")
+            page.locator("#tray-close").click()
+            page.locator("#btn-strip-clear").click()
+            page.locator("#btn-strip-clear").click()
+            same_count(0, "비우기")
+
             # B16 regression guard
             page.goto(f"{base}/drink/mega-americano/", wait_until="networkidle")
             assert page.locator(".static-page .hero-sub").is_visible()
