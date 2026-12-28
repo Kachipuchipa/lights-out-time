@@ -31,6 +31,8 @@
     hasExplicitDrink: false,
     inspectOffsetMin: 0,
     aiSimActive: false,
+    sharedTray: false,
+    savedSettings: null,
     savedUserTray: null,
     savedSelectedDrinkId: null,
     openDrinkId: null,
@@ -62,7 +64,7 @@
     // Always floor (never round up into the future, so logging right now never shows 0mg!)
     const m = Math.floor((now.getHours() * 60 + now.getMinutes()) / 5) * 5;
     const axis = Calc.toNightAxis(m % 1440);
-    return Math.max(360, Math.min(1560, axis));
+    return axis;
   }
 
   function loadSaved() {
@@ -86,10 +88,9 @@
   }
 
   function saveState() {
+    // The AI sample day and a shared link are only being looked at: never touch the visitor's own record or settings
+    if (state.aiSimActive || state.sharedTray) return;
     try {
-      // Never overwrite user's real saved tray while viewing the temporary AI simulation!
-      const trayToSave = state.aiSimActive ? state.savedUserTray || [] : state.tray;
-      const drinkToSave = state.aiSimActive ? state.savedSelectedDrinkId || state.selectedDrinkId : state.selectedDrinkId;
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
@@ -97,8 +98,8 @@
           halfLife: state.halfLife,
           profile: state.profile,
           teenWeight: state.teenWeight,
-          selectedDrinkId: drinkToSave,
-          tray: trayToSave,
+          selectedDrinkId: state.selectedDrinkId,
+          tray: state.tray,
         })
       );
     } catch (_) {}
@@ -134,11 +135,13 @@
           if (Number.isNaN(m) || Number.isNaN(mg) || mg < 0 || mg > 2000) return null;
           const normM = ((m % 1440) + 1440) % 1440;
           const item = { id: "shared", brand: "공유 기록", menu: `${mg}mg`, mg, timeMin: normM };
-          item.loggedAtMs = Calc.itemEpochMs(item, now);
+          item.loggedAtMs = Calc.drinkEpochMs(normM, state.bedtimeMin, now);
           return item;
         })
         .filter(Boolean);
       if (parsed.length > 0) {
+        state.savedUserTray = state.tray;
+        state.sharedTray = true;
         state.tray = parsed;
       }
     }
@@ -196,11 +199,27 @@
     return state.data.drinks.find((d) => d.id === id) || null;
   }
 
+  function clearAt(items, targetMg, now = new Date()) {
+    return Calc.clearTime(items, state.bedtimeMin, effectiveHL(), targetMg, now);
+  }
+
+  // The daily limit counts today only (a day turns at 05:00). Older cups still count toward what is left in the body
+  function todayItems(now = new Date()) {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getHours() < 5 ? 1 : 0), 5).getTime();
+    return state.tray.filter((t) => Calc.itemEpochMs(t, now) >= start);
+  }
+  function todayMg(now) {
+    return Math.round(todayItems(now).reduce((a, b) => a + b.mg, 0) * 10) / 10;
+  }
+  function cupsLabel(now) {
+    return `${todayItems(now).length < state.tray.length ? "어제부터" : "오늘"} ${state.tray.length}잔`;
+  }
+
   function evalDrink(drink, overrideTimeMin = null) {
     const now = new Date();
     const hl = effectiveHL();
     const limit = Calc.dailyLimitMg(state.profile, state.teenWeight);
-    const trayTotal = state.tray.reduce((a, b) => a + b.mg, 0);
+    const trayTotal = todayMg(now);
     const useTime = overrideTimeMin !== null ? overrideTimeMin : state.drinkTimeMin;
     const { hours, pastBedtime } = Calc.hoursToBedtime(useTime, state.bedtimeMin);
     const trayRem = Calc.totalRemainingAtBedtime(state.tray, state.bedtimeMin, hl, now);
@@ -345,6 +364,11 @@
     return `${tStr} 마감 지남`;
   }
 
+  // Whole mg for display. 24.6mg is below the 25mg line, so it must not be shown as 25mg
+  function showMg(mg) {
+    return mg < Calc.SAFE_MG ? Math.min(Calc.SAFE_MG - 1, Math.round(mg)) : Math.round(mg);
+  }
+
   function getStageSnapshot() {
     const active = getActiveStageItem();
     if (!active) return null;
@@ -358,12 +382,10 @@
     const rawEv = evalDrink(effectiveDrink);
     const fullEv = evalDrink(active);
 
-    // Avoid double-counting if selected drink (full or partial cup) is already logged in tray at the same time
-    const alreadyInTray = state.tray.some(
-      (t) => t.id === active.id && Math.abs(Calc.toNightAxis(t.timeMin) - Calc.toNightAxis(state.drinkTimeMin)) <= 5
-    );
+    // Only the cup just logged is already counted. Tapping the same drink again previews one more cup
+    const alreadyInTray = state.tray.length > 0 && state.justDrankKey === drankKey();
     const trayRemExact = Calc.totalRemainingAtBedtime(state.tray, state.bedtimeMin, hl, now);
-    const trayTotalMg = state.tray.reduce((a, b) => a + b.mg, 0);
+    const trayTotalMg = todayMg(now);
     const ev =
       alreadyInTray && !rawEv.unknownMg
         ? {
@@ -382,14 +404,11 @@
       stageCalcItems.push({ mg: effectiveDrink.caffeine_mg, timeMin: state.drinkTimeMin });
     }
 
-    // Consistent 24-hour day labels relative to drink time -> bedtime
-    const { pastBedtime: hbPast, diffMins: hbDiff } = Calc.hoursToBedtime(state.drinkTimeMin, state.bedtimeMin);
-    const bedAxisBase = hbPast
-      ? Calc.bedtimeAxisFor(state.bedtimeMin)
-      : Calc.toNightAxis(state.drinkTimeMin) + hbDiff;
-    const inspectAxis = bedAxisBase + state.inspectOffsetMin;
+    // Real calendar day of the inspected moment (bedtime + offset)
+    const bedEpoch = Calc.bedtimeEpochMs(state.bedtimeMin, now);
+    const inspectAxis = Calc.bedtimeAxisFor(state.bedtimeMin) + state.inspectOffsetMin;
     const clockStr = Calc.formatTime24(inspectAxis);
-    const dayOff = Math.floor(inspectAxis / 1440);
+    const dayOff = Calc.dayDiff(bedEpoch + state.inspectOffsetMin * 60000, now);
     const dayNote = dayOff <= 0 ? "오늘" : dayOff === 1 ? "내일" : dayOff === 2 ? "모레" : `${dayOff}일 뒤`;
 
     const unknownOnly = ev.unknownMg && state.tray.length === 0;
@@ -397,7 +416,7 @@
     if (state.inspectOffsetMin !== 0 && !unknownOnly) {
       inspectRemExact = Calc.remainingAtBedtimeOffset(stageCalcItems, state.bedtimeMin, state.inspectOffsetMin, hl, now);
     }
-    const inspectRem = Math.round(inspectRemExact * 10) / 10;
+    const inspectRem = showMg(inspectRemExact);
     const inspectOverLimit = ev.overLimit && state.inspectOffsetMin === 0;
     const isFadedPaperAtBed =
       active.isPaper &&
@@ -413,11 +432,9 @@
     // Dynamic max clock offset: always extends past actual <25mg lights-out time (up to +48h)
     let maxOffsetMin = 720;
     if (!unknownOnly && ev.exactTotalRem >= Calc.SAFE_MG) {
-      const startAxisForCap = Calc.latestIntakeAxis(stageCalcItems, state.drinkTimeMin);
-      const clearForCap = Calc.actualClearTime(stageCalcItems, startAxisForCap, hl, Calc.SAFE_MG);
+      const clearForCap = clearAt(stageCalcItems, Calc.SAFE_MG, now);
       if (!clearForCap.alreadyClear) {
-        const clearAxis = startAxisForCap + Math.ceil(clearForCap.hoursFromRef * 60);
-        const neededMin = Math.ceil((clearAxis - bedAxisBase) / 60) * 60 + 60;
+        const neededMin = Math.ceil((clearForCap.clearEpochMs - bedEpoch) / 3600000) * 60 + 60;
         maxOffsetMin = Math.max(720, Math.min(2880, neededMin));
       }
     }
@@ -480,16 +497,22 @@
     listEl.innerHTML = paper.items
       .map((it, idx) => {
         const remOnly = Calc.remainingMg(it.mg, hours, hl);
-        const isLate = it.mg > 0 && (pastBedtime || remOnly >= Calc.SAFE_MG);
-        const cut = Calc.latestCutoffTime(it.mg, state.bedtimeMin, hl, Calc.SAFE_MG, 0);
+        // What was already drunk counts too, so the list never disagrees with the verdict below it
+        const cut = Calc.latestCutoffTime(it.mg, state.bedtimeMin, hl, Calc.SAFE_MG, trayRem);
+        const isLate = it.mg > 0 && (pastBedtime || remOnly + trayRem >= Calc.SAFE_MG);
         const isSelected = !state.noneSelected && state.activePaperItemIdx === idx;
         const cutFloor = Math.floor(cut.cutoffMin / 10) * 10;
         const cutStr = Calc.formatTime24(cutFloor);
-        const metaTxt = isLate
-          ? `${cutStr} 마감`
-          : it.mg === 0
-          ? "0mg · 가능"
-          : `${cutStr}까지`;
+        const metaTxt =
+          it.mg === 0
+            ? "0mg · 가능"
+            : isLate && (trayRem > 0 || cut.alwaysSafe)
+            ? "마감"
+            : cut.alwaysSafe
+            ? "가능"
+            : isLate
+            ? `${cutStr} 마감`
+            : `${cutStr}까지`;
         return `<button type="button" class="paper-row${isLate ? " is-faded" : " is-safe"}${isSelected ? " is-selected" : ""}" data-paper-idx="${idx}">
           <span class="paper-name"><span class="paper-bullet" aria-hidden="true">·</span>${esc(it.name)}</span>
           <span class="paper-meta">${esc(metaTxt)}</span>
@@ -514,6 +537,7 @@
         renderFadingPaper();
         renderStageAndClock();
         renderShelf();
+        listEl.querySelector(`[data-paper-idx="${idx}"]`)?.focus({ preventScroll: true });
       });
     });
 
@@ -536,6 +560,7 @@
     const count = state.tray.length;
     const isNow = Calc.toNightAxis(state.drinkTimeMin) === Calc.toNightAxis(getDefaultDrinkMin());
     const curMl = Math.round((vol * state.sipPct) / 100);
+    const unit = /[0-9]g[^0-9a-z]/i.test(active.menu || "") && active.container === "dark-choc" ? "g" : "mL";
     const canSip = !active.is_medicine && fullMg > 0;
     const curDoseMg = canSip ? Math.round(fullMg * (state.sipPct / 100) * 10) / 10 : fullMg;
     const statusBtn = count
@@ -543,15 +568,15 @@
       : "";
     const setActions = (canDrink) => {
       if (!nextActEl) return;
-      const label = `${isNow ? "" : `${drinkClock}에 `}${canSip && state.sipPct < 100 ? `${curMl}mL ` : ""}마시기`;
+      const label = `${isNow ? "" : `${drinkClock}에 `}${canSip && state.sipPct < 100 ? `${curMl}${unit} ` : ""}마시기`;
       nextActEl.innerHTML =
-        (canDrink ? `<button type="button" class="verdict-act-btn is-accent" id="btn-act-drink">${esc(label)}</button>` : "") + statusBtn;
+        (canDrink && !state.aiSimActive ? `<button type="button" class="verdict-act-btn is-accent" id="btn-act-drink">${esc(label)}</button>` : "") + statusBtn;
       document.getElementById("btn-act-open-curve")?.addEventListener("click", openTrayDrawer);
       document.getElementById("btn-act-drink")?.addEventListener("click", () => {
         addDrinkToTray({
           id: active.id,
           brand: active.brand,
-          menu: canSip && state.sipPct < 100 ? `${curMl}mL만 마심 (${state.sipPct}%)` : active.menu,
+          menu: canSip && state.sipPct < 100 ? `${curMl}${unit}만 마심 (${Math.round(state.sipPct)}%)` : active.menu,
           caffeine_mg: curDoseMg,
           container: active.container,
           is_medicine: !!active.is_medicine,
@@ -561,32 +586,31 @@
         const after = getStageSnapshot();
         playSwitchClick(after ? after.inspectStatus === "off" : false);
         refreshAll();
+        document.getElementById("btn-act-open-curve")?.focus({ preventScroll: true });
       });
     };
     sipBox.hidden = true;
 
+    // One sentence about everything drunk so far
+    const trayLine = (head) => {
+      const st = getTrayStats();
+      const limitTxt = st.overLimit ? ` 하루 권고량 ${st.limit}mg을 넘었습니다.` : "";
+      return st.exactBedRem < Calc.SAFE_MG
+        ? `${head} ${bedStr}에 ${st.bedRem}mg 남${st.overLimit ? "습니다." : "아 불을 끌 수 있습니다."}${limitTxt}`
+        : `${head} ${bedStr}에 ${st.bedRem}mg 남아, ${st.clear25.dayPrefix}${Calc.formatTime24(st.clear25.clearMin)}에야 불을 끌 수 있습니다.${limitTxt}`;
+    };
+
     // Right after drinking: say what happened, not what one more can would do
     if (count && state.justDrankKey === drankKey()) {
-      const st = getTrayStats();
-      const head = isNow ? "마셨습니다." : `${drinkClock}에 마시는 것으로 담았습니다.`;
-      verdictEl.textContent =
-        st.bedStatus === "off"
-          ? `${head} ${bedStr}에 ${st.bedRem}mg 남아 불을 끌 수 있습니다.`
-          : `${head} ${bedStr}에 ${st.bedRem}mg 남아, ${st.clear25.dayPrefix}${Calc.formatTime24(st.clear25.clearMin)}에야 불을 끌 수 있습니다.`;
+      verdictEl.textContent = trayLine(isNow ? "마셨습니다." : `${drinkClock}에 마시는 것으로 담았습니다.`);
       setActions(false);
       return;
     }
 
     if (active.isNone) {
-      if (count) {
-        const st = getTrayStats();
-        verdictEl.textContent =
-          st.bedStatus === "off"
-            ? `오늘 ${count}잔 마셨고, ${bedStr}에 ${st.bedRem}mg 남아 불을 끌 수 있습니다.`
-            : `오늘 ${count}잔 마셨고, ${st.clear25.dayPrefix}${Calc.formatTime24(st.clear25.clearMin)}에야 불을 끌 수 있습니다.`;
-      } else {
-        verdictEl.textContent = "음료를 누르면, 마셨을 때 오늘 밤 불을 끌 수 있는지 미리 보여 줍니다.";
-      }
+      verdictEl.textContent = count
+        ? trayLine(state.aiSimActive ? `예시대로 ${count}잔을 마시면` : `${cupsLabel(now)} 마셨습니다.`)
+        : "음료를 누르면, 마셨을 때 오늘 밤 불을 끌 수 있는지 미리 보여 줍니다.";
       setActions(false);
       return;
     }
@@ -611,36 +635,56 @@
 
     const more = count ? "이것까지 마시면" : "마시면";
     const willSleep = s.rawEv.exactTotalRem < Calc.SAFE_MG && !s.rawEv.overLimit;
-    const rem = Math.round(s.rawEv.exactTotalRem);
+    const rem = showMg(s.rawEv.exactTotalRem);
 
     // How much would still be fine? (only when the whole can is too much)
     const budgetAtBed = Math.max(0, Calc.SAFE_MG - trayRem);
     const decayFactor = Math.pow(0.5, hours / hl);
-    const safeRatio = fullMg > 0 && decayFactor > 0 ? Math.min(1, budgetAtBed / decayFactor / fullMg) : 0;
+    const limitLeft = Math.max(0, s.rawEv.limit - todayMg(now));
+    const safeRatio = fullMg > 0 && decayFactor > 0 ? Math.min(1, budgetAtBed / decayFactor / fullMg, limitLeft / fullMg) : 0;
     const safeMl = Math.floor((vol * safeRatio) / 10) * 10;
     const wholeTooMuch = s.fullEv.exactTotalRem >= Calc.SAFE_MG || s.fullEv.overLimit;
 
     if (trayRem >= Calc.SAFE_MG) {
-      verdictEl.textContent = `오늘 마신 ${count}잔만으로 이미 ${bedStr}에 ${Math.round(trayRem)}mg 남습니다. ${more} ${rem}mg입니다.`;
+      verdictEl.textContent = `${cupsLabel(now)}만으로 이미 ${bedStr}에 ${Math.round(trayRem)}mg 남습니다. ${more} ${rem}mg입니다.`;
     } else if (willSleep) {
       verdictEl.textContent = `${more} ${bedStr}에 ${rem}mg 남습니다. 불을 끌 수 있습니다.`;
     } else {
       verdictEl.textContent =
-        `${more} ${bedStr}에 ${rem}mg 남아 불을 못 끕니다.` + (safeMl >= 20 && safeMl < vol ? ` ${safeMl}mL까지는 괜찮습니다.` : "");
+        (s.rawEv.exactTotalRem < Calc.SAFE_MG
+          ? `${more} 하루 권고량 ${s.rawEv.limit}mg을 넘습니다.`
+          : `${more} ${bedStr}에 ${rem}mg 남아 불을 못 끕니다.`) +
+        (safeMl >= 20 && safeMl < vol ? ` ${safeMl}${unit}까지는 괜찮습니다.` : "");
     }
 
     if (wholeTooMuch && trayRem < Calc.SAFE_MG && safeMl >= 20 && safeMl < vol) {
       sipBox.hidden = false;
-      if (sipRange) sipRange.value = String(state.sipPct);
-      if (sipLabel) sipLabel.textContent = "마실 양 줄여 보기";
-      if (sipDisp) sipDisp.textContent = `${curMl}mL · ${Math.round(curDoseMg)}mg`;
+      if (sipRange) {
+        sipRange.max = String(Math.ceil(vol / 10) * 10);
+        sipRange.value = String(curMl);
+      }
+      if (sipLabel) sipLabel.textContent = "마실 양";
+      if (sipDisp) sipDisp.textContent = `${curMl}${unit} · ${Math.round(curDoseMg)}mg`;
     }
     setActions(true);
   }
 
+  // A page left open: "지금" must stay the real current time until the visitor picks another time
+  let lastDefaultMin = null;
+  function followNow() {
+    const cur = Calc.normClockMin(getDefaultDrinkMin());
+    if (lastDefaultMin !== null && cur !== lastDefaultMin && Calc.normClockMin(state.drinkTimeMin) === lastDefaultMin && !state.aiSimActive) {
+      const justDrank = state.justDrankKey === drankKey();
+      state.drinkTimeMin = cur;
+      if (justDrank) state.justDrankKey = drankKey();
+      refreshAll();
+    }
+    lastDefaultMin = cur;
+  }
+
   // Identifies "the drink I just logged, with nothing changed since"
   function drankKey() {
-    return [state.selectedDrinkId, state.paperIdx, state.activePaperItemIdx, state.drinkTimeMin, state.bedtimeMin, state.halfLife, state.tray.length].join("|");
+    return [state.selectedDrinkId, state.paperIdx, state.activePaperItemIdx, state.drinkTimeMin, state.tray.length].join("|");
   }
 
   function renderStageAndClock(snap = false, pulseClock = false) {
@@ -664,9 +708,8 @@
     const bedStr = Calc.formatTime24(state.bedtimeMin);
 
     // Compute 25mg clear time for Seoul sunrise badge
-    const startAxis = Calc.latestIntakeAxis(stageCalcItems, state.drinkTimeMin);
-    const clear25 = stageCalcItems.length > 0 ? Calc.actualClearTime(stageCalcItems, startAxis, hl, Calc.SAFE_MG) : { alreadyClear: true };
-    const dawn = Calc.dawnWindowProgress(clear25, ev.status, now);
+    const clear25 = stageCalcItems.length > 0 ? clearAt(stageCalcItems, Calc.SAFE_MG, now) : { alreadyClear: true };
+    const dawn = Calc.dawnWindowProgress({ ...clear25, dayOffset: clear25.nightOffset, nextDay: clear25.nightOffset > 0 }, ev.status, now);
 
     let dawnLabel = "";
     if (dawn.pastSunrise) {
@@ -763,7 +806,7 @@
           ? "언제든 가능"
           : ev.cutoff.impossible
           ? ev.cutoff.label
-          : state.tray.length
+          : state.tray.length || drink.isPaper
             ? ""
             : `마감 ${ev.cutoff.label}`;
         subEl.textContent = `${bedStr} 잔량 ${Math.round(inspectRem)}mg · ${equiv}${pastNote}${medNote}${cutTxt ? ` · ${cutTxt}` : ""}`;
@@ -772,12 +815,12 @@
     const nothingYet = !!drink.isNone && state.tray.length === 0;
     if (thumbEl) thumbEl.hidden = !!drink.isNone;
     if (stageLink) stageLink.hidden = !!drink.isNone;
-    if (drink.isNone && state.inspectOffsetMin === 0) {
-      if (nameEl) nameEl.textContent = nothingYet ? "아직 마신 것이 없습니다" : `오늘 마신 것 ${state.tray.length}잔`;
-      if (subEl) subEl.textContent = nothingYet ? "음료를 눌러 미리 보세요" : `${bedStr} 잔량 ${Math.round(inspectRem)}mg`;
+    if (drink.isNone) {
+      if (nameEl) nameEl.textContent = nothingYet ? "아직 마신 것이 없습니다" : `${state.aiSimActive ? "AI 추천 하루 예시" : `${todayItems(now).length < state.tray.length ? "어제부터" : "오늘"} 마신 것`} ${state.tray.length}잔`;
+      if (subEl && state.inspectOffsetMin === 0) subEl.textContent = nothingYet ? "음료를 눌러 미리 보세요" : `${bedStr} 잔량 ${Math.round(inspectRem)}mg`;
     }
     document.querySelectorAll('#btn-time-play, [data-proxy-click="btn-time-play"]').forEach((b) => {
-      b.disabled = nothingYet;
+      b.hidden = nothingYet;
     });
     if (playBtn) {
       if (timePlayActive) {
@@ -868,8 +911,16 @@
     if (!state.data) return;
     resetInspectTime();
     if (!state.aiSimActive) {
-      state.savedUserTray = state.tray.slice();
+      saveState();
+      if (!state.sharedTray) state.savedUserTray = state.tray.slice();
+      state.sharedTray = false;
       state.savedSelectedDrinkId = state.selectedDrinkId;
+      state.savedSettings = {
+        bedtimeMin: state.bedtimeMin,
+        drinkTimeMin: state.drinkTimeMin,
+        profile: state.profile,
+        halfLife: state.halfLife,
+      };
     }
     const now = new Date();
     const spec = [
@@ -898,12 +949,12 @@
           container: d.container,
           is_medicine: !!d.is_medicine,
         };
-        item.loggedAtMs = Calc.itemEpochMs(item, now);
+        item.loggedAtMs = Calc.drinkEpochMs(s.timeMin, state.bedtimeMin, now);
         return item;
       })
       .filter(Boolean);
     state.selectedDrinkId = "pancold-s";
-    state.noneSelected = false;
+    state.noneSelected = true;
     playSwitchClick(false);
     refreshAll();
     showToast("AI 추천 하루 예시를 불러왔습니다. 그림 속 시계를 눌러 소등 시각을 확인해 보세요.");
@@ -915,6 +966,8 @@
     state.aiSimActive = false;
     state.tray = Array.isArray(state.savedUserTray) ? state.savedUserTray.slice() : [];
     state.savedUserTray = null;
+    Object.assign(state, state.savedSettings || {});
+    state.savedSettings = null;
     state.selectedDrinkId = state.savedSelectedDrinkId || "redbull-original";
     state.noneSelected = true;
     state.savedSelectedDrinkId = null;
@@ -1223,8 +1276,8 @@
     const nowMs = now.getTime();
     const hl = effectiveHL();
     const limit = Calc.dailyLimitMg(state.profile, state.teenWeight);
-    const totalMg = state.tray.reduce((a, b) => a + b.mg, 0);
-    const nowMin = getDefaultDrinkMin();
+    const totalMg = todayMg(now);
+    const nowMin = now.getHours() * 60 + now.getMinutes();
 
     const itemEpochs = state.tray.map((t) => Calc.itemEpochMs(t, now));
     const maxEpoch = itemEpochs.length > 0 ? Math.max(...itemEpochs) : nowMs;
@@ -1240,8 +1293,8 @@
 
     const exactNowRem = Calc.remainingAtTime(state.tray, refMin, hl, refEpochMs);
     const exactBedRem = Calc.totalRemainingAtBedtime(state.tray, state.bedtimeMin, hl, now);
-    const clear50 = Calc.actualClearTime(state.tray, refMin, hl, Calc.CAUTION_MG, refEpochMs);
-    const clear25 = Calc.actualClearTime(state.tray, refMin, hl, Calc.SAFE_MG, refEpochMs);
+    const clear50 = clearAt(state.tray, Calc.CAUTION_MG, now);
+    const clear25 = clearAt(state.tray, Calc.SAFE_MG, now);
     const overLimit = totalMg > limit;
     return {
       now,
@@ -1253,11 +1306,20 @@
       refLabel,
       nowRem: Math.round(exactNowRem),
       exactNowRem,
-      bedRem: Math.round(exactBedRem),
+      exactBedRem,
+      bedRem: showMg(exactBedRem),
       bedStatus: overLimit ? "on" : Calc.lampStatus(exactBedRem),
       clear50,
       clear25,
     };
+  }
+
+  // After removing something, show what is left instead of previewing the removed drink again
+  function clearSelection() {
+    state.noneSelected = true;
+    state.activePaperItemIdx = null;
+    state.sipPct = 100;
+    state.justDrankKey = null;
   }
 
   // Every change to what was drunk must redraw all of these together
@@ -1272,6 +1334,12 @@
   function addDrinkToTray(drink) {
     if (!drink || drink.caffeine_mg === null || drink.caffeine_mg === undefined) return;
     resetInspectTime();
+    if (state.sharedTray) {
+      // From here on it is the visitor's own day, not the shared one
+      state.tray = state.savedUserTray || [];
+      state.savedUserTray = null;
+      state.sharedTray = false;
+    }
     const now = new Date();
     const normMin = ((Math.round(state.drinkTimeMin) % 1440) + 1440) % 1440;
     const item = {
@@ -1283,7 +1351,7 @@
       container: drink.container,
       is_medicine: !!drink.is_medicine,
     };
-    item.loggedAtMs = Calc.itemEpochMs(item, now);
+    item.loggedAtMs = Calc.drinkEpochMs(normMin, state.bedtimeMin, now);
     // If logged at 'current' 5-min slot slightly ahead of now, clamp to now so immediate remaining mg is exact
     if (item.loggedAtMs > now.getTime() && item.loggedAtMs - now.getTime() <= 5 * 60000) {
       item.loggedAtMs = now.getTime();
@@ -1391,6 +1459,7 @@
     el.querySelectorAll("[data-strip-del]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.tray.splice(Number(btn.dataset.stripDel), 1);
+        clearSelection();
         if (!state.aiSimActive) saveState();
         refreshAll();
       });
@@ -1413,6 +1482,7 @@
           return;
         }
         state.tray = [];
+        clearSelection();
         saveState();
         refreshAll();
         showToast("오늘 마신 것을 모두 비웠습니다.");
@@ -1434,30 +1504,40 @@
 
     // Earliest intake to show full multi-cup ramp-up cleanly!
     const validItems = (items || []).filter((it) => it && it.mg > 0);
-    const earliestAxis =
-      validItems.length > 0
-        ? Math.min(...validItems.map((it) => Calc.toNightAxis(it.timeMin)))
-        : Calc.toNightAxis(startMin);
-    const latestAxis = Calc.latestIntakeAxis(validItems, startMin);
-    const graphStartAxis = Math.min(earliestAxis, Calc.toNightAxis(startMin));
-
-    const { hours: hrsFromStartToBed, pastBedtime: startPastBed } = Calc.hoursToBedtime(graphStartAxis, state.bedtimeMin);
-    const clear50 = Calc.actualClearTime(validItems, latestAxis, hl, Calc.CAUTION_MG);
-    const clear25 = Calc.actualClearTime(validItems, latestAxis, hl, Calc.SAFE_MG);
-    const offsetLatestH = Math.max(0, (latestAxis - graphStartAxis) / 60);
-    const clear50FromStartH = clear50.alreadyClear ? null : offsetLatestH + clear50.hoursFromRef;
-    const clear25FromStartH = clear25.alreadyClear ? null : offsetLatestH + clear25.hoursFromRef;
+    const now = new Date();
+    const dated = (validItems.length > 0 ? validItems : [{ mg: 0, timeMin: Calc.normClockMin(startMin) }]).map((it) => ({
+      ...it,
+      loggedAtMs: Number.isFinite(it.loggedAtMs) ? it.loggedAtMs : Calc.drinkEpochMs(it.timeMin, state.bedtimeMin, now),
+    }));
+    const startEpoch = Math.min(...dated.map((it) => it.loggedAtMs));
+    const startDate = new Date(startEpoch);
+    const graphStartAxis = startDate.getHours() * 60 + startDate.getMinutes();
+    const hrsFromStartToBed = (Calc.bedtimeEpochMs(state.bedtimeMin, now) - startEpoch) / 3600000;
+    const startPastBed = hrsFromStartToBed <= 0;
+    const clear50 = clearAt(dated, Calc.CAUTION_MG, now);
+    const clear25 = clearAt(dated, Calc.SAFE_MG, now);
+    const offsetLatestH = (Math.max(...dated.map((it) => it.loggedAtMs)) - startEpoch) / 3600000;
+    const clear50FromStartH = clear50.alreadyClear ? null : (clear50.clearEpochMs - startEpoch) / 3600000;
+    const clear25FromStartH = clear25.alreadyClear ? null : (clear25.clearEpochMs - startEpoch) / 3600000;
+    const seriesFor = (halfLife, stepMin) => {
+      const pts = [];
+      for (let m = 0; m <= dur * 60; m += stepMin) {
+        const at = startEpoch + m * 60000;
+        pts.push({ offsetH: m / 60, atMs: at, timeMin: (graphStartAxis + m) % 1440, mg: Calc.remainingAtTime(dated, 0, halfLife, at) });
+      }
+      return pts;
+    };
 
     const targetEndH = Math.max(
       10,
       hrsFromStartToBed + 3,
       clear25FromStartH !== null ? clear25FromStartH + 1.5 : offsetLatestH + 8
     );
-    const dur = Math.max(10, Math.min(30, Math.ceil(targetEndH)));
+    const dur = Math.max(10, Math.min(60, Math.ceil(targetEndH)));
 
-    const series = Calc.buildDecaySeries(validItems, graphStartAxis, dur, hl, 10);
+    const series = seriesFor(hl, 10);
     const ghostSeries = state.showGhostCurve
-      ? Calc.buildDecaySeries(validItems, graphStartAxis, dur, compareHl, 15)
+      ? seriesFor(compareHl, 15)
       : null;
 
     const W = 600;
@@ -1495,7 +1575,7 @@
     const uid = `cg${Math.random().toString(36).slice(2, 7)}`;
 
     // X ticks
-    const tickStep = dur <= 12 ? 2 : dur <= 18 ? 3 : dur <= 24 ? 4 : 6;
+    const tickStep = dur <= 12 ? 2 : dur <= 18 ? 3 : dur <= 24 ? 4 : dur <= 36 ? 6 : 12;
     let xTicks = "";
     for (let h = 0; h <= dur; h += tickStep) {
       const x = xOf(h);
@@ -1514,8 +1594,8 @@
     // Multi-cup intake spike pins
     let spikePins = "";
     if (validItems.length > 0) {
-      validItems.forEach((it) => {
-        const ih = (Calc.toNightAxis(it.timeMin) - graphStartAxis) / 60;
+      dated.forEach((it) => {
+        const ih = (it.loggedAtMs - startEpoch) / 3600000;
         if (ih < 0 || ih > dur) return;
         const ix = xOf(ih);
         const pt = series.reduce((best, p) => (Math.abs(p.offsetH - ih) < Math.abs(best.offsetH - ih) ? p : best), series[0]);
@@ -1554,7 +1634,7 @@
 
     // Seoul sunrise line if graph spans past next-morning sunrise
     const sun = Calc.seoulSunTimes(new Date());
-    const nextSunriseAxis = 1440 + sun.sunriseMin;
+    const nextSunriseAxis = (graphStartAxis < sun.sunriseMin ? 0 : 1440) + sun.sunriseMin;
     const sunH = (nextSunriseAxis - graphStartAxis) / 60;
     const sunMarker =
       sunH > 0.5 && sunH < dur - 0.5
@@ -1652,9 +1732,9 @@
       const py = yOf(pt.mg);
       const pSt = Calc.lampStatus(pt.mg);
       const pCol = pSt === "off" ? "#7eb8a0" : pSt === "dim" ? "#dfa554" : "#d4694a";
-      const pWord = pSt === "off" ? "거의 풀림 (소등 가능)" : pSt === "dim" ? "애매한 구간" : "각성 유지 구간";
-      const dayOff = Math.floor(pt.axisMin / 1440);
-      const dPrefix = dayOff <= 0 ? "오늘 " : dayOff === 1 ? "내일 " : dayOff === 2 ? "모레 " : `${dayOff}일 뒤 `;
+      const pWord = pSt === "off" ? "거의 풀림 (소등 가능)" : "불 못 끔";
+      const dayOff = Calc.dayDiff(pt.atMs, now);
+      const dPrefix = dayOff < 0 ? "어제 " : dayOff === 0 ? "오늘 " : dayOff === 1 ? "내일 " : dayOff === 2 ? "모레 " : `${dayOff}일 뒤 `;
 
       chGroup.style.display = "";
       chLine.setAttribute("x1", px.toFixed(1));
@@ -1732,6 +1812,12 @@
     if (!drink) return;
     pushHistoryForDrawerIfNeeded();
 
+    // Keep the answer card on the same drink as this panel, or its 마시기 would log another one
+    const paperItem = state.activePaperItemIdx !== null ? getActivePaper()?.items[state.activePaperItemIdx] : null;
+    if (state.noneSelected || !paperItem || paperItem.drink_id !== drinkId) {
+      if (state.selectedDrinkId !== drinkId) state.sipPct = 100;
+      state.activePaperItemIdx = null;
+    }
     state.selectedDrinkId = drinkId;
     state.noneSelected = false;
     state.openDrinkId = drinkId;
@@ -1742,6 +1828,7 @@
     }
     const useTrayOnly = state.tray.length > 0 && state.drawerMode === "tray";
     const ev = evalDrink(drink);
+    renderFadingPaper();
     renderStageAndClock();
 
     const shelfObj = state.data.shelves.find((s) => s.id === drink.shelf);
@@ -1817,10 +1904,10 @@
       : state.tray.concat([{ mg: drink.caffeine_mg, timeMin: state.drinkTimeMin }]);
     const startAxis = Calc.latestIntakeAxis(activeItems, state.drinkTimeMin);
     const exactActiveRem = Calc.totalRemainingAtBedtime(activeItems, state.bedtimeMin, hl, now);
-    const activeRem = Math.round(exactActiveRem * 10) / 10;
+    const activeRem = showMg(exactActiveRem);
     const todayTotal = useTrayOnly
-      ? state.tray.reduce((a, b) => a + b.mg, 0)
-      : state.tray.reduce((a, b) => a + b.mg, 0) + drink.caffeine_mg;
+      ? todayMg(now)
+      : todayMg(now) + drink.caffeine_mg;
     const overLimit = todayTotal > limit;
     const activeStatus = overLimit ? "on" : Calc.lampStatus(exactActiveRem);
     const pctLimit = Math.round((todayTotal / limit) * 100);
@@ -1829,6 +1916,8 @@
       ? "이미 기록한 잔만으로 25mg 표시선을 넘었습니다."
       : ev.cutoff.alwaysSafe
       ? "언제든 25mg 아래입니다."
+      : state.tray.length > 0 && !useTrayOnly && activeStatus !== "off"
+      ? "오늘 마신 것까지 더하면 이미 늦었습니다."
       : ev.cutoff.daysBefore >= 1
       ? `${bedStr} 취침 기준 25mg 마감은 ${ev.cutoff.daysBefore === 1 ? "전날" : `${ev.cutoff.daysBefore}일 전`} ${Calc.formatTimeKoWas(ev.cutoff.cutoffMin)}.`
       : `${bedStr} 취침 기준 25mg 마감은 ${Calc.formatTimeKoWas(ev.cutoff.cutoffMin)}.`;
@@ -1858,8 +1947,8 @@
       verdictSub = `${cutoffPhrase} 누적 ${todayTotal}mg / 기준 ${limit}mg (${pctLimit}%).`;
     }
 
-    const clear50 = Calc.actualClearTime(activeItems, startAxis, hl, Calc.CAUTION_MG);
-    const clear25 = Calc.actualClearTime(activeItems, startAxis, hl, Calc.SAFE_MG);
+    const clear50 = clearAt(activeItems, Calc.CAUTION_MG, now);
+    const clear25 = clearAt(activeItems, Calc.SAFE_MG, now);
 
     const modeToggleHtml =
       state.tray.length > 0
@@ -1953,6 +2042,7 @@
         <p class="verdict-main">${esc(verdictMain)}</p>
         <p class="verdict-sub">${esc(verdictSub)}</p>
       </div>
+      ${state.aiSimActive ? "" : `<button type="button" class="primary-btn drawer-drink-btn" id="btn-add-tray">${drink.is_medicine ? "복용한 것으로 남기기" : "마시기"}</button>`}
 
       ${medNoticeHtml}
       ${aiMismatchHtml}
@@ -1966,8 +2056,7 @@
       ${ratioHtml}
 
       <div class="action-row">
-        <button type="button" class="primary-btn" id="btn-add-tray">마시기</button>
-        <button type="button" class="secondary-btn" id="btn-ics">마감 알람 (.ics)</button>
+        ${ev.cutoff.alwaysSafe || ev.cutoff.impossible ? "" : `<button type="button" class="secondary-btn" id="btn-ics">마감 알람 (.ics)</button>`}
         <button type="button" class="secondary-btn" id="btn-share">공유하기</button>
       </div>
 
@@ -1995,7 +2084,7 @@
       });
     });
 
-    document.getElementById("btn-add-tray").addEventListener("click", () => {
+    document.getElementById("btn-add-tray")?.addEventListener("click", () => {
       // The answer card and the lamp follow the drink that was just drunk
       state.activePaperItemIdx = null;
       state.selectedDrinkId = drink.id;
@@ -2005,11 +2094,11 @@
       state.justDrankKey = drankKey();
       refreshAll();
       renderAISwitchboard();
-      openDrinkDrawer(drink.id, "tray");
-      showToast(`${drink.brand} (${drink.caffeine_mg}mg)를 오늘 마신 것에 더했습니다.`);
+      closeDrinkDrawer();
+      showToast(`내 현황에 ${state.tray.length}잔째로 담았습니다. ${Calc.formatTime24(state.bedtimeMin)}에 ${getTrayStats().bedRem}mg 남습니다.`);
     });
 
-    document.getElementById("btn-ics").addEventListener("click", () => {
+    document.getElementById("btn-ics")?.addEventListener("click", () => {
       const ics = Calc.buildCutoffICS(
         `${drink.brand} ${drink.menu}`,
         ev.cutoff,
@@ -2084,8 +2173,13 @@
     const bd = document.getElementById("drawer-backdrop");
     if (!bd || bd.hidden) return;
     bd.hidden = true;
+    const openedId = state.openDrinkId;
     state.openDrinkId = null;
     if (!fromPopstate) popHistoryOnDrawerClose();
+    // The shelf was redrawn meanwhile, so return the focus to the new copy of the card
+    if (openedId && (document.activeElement === document.body || bd.contains(document.activeElement))) {
+      document.querySelector(`[data-drink-id="${openedId}"]`)?.focus({ preventScroll: true });
+    }
   }
 
   // previewSelected === true only from "상세 · 곡선" of a drink the visitor tapped (click events are ignored)
@@ -2138,7 +2232,7 @@
     }
 
     const limit = Calc.dailyLimitMg(state.profile, state.teenWeight);
-    const totalMg = chartItems.reduce((a, b) => a + (b.mg || 0), 0);
+    const totalMg = hasLogs ? todayMg(now) : previewDrink.caffeine_mg;
     const pct = Math.round((totalMg / limit) * 100);
     const pctBar = Math.min(100, pct);
     const fillCls = totalMg > limit ? "over" : totalMg >= limit * 0.75 ? "warn" : "";
@@ -2151,15 +2245,15 @@
     const bedRemExact = hasLogs
       ? Calc.totalRemainingAtBedtime(state.tray, state.bedtimeMin, hl, now)
       : Calc.totalRemainingAtBedtime(chartItems, state.bedtimeMin, hl);
-    const bedRem = Math.round(bedRemExact);
+    const bedRem = showMg(bedRemExact);
     const overLimit = totalMg > limit;
     const bedStatus = overLimit ? "on" : Calc.lampStatus(bedRemExact);
     const clear50 = hasLogs
       ? st.clear50
-      : Calc.actualClearTime(chartItems, startAxis, hl, Calc.CAUTION_MG);
+      : clearAt(chartItems, Calc.CAUTION_MG, now);
     const clear25 = hasLogs
       ? st.clear25
-      : Calc.actualClearTime(chartItems, startAxis, hl, Calc.SAFE_MG);
+      : clearAt(chartItems, Calc.SAFE_MG, now);
 
     const clear50Txt = clear50.alreadyClear
       ? "이미 50mg 미만"
@@ -2169,7 +2263,7 @@
       : `${clear25.dayPrefix}${Calc.formatTime24(clear25.clearMin)}`;
     const hrsLeft25 = clear25.alreadyClear
       ? "거의 풀림"
-      : `${Math.floor(clear25.hoursFromRef)}시간 ${Math.round((clear25.hoursFromRef % 1) * 60)}분 뒤`;
+      : ((m) => `${Math.floor(m / 60)}시간 ${m % 60}분 뒤`)(Math.ceil((clear25.clearEpochMs - now.getTime()) / 60000));
     const bedStatusWord = overLimit
       ? "1일 한도 초과"
       : bedStatus === "off"
@@ -2192,7 +2286,7 @@
       ? ""
       : `<div class="curve-cups-section">
           <div class="curve-cups-head">
-            <p class="inst-label">오늘 마신 잔별 취침 잔량 기여 (${state.tray.length}잔 · 총 ${totalMg}mg)</p>
+            <p class="inst-label">마신 잔별 취침 잔량 (${state.tray.length}잔)</p>
           </div>
           <div class="tray-list">
             ${state.tray
@@ -2220,9 +2314,9 @@
 
       <div class="curve-kpi-grid">
         <div class="curve-kpi-cell">
-          <span class="sim-k">${isPreviewMode ? "마시면" : `오늘 마신 양 (${state.tray.length}잔)`}</span>
+          <span class="sim-k">${isPreviewMode ? "마시면" : `오늘 마신 양 (${todayItems(now).length}잔)`}</span>
           <strong class="sim-v">${totalMg}mg</strong>
-          <span class="sim-sub">식약처 기준 ${limit}mg의 ${pct}%</span>
+          <span class="sim-sub">식약처 기준 ${limit}mg의 ${pct}%${hasLogs && todayItems(now).length < state.tray.length ? ` · 어제 ${state.tray.length - todayItems(now).length}잔은 남은 양에만 더함` : ""}</span>
           <div class="meter-bar strip-meter"><div class="meter-fill ${fillCls}" style="width:${pctBar}%"></div></div>
         </div>
         <div class="curve-kpi-cell">
@@ -2233,7 +2327,7 @@
         <div class="curve-kpi-cell">
           <span class="sim-k">거의 풀리는 시각 (25mg 아래)</span>
           <strong class="sim-v ${clear25.alreadyClear ? "v-sage" : ""}">${clear25Txt}</strong>
-          <span class="sim-sub">50mg 아래: ${clear50Txt} (${hrsLeft25})</span>
+          <span class="sim-sub">${clear25.alreadyClear ? "" : `${hrsLeft25} · `}50mg 아래: ${clear50.alreadyClear ? "이미 도달" : clear50Txt}</span>
         </div>
       </div>
 
@@ -2255,7 +2349,7 @@
       startMin: startAxis,
       bedRem: bedRemExact,
       status: bedStatus,
-      title: isPreviewMode ? `${previewDrink.brand} 1잔` : `오늘 ${state.tray.length}잔 합산`,
+      title: isPreviewMode ? `${previewDrink.brand} 1잔` : `${cupsLabel(now)} 합산`,
       showCompare: true,
     });
 
@@ -2301,6 +2395,7 @@
     body.querySelectorAll("[data-del-idx]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.tray.splice(Number(btn.dataset.delIdx), 1);
+        clearSelection();
         saveState();
         refreshAll();
         openTrayDrawer();
@@ -2320,8 +2415,13 @@
           }, 3000);
           return;
         }
+        if (state.aiSimActive) {
+          exitAISimulation();
+          openTrayDrawer();
+          return;
+        }
         state.tray = [];
-        state.aiSimActive = false;
+        clearSelection();
         saveState();
         refreshAll();
         openTrayDrawer();
@@ -2632,7 +2732,7 @@
     const cur = snap ? snap.effectiveDrink : getActiveStageItem();
     if (cur && cur.caffeine_mg !== null && cur.caffeine_mg > 0) {
       const item = { mg: cur.caffeine_mg, timeMin: Calc.normClockMin(state.drinkTimeMin) };
-      item.loggedAtMs = Calc.itemEpochMs(item, now);
+      item.loggedAtMs = Calc.drinkEpochMs(item.timeMin, state.bedtimeMin, now);
       return {
         items: [item],
         label: `선택 기준: ${Calc.formatTime24(state.drinkTimeMin)} ${cur.brand} (${cur.caffeine_mg}mg · 반감기 ${hl}h)`,
@@ -2937,7 +3037,8 @@
     attachScrollSafeRange(document.getElementById("sip-range"), (val) => {
       resetInspectTime();
       const prevStatus = getStageSnapshot()?.inspectStatus;
-      state.sipPct = Math.max(10, Math.min(100, val));
+      const sipVol = getActiveStageItem()?.volume_ml || 250;
+      state.sipPct = (Math.max(10, Math.min(sipVol, val)) / sipVol) * 100;
       renderFadingPaper();
       renderStageAndClock();
       const nextStatus = getStageSnapshot()?.inspectStatus;
@@ -3135,6 +3236,20 @@
       if (e.target.id === "tray-backdrop") closeTrayDrawer(false);
     });
     document.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        // Keep Tab inside the open panel
+        const box = ["drawer-backdrop", "tray-backdrop", "time-picker-backdrop", "nightstand-backdrop"]
+          .map((id) => document.getElementById(id))
+          .find((el) => el && !el.hidden);
+        if (!box) return;
+        const f = [...box.querySelectorAll("button, a[href], input, [tabindex='0']")].filter((el) => !el.disabled && el.getClientRects().length > 0);
+        if (f.length === 0) return;
+        const at = f.indexOf(document.activeElement);
+        if (e.shiftKey ? at <= 0 : at === f.length - 1 || !box.contains(document.activeElement)) {
+          e.preventDefault();
+          f[e.shiftKey ? f.length - 1 : 0].focus();
+        }
+      }
       if (e.key === "Escape") {
         closeDrinkDrawer(false);
         closeTrayDrawer(false);
@@ -3165,9 +3280,13 @@
 
     setInterval(() => {
       if (!state.data) return;
+      followNow();
       syncControls();
       renderMyStatusStrip();
     }, 60000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && state.data) followNow();
+    });
   }
 
   function initStage() {
@@ -3228,6 +3347,7 @@
         } else {
           // Honest real current clock time on landing (never fake 22:30 at lunchtime!)
           state.drinkTimeMin = Calc.normClockMin(getDefaultDrinkMin());
+          lastDefaultMin = state.drinkTimeMin;
           // Nothing drunk yet: do not pretend the visitor already picked a can
           state.activePaperItemIdx = null;
           state.noneSelected = true;
