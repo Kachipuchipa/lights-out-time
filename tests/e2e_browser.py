@@ -98,10 +98,25 @@ def main():
             page.wait_for_timeout(450)
             assert "소등 가능" in page.locator("#stage-status-pill").inner_text(), "남김선 드래그 소등 실패"
 
-            # Click surviving 0mg drink ('광동 비타500') -> stays OFF cleanly; switch to Paper 2/2
-            page.locator(".paper-row.is-safe").first.click()
+            # Click faded drink at 18:00 (~29mg at 23:30) -> crossed-out item MUST say '불 못 끔', NEVER '애매함'!
+            page.evaluate(
+                """() => {
+                    const el = document.getElementById('drink-range');
+                    el.value = '1080';
+                    el.dispatchEvent(new Event('input', { bubbles: true }));
+                }"""
+            )
+            page.wait_for_timeout(200)
+            assert page.locator(".paper-row.is-faded").count() >= 1
+            page.locator(".paper-row.is-faded").first.click()
+            page.wait_for_timeout(200)
+            assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "지워진 음료가 '애매함'으로 표시되면 안 됨"
+
+            # Click surviving 0mg drink ('광동 비타500') -> stays OFF cleanly & NO unverified 355mL; switch to Paper 2/2
+            page.locator(".paper-row.is-safe").last.click()
             page.wait_for_timeout(300)
             assert "소등 가능" in page.locator("#stage-status-pill").inner_text()
+            assert "355mL" not in page.locator("#stage-drink-name").inner_text(), "비타500에 없는 355mL 표기가 들어가면 안 됨"
             page.locator("#btn-next-paper").click()
             page.wait_for_timeout(250)
             assert page.locator(".paper-row").count() == 3, "둘째 종이(네이버 브리핑 3개) 전환 실패"
@@ -272,16 +287,17 @@ def main():
             page.wait_for_selector(".paper-row")
             page.wait_for_timeout(350)
             check_layout(page, "mobile-390")
-            # Verify Mobile First-Screen Rule: Lamp + Time Slider + AI Answer ALL visible in 844px fold!
+            # Verify Mobile First-Screen Rule: Lamp + Time Slider + ALL 5 AI Answer rows (including Vita500!) fit inside 844px!
             fold_check = page.evaluate(
                 """() => {
                     const lamp = document.getElementById('bedroom-canvas').getBoundingClientRect();
                     const slider = document.getElementById('drink-range').getBoundingClientRect();
-                    const firstRow = document.querySelector('.paper-row').getBoundingClientRect();
-                    return { lampB: Math.round(lamp.bottom), sliderB: Math.round(slider.bottom), rowB: Math.round(firstRow.bottom) };
+                    const rows = document.querySelectorAll('.paper-row');
+                    const lastRow = rows[rows.length - 1].getBoundingClientRect();
+                    return { lampB: Math.round(lamp.bottom), sliderB: Math.round(slider.bottom), lastRowB: Math.round(lastRow.bottom) };
                 }"""
             )
-            assert fold_check["sliderB"] < 844 and fold_check["rowB"] < 844, f"모바일 첫 화면에 전등·막대·AI답 동시 노출 실패: {fold_check}"
+            assert fold_check["sliderB"] < 844 and fold_check["lastRowB"] <= 844, f"모바일 첫 화면에 전등·막대·비타500까지 5줄 전체 노출 실패: {fold_check}"
             mobile_h = page.evaluate("() => document.documentElement.scrollHeight")
             # Mobile-only horizontal shelves keep total vertical height super compact
             assert mobile_h < 6200, f"모바일 세로 높이가 너무 김: {mobile_h}px"

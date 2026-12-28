@@ -440,7 +440,7 @@ def extract_fading_papers(raw_by_slug: dict[str, dict], drinks_out: list[dict]) 
             return 250
         if "박카스" in n:
             return 120
-        if "블루이글" in n or "몬스터" in n or "글로우" in n or "비타500" in n:
+        if "블루이글" in n or "몬스터" in n or "글로우" in n:
             return 355
         return None
 

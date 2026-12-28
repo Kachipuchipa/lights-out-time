@@ -266,7 +266,7 @@
         brand: pi.name,
         menu: `${Number.isInteger(pi.mg) ? pi.mg : pi.mg}mg${pi.volume_ml ? ` (${pi.volume_ml}mL)` : ""}`,
         caffeine_mg: pi.mg,
-        volume_ml: pi.volume_ml || (linked ? linked.volume_ml : 250),
+        volume_ml: pi.volume_ml || (pi.mg > 0 ? (linked ? linked.volume_ml : 250) : null),
         container: pi.container || (linked ? linked.container : "can"),
         is_medicine: false,
         genrank_url: paper.genrank_url,
@@ -378,9 +378,14 @@
     }
     const inspectRem = Math.round(inspectRemExact * 10) / 10;
     const inspectOverLimit = ev.overLimit && state.inspectOffsetMin === 0;
+    const isFadedPaperAtBed =
+      active.isPaper &&
+      state.inspectOffsetMin === 0 &&
+      active.caffeine_mg > 0 &&
+      (ev.pastBedtime || inspectRemExact >= Calc.SAFE_MG);
     const inspectStatus = unknownOnly
       ? "dim"
-      : inspectOverLimit
+      : inspectOverLimit || isFadedPaperAtBed
       ? "on"
       : Calc.lampStatus(inspectRemExact);
 

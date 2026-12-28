@@ -2189,14 +2189,43 @@ code { font-family: var(--font-mono); font-size: 0.9em; color: var(--ink-2); }
     display: none;
   }
   .hero-header {
-    margin-bottom: 6px;
+    margin-bottom: 4px;
   }
   .hero-title {
-    font-size: 19px;
-    line-height: 1.24;
+    font-size: 18px;
+    line-height: 1.22;
+  }
+  .hero-stage-grid {
+    gap: 7px;
+    padding-top: 6px;
   }
   .hero-stage-grid .bedroom-canvas {
-    height: 138px;
+    height: 118px;
+  }
+  .hero-stage-grid .cinema-caption {
+    padding: 6px 9px;
+    gap: 5px;
+  }
+  .fading-paper {
+    padding: 8px 11px;
+    gap: 5px;
+  }
+  .fading-paper .paper-slider-box {
+    padding-bottom: 5px;
+  }
+  .fading-paper .paper-head {
+    padding-bottom: 4px;
+  }
+  .fading-paper .paper-q {
+    font-size: 10.5px;
+    margin-bottom: 1px;
+  }
+  .fading-paper .paper-title {
+    font-size: 14.5px;
+    margin-bottom: 2px;
+  }
+  .paper-ticks {
+    margin-top: 0;
   }
   .tp-period-bar {
     grid-template-columns: 1fr;
