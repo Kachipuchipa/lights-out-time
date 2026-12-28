@@ -163,6 +163,36 @@ def main():
             page.wait_for_timeout(350)
             assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "취침 시각 복귀 실패"
 
+            # Test unified 24-hour Circular Clock Time Picker (including shift-worker 08:00 bedtime!)
+            page.locator("#btn-edit-bed-time").click()
+            page.wait_for_selector("#tp-dial-svg")
+            page.locator('[data-tp-preset="480"]').click()
+            page.wait_for_timeout(150)
+            assert page.locator("#bed-display").inner_text().strip() == "08:00", "24시간 교대근무 08:00 취침 설정 실패"
+            check_layout(page, "desktop-time-picker")
+            page.screenshot(path=str(SHOTS / "desktop-time-picker.png"), full_page=False)
+            page.locator('[data-tp-preset="1410"]').click()
+            page.locator("#tp-close").click()
+            page.wait_for_timeout(150)
+
+            # Test top-level High-Craft Interactive Caffeine Decay Curve Modal
+            page.locator("#btn-tray-open").click()
+            page.wait_for_selector("#tray-curve-host .interactive-decay-svg")
+            page.locator("#btn-curve-ai-sim").click()
+            page.wait_for_timeout(250)
+            page.locator("#tray-curve-host [data-toggle-ghost]").click()
+            page.wait_for_timeout(150)
+            assert "4잔" in page.locator("#tray-body").inner_text(), "해독 곡선 모달 4잔 현황 미표시"
+            check_layout(page, "desktop-curve-modal")
+            page.screenshot(path=str(SHOTS / "desktop-curve-modal.png"), full_page=False)
+            page.locator("#tray-close").click()
+            page.wait_for_timeout(150)
+
+            # Exit AI simulation -> cleanly restores previous user tray (0)
+            page.locator("#btn-ai-sim-exit").click()
+            page.wait_for_timeout(200)
+            assert page.locator("#tray-count").inner_text() == "0", "내 기록으로 돌아가기 복구 실패"
+
             # Optional 1-tap AI Recommendation Simulation inside Calculator Status Strip (4 verified items -> 92mg)
             page.locator("#btn-ai-sim-toggle").click()
             page.wait_for_timeout(500)
@@ -233,25 +263,23 @@ def main():
             shelf_disp = page.evaluate("() => getComputedStyle(document.querySelector('.cooler-row')).display")
             assert shelf_disp == "flex", f"모바일 가로 선반 미적용: {shelf_disp}"
 
-            # Open settings drawer on mobile, then verify Item 15 vertical touch scroll guard on bed-range
-            page.locator("#profile-summary").click()
-            page.wait_for_timeout(150)
-            bed_after_scroll = page.evaluate(
+            # Verify Item 15 vertical touch scroll guard on drink-range scrubber
+            drink_after_scroll = page.evaluate(
                 """() => {
-                    const el = document.getElementById('bed-range');
+                    const el = document.getElementById('drink-range');
                     const r = el.getBoundingClientRect();
                     const cx = r.left + r.width * 0.5;
                     const cy = r.top + r.height * 0.5;
                     const mkTouch = (x, y) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
                     el.dispatchEvent(new TouchEvent('touchstart', { touches: [mkTouch(cx, cy)], changedTouches: [mkTouch(cx, cy)], bubbles: true }));
-                    el.value = '1320';
+                    el.value = '1200';
                     el.dispatchEvent(new Event('input', { bubbles: true }));
                     el.dispatchEvent(new TouchEvent('touchmove', { touches: [mkTouch(cx + 2, cy - 35)], changedTouches: [mkTouch(cx + 2, cy - 35)], bubbles: true }));
                     el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [mkTouch(cx + 2, cy - 35)], bubbles: true }));
                     return el.value;
                 }"""
             )
-            assert bed_after_scroll == "1410", f"Item 15 실패: {bed_after_scroll}"
+            assert drink_after_scroll == "960", f"Item 15 실패: {drink_after_scroll}"
 
             # Open Mega Coffee drawer & check medicine pharmacy notice on Panpyrin Q
             page.locator('[data-drink-id="mega-americano"]').click()

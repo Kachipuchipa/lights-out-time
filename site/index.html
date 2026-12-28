@@ -29,8 +29,9 @@
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8h3.5L11 4.5v11L6.5 12H3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path id="sound-wave" d="M14 7.5a3.5 3.5 0 0 1 0 5M16 5.5a6.5 6.5 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
           <span class="btn-label">소리 꺼짐</span>
         </button>
-        <button id="btn-tray-open" class="tray-pill" type="button">
-          <span>오늘 기록</span>
+        <button id="btn-tray-open" class="tray-pill" type="button" aria-label="내 카페인 해독 곡선 및 오늘 기록 보기">
+          <svg class="curve-icon" viewBox="0 0 20 14" aria-hidden="true"><path d="M1.5 11.5L5 3.5l3 4 3-3 3.5 5 4 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>내 해독 곡선</span>
           <strong id="tray-count">0</strong>
         </button>
       </div>
@@ -75,8 +76,8 @@
 
         <aside class="fading-paper" id="fading-paper" aria-label="시각에 따라 늦은 음료가 지워지는 AI 답변">
           <div class="paper-head">
-            <p class="paper-q" id="paper-question">“카페인 적게 든 에너지 드링크 추천해 줘”</p>
-            <h2 class="paper-title" id="paper-heading">저카페인 에너지 드링크 추천</h2>
+            <p class="paper-q" id="paper-question">AI 실제 추천 답안 · 시각을 밀면 늦은 음료가 지워집니다</p>
+            <h2 class="paper-title" id="paper-heading">“카페인 적게 든 에너지 드링크 추천해 줘”</h2>
             <p class="paper-src-line">
               <span id="paper-model">구글 AI 개요의 답 (2026-12-20 주)</span>
               <span class="meta-sep" aria-hidden="true">·</span>
@@ -89,12 +90,21 @@
           </div>
 
           <div class="paper-slider-box">
-            <div class="paper-slider-head">
-              <label for="drink-range" class="paper-slider-label">지금 마신다면</label>
-              <output id="drink-time-display" class="paper-time-num" for="drink-range">오늘 20:00</output>
+            <div class="time-pair-row" role="group" aria-label="마시는 시각과 잘 시각 설정">
+              <button type="button" id="btn-edit-drink-time" class="time-pair-cell is-drink" aria-label="마시는 시각 24시간 시계로 바꾸기">
+                <span class="tp-k">마시는 시각</span>
+                <span class="tp-v-row"><output id="drink-time-display" class="paper-time-num" for="drink-range">오늘 22:30</output><span class="tp-edit">변경</span></span>
+              </button>
+              <button type="button" id="btn-edit-bed-time" class="time-pair-cell is-bed" aria-label="잘 시각 24시간 시계로 바꾸기">
+                <span class="tp-k">잘 시각 (24h)</span>
+                <span class="tp-v-row"><output id="bed-display" class="paper-time-num is-bed-num">23:30</output><span class="tp-edit">변경</span></span>
+              </button>
             </div>
-            <input id="drink-range" class="precision-slider paper-slider" type="range" min="360" max="1560" step="10" value="1200" aria-label="마시는 시각 조정">
-            <div class="paper-ticks" aria-hidden="true">
+            <div class="paper-scrub-row">
+              <input id="drink-range" class="precision-slider paper-slider" type="range" min="360" max="1560" step="10" value="1350" aria-label="마시는 시각 빠르게 밀어보기">
+              <button type="button" id="btn-drink-now" class="scrub-now-btn" title="현재 시각으로 맞추기">지금</button>
+            </div>
+            <div class="paper-ticks" id="paper-ticks" aria-hidden="true">
               <span>06:00</span><span>12:00</span><span>18:00</span><span>23:30</span><span>02:00</span>
             </div>
           </div>
@@ -127,59 +137,35 @@
             <span class="lamp-dot off" aria-hidden="true"></span>
             <span id="live-summary-text">진열대 불러오는 중…</span>
           </div>
-          <span id="time-gap-badge" class="gap-badge">취침까지 3시간 30분</span>
+          <div class="settings-summary-right">
+            <span id="time-gap-badge" class="gap-badge">취침까지 1시간</span>
+            <button type="button" id="btn-hero-curve" class="hero-curve-btn">내 해독 곡선 · 현황 ↗</button>
+          </div>
         </div>
 
         <details class="adv-settings" id="settings-details">
           <summary id="profile-summary">
-            <span id="profile-summary-text">오늘 잘 시각 23:30 · 반감기 5h · 성인 400mg</span>
-            <span class="prof-action">잘 시각 · 기준 바꾸기 ▾</span>
+            <span id="profile-summary-text">반감기 5h · 성인 400mg</span>
+            <span class="prof-action">반감기 · 1일 기준 바꾸기 ▾</span>
           </summary>
-          <div class="settings-drawer-grid">
-            <div class="inst-cell inst-bed">
-              <div class="inst-head">
-                <label for="bed-range" class="inst-label">오늘 잘 시각</label>
-                <div class="inst-num-row">
-                  <button type="button" class="step-btn" data-bed-step="-30" aria-label="잘 시각 30분 앞당기기">−30분</button>
-                  <output id="bed-display" class="inst-num" for="bed-range">오늘 23:30</output>
-                  <button type="button" class="step-btn" data-bed-step="30" aria-label="잘 시각 30분 늦추기">+30분</button>
-                </div>
+          <div class="settings-drawer-single">
+            <div class="profile-bar">
+              <div class="profile-group" role="group" aria-label="카페인 민감도">
+                <span class="profile-label">반감기</span>
+                <button type="button" class="mini-btn" data-hl="3.5">빠름 3.5h</button>
+                <button type="button" class="mini-btn is-active" data-hl="5">보통 5h</button>
+                <button type="button" class="mini-btn" data-hl="6.5">민감 6.5h</button>
               </div>
-              <input id="bed-range" class="precision-slider" type="range" min="1260" max="1620" step="15" value="1410" aria-label="오늘 잘 시각 조정">
-              <div class="seg-row" role="group" aria-label="잘 시각 빠른 선택">
-                <button type="button" class="seg-btn" data-bed="1350">22:30</button>
-                <button type="button" class="seg-btn is-active" data-bed="1410">23:30</button>
-                <button type="button" class="seg-btn" data-bed="1440">00:00</button>
-                <button type="button" class="seg-btn" data-bed="1500">01:00</button>
+              <div class="profile-group" role="group" aria-label="일일 권고량 기준">
+                <span class="profile-label">식약처 1일 기준</span>
+                <button type="button" class="mini-btn is-active" data-prof="adult">성인 400mg</button>
+                <button type="button" class="mini-btn" data-prof="pregnant">임산부 300mg</button>
+                <button type="button" class="mini-btn" data-prof="teen">청소년</button>
+                <label id="teen-weight-wrap" class="weight-wrap" hidden>
+                  <input id="teen-weight" type="number" min="25" max="110" value="60" aria-label="체중 kg">kg
+                </label>
               </div>
-            </div>
-
-            <div class="inst-cell inst-profile">
-              <div class="profile-bar">
-                <div class="profile-group" role="group" aria-label="마시는 시각 빠른 선택">
-                  <span class="profile-label">마시는 시각</span>
-                  <button type="button" class="mini-btn" data-now="now" id="btn-now-time">지금</button>
-                  <button type="button" class="mini-btn" data-now="540">09:00</button>
-                  <button type="button" class="mini-btn" data-now="840">14:00</button>
-                  <button type="button" class="mini-btn" data-now="1140">19:00</button>
-                </div>
-                <div class="profile-group" role="group" aria-label="카페인 민감도">
-                  <span class="profile-label">반감기</span>
-                  <button type="button" class="mini-btn" data-hl="3.5">빠름 3.5h</button>
-                  <button type="button" class="mini-btn is-active" data-hl="5">보통 5h</button>
-                  <button type="button" class="mini-btn" data-hl="6.5">민감 6.5h</button>
-                </div>
-                <div class="profile-group" role="group" aria-label="일일 권고량 기준">
-                  <span class="profile-label">식약처 1일 기준</span>
-                  <button type="button" class="mini-btn is-active" data-prof="adult">성인 400mg</button>
-                  <button type="button" class="mini-btn" data-prof="pregnant">임산부 300mg</button>
-                  <button type="button" class="mini-btn" data-prof="teen">청소년</button>
-                  <label id="teen-weight-wrap" class="weight-wrap" hidden>
-                    <input id="teen-weight" type="number" min="25" max="110" value="60" aria-label="체중 kg">kg
-                  </label>
-                </div>
-                <p id="pregnant-note" class="pregnant-note" hidden>임신 후반에는 카페인 반감기가 평균 10.5시간(PMID 6954898)으로 길어집니다. 임산부(식약처 300mg·NHS/EFSA 200mg) 선택 시 반감기 10.5시간을 자동 적용하며, 성인 수면 표시선 대신 추정 잔량과 권고량을 안내합니다.</p>
-              </div>
+              <p id="pregnant-note" class="pregnant-note" hidden>임신 후반에는 카페인 반감기가 평균 10.5시간(PMID 6954898)으로 길어집니다. 임산부(식약처 300mg·NHS/EFSA 200mg) 선택 시 반감기 10.5시간을 자동 적용하며, 성인 수면 표시선 대신 추정 잔량과 권고량을 안내합니다.</p>
             </div>
           </div>
         </details>
@@ -330,17 +316,73 @@
     </div>
   </div>
 
-  <!-- Today's Cumulative Intake Tray Modal -->
+  <!-- Today's Cumulative Intake & High-Craft Caffeine Decay Curve Modal -->
   <div id="tray-backdrop" class="drawer-backdrop" hidden>
-    <div id="tray-drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="tray-title" tabindex="-1">
+    <div id="tray-drawer" class="drawer drawer-wide" role="dialog" aria-modal="true" aria-labelledby="tray-title" tabindex="-1">
       <div class="drawer-head">
         <div>
-          <p class="drawer-kicker">오늘의 누적 카페인</p>
-          <h2 id="tray-title" class="drawer-title">오늘 마신 기록</h2>
+          <p class="drawer-kicker">실시간 체내 카페인 해독 곡선</p>
+          <h2 id="tray-title" class="drawer-title">내 해독 곡선 · 오늘 현황</h2>
         </div>
         <button id="tray-close" class="close-btn" type="button" aria-label="닫기">닫기</button>
       </div>
       <div id="tray-body" class="drawer-body"></div>
+    </div>
+  </div>
+
+  <!-- Unified 24-Hour Tactile Circular Time Picker Modal -->
+  <div id="time-picker-backdrop" class="drawer-backdrop" hidden>
+    <div id="time-picker-modal" class="drawer time-picker-drawer" role="dialog" aria-modal="true" aria-labelledby="tp-title" tabindex="-1">
+      <div class="drawer-head">
+        <div>
+          <p class="drawer-kicker">24시간 시각 설정 · 마심 → 취침 간격</p>
+          <h2 id="tp-title" class="drawer-title">시각 설정</h2>
+        </div>
+        <button id="tp-close" class="close-btn" type="button" aria-label="닫기">완료</button>
+      </div>
+      <div class="drawer-body tp-body">
+        <div class="tp-mode-tabs" role="tablist" aria-label="설정할 시각 선택">
+          <button type="button" class="tp-tab" id="tp-tab-drink" data-tp-mode="drink" role="tab" aria-selected="false">
+            <span class="tp-tab-k">마시는 시각</span>
+            <strong id="tp-tab-drink-val">22:30</strong>
+          </button>
+          <button type="button" class="tp-tab is-active" id="tp-tab-bed" data-tp-mode="bed" role="tab" aria-selected="true">
+            <span class="tp-tab-k">잘 시각 (24h)</span>
+            <strong id="tp-tab-bed-val">23:30</strong>
+          </button>
+        </div>
+
+        <div class="tp-dial-stage">
+          <div id="tp-dial-wrap" class="tp-dial-wrap" aria-label="24시간 원형 다이얼"></div>
+          <div class="tp-stepper-panel">
+            <div class="tp-period-row" role="group" aria-label="오전 오후 선택">
+              <button type="button" class="tp-period-btn" id="tp-am" data-tp-period="am">오전 AM</button>
+              <button type="button" class="tp-period-btn" id="tp-pm" data-tp-period="pm">오후 PM</button>
+            </div>
+            <div class="tp-hm-grid">
+              <div class="tp-stepper-col">
+                <span class="tp-step-label">시</span>
+                <button type="button" class="tp-step-btn" data-tp-step="60" aria-label="1시간 더하기">+1시간</button>
+                <strong id="tp-hour-val" class="tp-hm-num">11</strong>
+                <button type="button" class="tp-step-btn" data-tp-step="-60" aria-label="1시간 빼기">−1시간</button>
+              </div>
+              <span class="tp-colon" aria-hidden="true">:</span>
+              <div class="tp-stepper-col">
+                <span class="tp-step-label">분</span>
+                <button type="button" class="tp-step-btn" data-tp-step="15" aria-label="15분 더하기">+15분</button>
+                <strong id="tp-min-val" class="tp-hm-num">30</strong>
+                <button type="button" class="tp-step-btn" data-tp-step="-15" aria-label="15분 빼기">−15분</button>
+              </div>
+            </div>
+            <p id="tp-gap-note" class="tp-gap-note">취침까지 1시간</p>
+          </div>
+        </div>
+
+        <div class="tp-presets-section">
+          <p id="tp-presets-label" class="tp-presets-label">자주 쓰는 취침 시각 (교대근무·낮잠 포함 24시간)</p>
+          <div id="tp-presets-row" class="tp-presets-row"></div>
+        </div>
+      </div>
     </div>
   </div>
 

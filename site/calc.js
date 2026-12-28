@@ -38,17 +38,67 @@
   }
 
   /**
-   * Hours remaining from `drinkTimeMin` until `bedtimeMin` (continuous night axis 1260..1620).
-   * If `drinkTimeMin` is ALREADY at or past `bedtimeMin`, returns { hours: 0, pastBedtime: true, diffMins }.
+   * Normalize any minute value onto a 24-hour clock (0..1439).
+   */
+  function normClockMin(min) {
+    return ((Math.round(min) % 1440) + 1440) % 1440;
+  }
+
+  /**
+   * Reference bedtime axis for cutoff calculations and multi-hour offsets.
+   * Evening/night bedtimes (21:00..04:59) stay on the continuous night axis (1260..1739),
+   * while daytime/morning bedtimes (05:00..20:59) keep their exact 0..1439 clock minute.
+   */
+  function bedtimeAxisFor(bedtimeMin) {
+    if (bedtimeMin >= 1260 && bedtimeMin <= 1800) return bedtimeMin;
+    const c = normClockMin(bedtimeMin);
+    return c < 300 ? c + 1440 : c;
+  }
+
+  /**
+   * Hours remaining from `drinkTimeMin` until ANY 24-hour `bedtimeMin` (00:00..23:59).
+   * Uses a universal 3-hour post-bedtime grace zone: if `drinkTimeMin` is 0..180 min
+   * AFTER `bedtimeMin`, returns { hours: 0, pastBedtime: true, diffMins <= 0 }.
+   * Works identically for night sleepers (23:30), owls (02:00), shift workers (08:00), and naps (14:30).
    */
   function hoursToBedtime(drinkTimeMin, bedtimeMin) {
-    const bedAxis = bedtimeMin >= 1260 ? bedtimeMin : toNightAxis(bedtimeMin);
-    const drinkAxis = toNightAxis(drinkTimeMin);
-    const diff = bedAxis - drinkAxis;
-    if (diff <= 0) {
-      return { hours: 0, pastBedtime: true, diffMins: diff };
+    const d = normClockMin(drinkTimeMin);
+    const b = normClockMin(bedtimeMin);
+    const forwardDiff = (b - d + 1440) % 1440;
+    if (forwardDiff === 0) {
+      return { hours: 0, pastBedtime: true, diffMins: 0 };
     }
-    return { hours: diff / 60, pastBedtime: false, diffMins: diff };
+    if (forwardDiff >= 1260) {
+      return { hours: 0, pastBedtime: true, diffMins: forwardDiff - 1440 };
+    }
+    return { hours: forwardDiff / 60, pastBedtime: false, diffMins: forwardDiff };
+  }
+
+  /**
+   * Adaptive 20-hour scrubber window [min, max] around ANY 24-hour bedtime.
+   * Night sleepers (21:00..03:00) use the familiar 06:00..02:00 window;
+   * daytime/shift bedtimes (e.g. 08:00, 14:30, 20:00) dynamically center [bed - 18h .. bed + 2h].
+   */
+  function getScrubberWindow(bedtimeMin) {
+    const c = normClockMin(bedtimeMin);
+    const isNightBed = c >= 21 * 60 || c <= 3 * 60;
+    if (isNightBed) {
+      return {
+        min: 360,
+        max: 1560,
+        bedAxis: bedtimeAxisFor(bedtimeMin),
+        ticks: [360, 720, 1080, bedtimeAxisFor(bedtimeMin), 1560],
+      };
+    }
+    const bedAxis = c < 18 * 60 ? c + 1440 : c;
+    const min = bedAxis - 18 * 60;
+    const max = bedAxis + 2 * 60;
+    return {
+      min,
+      max,
+      bedAxis,
+      ticks: [min, min + 360, min + 720, bedAxis, max],
+    };
   }
 
   /**
@@ -97,17 +147,20 @@
   }
 
   /**
-   * Target bedtime epoch ms relative to `nowDate`.
+   * Target bedtime epoch ms relative to `nowDate` across all 24 hours.
    */
   function bedtimeEpochMs(bedtimeMin, nowDate = new Date()) {
+    const b = normClockMin(bedtimeMin);
+    const nowM = nowDate.getHours() * 60 + nowDate.getMinutes();
+    const forwardDiff = (b - nowM + 1440) % 1440;
     const base = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate(), 0, 0, 0, 0);
-    const bedAxis = bedtimeMin >= 1260 ? bedtimeMin : toNightAxis(bedtimeMin);
-    const nowH = nowDate.getHours();
-    if (nowH < 5) {
-      // Between 00:00 and 04:59, the night axis anchor is yesterday 00:00
-      base.setDate(base.getDate() - 1);
+    if (forwardDiff === 0 || forwardDiff >= 1260) {
+      // Bedtime is right now or passed within the last 3 hours
+      const pastMins = forwardDiff === 0 ? 0 : 1440 - forwardDiff;
+      return base.getTime() + (nowM - pastMins) * 60000;
     }
-    return base.getTime() + bedAxis * 60000;
+    const todayBed = base.getTime() + b * 60000;
+    return b >= nowM ? todayBed : todayBed + 86400000;
   }
 
   /**
@@ -177,12 +230,10 @@
   }
 
   /**
-   * Compute remaining caffeine from `items` at `bedtimeMin + offsetMin` (supports multi-day offsets cleanly).
+   * Compute remaining caffeine from `items` at `bedtimeMin + offsetMin` (supports all 24h bedtimes & multi-day offsets).
    */
   function remainingAtBedtimeOffset(items, bedtimeMin, offsetMin = 0, halfLifeHours = 5.0, nowDate = null) {
     let total = 0;
-    const bedAxis = bedtimeMin >= 1260 ? bedtimeMin : toNightAxis(bedtimeMin);
-    const targetAxis = bedAxis + offsetMin;
     const targetMs = nowDate ? bedtimeEpochMs(bedtimeMin, nowDate) + offsetMin * 60000 : null;
     for (const it of items) {
       if (!it || it.mg === null || it.mg === undefined || it.mg <= 0) continue;
@@ -190,7 +241,13 @@
       if (targetMs !== null && typeof it.loggedAtMs === "number" && Number.isFinite(it.loggedAtMs)) {
         hours = (targetMs - it.loggedAtMs) / 3600000;
       } else {
-        hours = (targetAxis - toNightAxis(it.timeMin)) / 60;
+        const hb = hoursToBedtime(it.timeMin, bedtimeMin);
+        const totalMins = hb.diffMins + offsetMin;
+        if (offsetMin === 0 && hb.pastBedtime) {
+          hours = 0;
+        } else {
+          hours = totalMins / 60;
+        }
       }
       if (hours >= 0) {
         total += remainingMg(it.mg, hours, halfLifeHours);
@@ -226,7 +283,7 @@
    * accounting for `existingRemAtBed` and multi-day offsets (`daysBefore`, e.g. pregnant half-life).
    */
   function latestCutoffTime(doseMg, bedtimeMin, halfLifeHours = 5.0, targetMg = SAFE_MG, existingRemAtBed = 0) {
-    const bedAxis = bedtimeMin >= 1260 ? bedtimeMin : toNightAxis(bedtimeMin);
+    const bedAxis = bedtimeAxisFor(bedtimeMin);
     if (existingRemAtBed >= targetMg) {
       return {
         cutoffMin: bedAxis % 1440,
@@ -363,14 +420,17 @@
   }
 
   /**
-   * Generate decay curve points starting from `startMin` (night axis) for `durationHours`.
+   * Generate decay curve points starting from `startMin` for `durationHours`.
+   * Optional `stepMin` (default 30, pass 10 for smooth high-res interactive scrubbing).
    */
-  function buildDecaySeries(items, startMin, durationHours = 12, halfLifeHours = 5.0) {
+  function buildDecaySeries(items, startMin, durationHours = 12, halfLifeHours = 5.0, stepMin = 30) {
     const pts = [];
     const startAxis = toNightAxis(startMin);
-    for (let step = 0; step <= durationHours * 2; step++) {
-      const offsetH = step * 0.5;
-      const curAxis = startAxis + Math.round(offsetH * 60);
+    const totalMins = Math.round(durationHours * 60);
+    const safeStep = Math.max(5, Math.round(stepMin));
+    for (let m = 0; m <= totalMins; m += safeStep) {
+      const offsetH = m / 60;
+      const curAxis = startAxis + m;
       let total = 0;
       for (const it of items) {
         if (!it || it.mg === null || it.mg === undefined || it.mg <= 0) continue;
@@ -379,7 +439,7 @@
           total += remainingMg(it.mg, elapsed, halfLifeHours);
         }
       }
-      pts.push({ offsetH, timeMin: ((curAxis % 1440) + 1440) % 1440, mg: total });
+      pts.push({ offsetH, offsetMin: m, axisMin: curAxis, timeMin: ((curAxis % 1440) + 1440) % 1440, mg: total });
     }
     return pts;
   }
@@ -572,6 +632,9 @@
     HOT6_MG,
     MONSTER_MG,
     localDateKey,
+    normClockMin,
+    bedtimeAxisFor,
+    getScrubberWindow,
     toNightAxis,
     hoursToBedtime,
     effectiveHalfLife,

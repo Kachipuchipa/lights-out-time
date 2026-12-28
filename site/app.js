@@ -33,6 +33,8 @@
     savedSelectedDrinkId: null,
     openDrinkId: null,
     drawerMode: "plus",
+    timePickerMode: "bed", // "drink" | "bed"
+    showGhostCurve: false,
   };
 
   function effectiveHL() {
@@ -65,7 +67,7 @@
       const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(FALLBACK_KEY);
       if (!raw) return;
       const saved = JSON.parse(raw);
-      if (typeof saved.bedtimeMin === "number" && saved.bedtimeMin >= 1260 && saved.bedtimeMin <= 1620) {
+      if (typeof saved.bedtimeMin === "number" && saved.bedtimeMin >= 0 && saved.bedtimeMin <= 1620) {
         state.bedtimeMin = saved.bedtimeMin;
       }
       if ([3.5, 5, 6.5].includes(saved.halfLife)) state.halfLife = saved.halfLife;
@@ -103,7 +105,7 @@
       state.shelf = shelf;
     }
     const bed = parseInt(sp.get("bed"), 10);
-    if (!Number.isNaN(bed) && bed >= 1260 && bed <= 1620) state.bedtimeMin = bed;
+    if (!Number.isNaN(bed) && bed >= 0 && bed <= 1620) state.bedtimeMin = bed;
     const at = parseInt(sp.get("at"), 10);
     if (!Number.isNaN(at) && at >= 0 && at <= 1620) {
       state.drinkTimeMin = Calc.toNightAxis(at);
@@ -311,13 +313,13 @@
   }
 
   function formatApproxCutoff10(cutoffInfo) {
-    if (!cutoffInfo || cutoffInfo.alwaysSafe) return "언제든";
-    if (cutoffInfo.impossible) return "기준 초과";
+    if (!cutoffInfo || cutoffInfo.alwaysSafe) return "언제든 가능";
+    if (cutoffInfo.impossible) return "마감 지남";
     const floored = Math.floor(cutoffInfo.cutoffMin / 10) * 10;
     const tStr = Calc.formatTime24(floored);
-    if (cutoffInfo.daysBefore >= 2) return `${cutoffInfo.daysBefore}일 전 ${tStr}쯤까지`;
-    if (cutoffInfo.daysBefore === 1) return `전날 ${tStr}쯤까지`;
-    return `${tStr}쯤까지`;
+    if (cutoffInfo.daysBefore >= 2) return `${cutoffInfo.daysBefore}일 전 ${tStr} 마감`;
+    if (cutoffInfo.daysBefore === 1) return `전날 ${tStr} 마감`;
+    return `${tStr} 마감 지남`;
   }
 
   function getStageSnapshot() {
@@ -359,8 +361,12 @@
       stageCalcItems.push({ mg: effectiveDrink.caffeine_mg, timeMin: state.drinkTimeMin });
     }
 
-    // Consistent night-axis day labels (fixes 00:00..04:59 '어제 23:30' / '오늘 새벽 vs 내일' mismatch)
-    const inspectAxis = state.bedtimeMin + state.inspectOffsetMin;
+    // Consistent 24-hour day labels relative to drink time -> bedtime
+    const { pastBedtime: hbPast, diffMins: hbDiff } = Calc.hoursToBedtime(state.drinkTimeMin, state.bedtimeMin);
+    const bedAxisBase = hbPast
+      ? Calc.bedtimeAxisFor(state.bedtimeMin)
+      : Calc.toNightAxis(state.drinkTimeMin) + hbDiff;
+    const inspectAxis = bedAxisBase + state.inspectOffsetMin;
     const clockStr = Calc.formatTime24(inspectAxis);
     const dayOff = Math.floor(inspectAxis / 1440);
     const dayNote = dayOff <= 0 ? "오늘" : dayOff === 1 ? "내일" : dayOff === 2 ? "모레" : `${dayOff}일 뒤`;
@@ -385,7 +391,7 @@
       const clearForCap = Calc.actualClearTime(stageCalcItems, startAxisForCap, hl, Calc.SAFE_MG);
       if (!clearForCap.alreadyClear) {
         const clearAxis = startAxisForCap + Math.ceil(clearForCap.hoursFromRef * 60);
-        const neededMin = Math.ceil((clearAxis - state.bedtimeMin) / 60) * 60 + 60;
+        const neededMin = Math.ceil((clearAxis - bedAxisBase) / 60) * 60 + 60;
         maxOffsetMin = Math.max(720, Math.min(2880, neededMin));
       }
     }
@@ -430,12 +436,12 @@
     const basisEl = document.getElementById("paper-basis");
     const nextBtn = document.getElementById("btn-next-paper");
 
-    if (qEl) qEl.textContent = `“${paper.question}”`;
-    if (hEl) hEl.textContent = paper.heading;
+    if (qEl) qEl.textContent = "AI 실제 추천 답안 · 시각을 밀면 늦은 음료가 지워집니다";
+    if (hEl) hEl.textContent = `“${paper.question}”`;
     if (mEl) mEl.textContent = `${paper.model_label}의 답 (${paper.week_start} 주)`;
     if (linkEl) linkEl.href = paper.genrank_url;
     if (basisEl) {
-      basisEl.textContent = `${bedStr}에 25mg 넘게 남으면 불이 켜집니다 (반감기 ${hl}h 기준 어림)`;
+      basisEl.textContent = `${bedStr} 취침 기준 · 25mg 넘으면 지워짐 (반감기 ${hl}h)`;
     }
     const totalPapers = (state.data.fading_papers || []).length;
     if (nextBtn) {
@@ -443,15 +449,20 @@
       nextBtn.hidden = totalPapers <= 1;
     }
 
+    // Evaluate each AI-recommended drink ON ITS OWN so sliding drink/bedtime ALWAYS animates live
+    // (never freezes all rows on '기준 초과' just because the user already logged drinks in today's tray!)
     listEl.innerHTML = paper.items
       .map((it, idx) => {
         const remOnly = Calc.remainingMg(it.mg, hours, hl);
-        const totalRem = trayRem + remOnly;
-        const isLate = it.mg > 0 && (pastBedtime || totalRem >= Calc.SAFE_MG);
-        const cut = Calc.latestCutoffTime(it.mg, state.bedtimeMin, hl, Calc.SAFE_MG, trayRem);
+        const isLate = it.mg > 0 && (pastBedtime || remOnly >= Calc.SAFE_MG);
+        const cut = Calc.latestCutoffTime(it.mg, state.bedtimeMin, hl, Calc.SAFE_MG, 0);
         const isSelected = state.activePaperItemIdx === idx;
         const mgTxt = `${Number.isInteger(it.mg) ? it.mg : it.mg}mg`;
-        const metaTxt = isLate ? formatApproxCutoff10(cut) : it.mg === 0 ? "0mg · 남음" : `${mgTxt} · 남음`;
+        const metaTxt = isLate
+          ? formatApproxCutoff10(cut)
+          : it.mg === 0
+          ? "0mg · 언제든 가능"
+          : `${mgTxt} · 소등 가능`;
         return `<button type="button" class="paper-row${isLate ? " is-faded" : " is-safe"}${isSelected ? " is-selected" : ""}" data-paper-idx="${idx}">
           <span class="paper-name">${esc(it.name)}</span>
           <span class="paper-meta">${esc(metaTxt)}</span>
@@ -539,8 +550,11 @@
           ? `소등 남김선 도달 (${bedStr} 잔량 ${Math.round(s.ev.totalRem)}mg)`
           : `소등 남김선: ${safeMl}mL 이하로 끌어내리면 불이 꺼집니다`;
       }
+    } else if (state.tray.length > 0 && trayRem >= Calc.SAFE_MG) {
+      verdictEl.textContent = `오늘 마신 ${state.tray.length}잔만으로 이미 ${bedStr} 잔량 ${Math.round(trayRem)}mg입니다. 0mg 음료를 고르거나 상단 ‘내 해독 곡선’에서 풀리는 시각을 확인하세요.`;
+      sipBox.hidden = true;
     } else {
-      verdictEl.textContent = `다 마시면 ${bedStr} 잔량 ${Math.round(s.fullEv.totalRem)}mg으로 불이 켜져 있습니다. 남은 0mg 음료를 눌러 보세요.`;
+      verdictEl.textContent = `다 마시면 ${bedStr} 잔량 ${Math.round(s.fullEv.totalRem)}mg으로 불이 켜져 있습니다. 0mg 음료를 눌러 보세요.`;
       sipBox.hidden = true;
     }
   }
@@ -846,33 +860,45 @@
 
   function syncControls() {
     const nowH = new Date().getHours();
-    const bedRange = document.getElementById("bed-range");
     const bedDisp = document.getElementById("bed-display");
     const drinkRange = document.getElementById("drink-range");
     const drinkDisp = document.getElementById("drink-time-display");
+    const ticksEl = document.getElementById("paper-ticks");
     const gapBadge = document.getElementById("time-gap-badge");
 
-    const drinkAxis = Calc.toNightAxis(state.drinkTimeMin);
-    if (bedRange) bedRange.value = String(state.bedtimeMin);
-    if (bedDisp) bedDisp.textContent = Calc.formatDayTime(state.bedtimeMin, nowH);
-    if (drinkRange) drinkRange.value = String(Math.max(360, Math.min(1560, drinkAxis)));
-    if (drinkDisp) drinkDisp.textContent = Calc.formatDayTime(drinkAxis, nowH);
+    const win = Calc.getScrubberWindow(state.bedtimeMin);
+    const drinkClock = Calc.normClockMin(state.drinkTimeMin);
+    // Project drinkClock into current adaptive scrubber window [win.min .. win.max]
+    let scrubVal = drinkClock;
+    while (scrubVal < win.min) scrubVal += 1440;
+    while (scrubVal > win.max) scrubVal -= 1440;
+    if (scrubVal < win.min || scrubVal > win.max) {
+      scrubVal = Math.max(win.min, Math.min(win.max, Calc.toNightAxis(state.drinkTimeMin)));
+    }
+
+    if (bedDisp) bedDisp.textContent = Calc.formatTime24(state.bedtimeMin);
+    if (drinkRange) {
+      drinkRange.min = String(win.min);
+      drinkRange.max = String(win.max);
+      drinkRange.value = String(scrubVal);
+    }
+    if (ticksEl && win.ticks) {
+      ticksEl.innerHTML = win.ticks.map((t) => `<span>${Calc.formatTime24(t)}</span>`).join("");
+    }
+    if (drinkDisp) drinkDisp.textContent = Calc.formatDayTime(state.drinkTimeMin, nowH);
     if (gapBadge) {
-      const { pastBedtime } = Calc.hoursToBedtime(drinkAxis, state.bedtimeMin);
-      gapBadge.textContent = Calc.formatGapKo(drinkAxis, state.bedtimeMin);
+      const { pastBedtime } = Calc.hoursToBedtime(state.drinkTimeMin, state.bedtimeMin);
+      gapBadge.textContent = Calc.formatGapKo(state.drinkTimeMin, state.bedtimeMin);
       gapBadge.className = "gap-badge" + (pastBedtime ? " is-past" : "");
     }
 
-    document.querySelectorAll("[data-bed]").forEach((b) => {
-      b.classList.toggle("is-active", Number(b.dataset.bed) === state.bedtimeMin);
-    });
-    document.querySelectorAll("[data-now]").forEach((b) => {
-      if (b.dataset.now === "now") {
-        b.classList.toggle("is-active", Math.abs(drinkAxis - getDefaultDrinkMin()) <= 5);
-      } else {
-        b.classList.toggle("is-active", Number(b.dataset.now) === drinkAxis);
-      }
-    });
+    const nowBtn = document.getElementById("btn-drink-now");
+    if (nowBtn) {
+      const nowClock = Calc.normClockMin(getDefaultDrinkMin());
+      const diffNow = Math.min(Math.abs(drinkClock - nowClock), 1440 - Math.abs(drinkClock - nowClock));
+      nowBtn.classList.toggle("is-active", diffNow <= 5);
+    }
+
     document.querySelectorAll("[data-hl]").forEach((b) => {
       b.classList.toggle("is-active", Number(b.dataset.hl) === state.halfLife);
     });
@@ -889,14 +915,13 @@
     const profSumText = document.getElementById("profile-summary-text");
     if (profSumText) {
       const hl = effectiveHL();
-      const bedStr = Calc.formatTime24(state.bedtimeMin);
       const pLbl =
         state.profile === "pregnant"
           ? "임산부 300mg (10.5h 지연)"
           : state.profile === "teen"
           ? `청소년 ${Calc.dailyLimitMg("teen", state.teenWeight)}mg`
           : "성인 400mg";
-      profSumText.textContent = `오늘 잘 시각 ${bedStr} · 반감기 ${hl}h · ${pLbl}`;
+      profSumText.textContent = `반감기 ${hl}h · ${pLbl}`;
     }
 
     document.querySelectorAll("[data-shelf]").forEach((b) => {
@@ -909,6 +934,14 @@
     const trayCnt = document.getElementById("tray-count");
     if (trayCnt) trayCnt.textContent = String(state.tray.length);
     if (trayBtn) trayBtn.classList.toggle("has-items", state.tray.length > 0);
+
+    const heroCurveBtn = document.getElementById("btn-hero-curve");
+    if (heroCurveBtn) {
+      heroCurveBtn.textContent =
+        state.tray.length > 0
+          ? `내 해독 곡선 · ${state.tray.length}잔 현황 ↗`
+          : "내 해독 곡선 · 현황 ↗";
+    }
   }
 
   function renderShelf() {
@@ -1300,77 +1333,287 @@
     }
   }
 
-  function renderDecaySVG(items, startMin, bedRem, status) {
+  /**
+   * Studio-grade interactive SVG caffeine decay curve (shared between Top Curve Modal & Drink Drawer).
+   * Features: 10-min high-res curve, 3 atmospheric safety zone bands, multi-cup intake spike pins,
+   * bedtime / 50mg / 25mg / Seoul sunrise milestones, live hover+touch crosshair scrub, and
+   * optional half-life sensitivity comparison ghost curve.
+   */
+  function mountInteractiveDecayChart(hostEl, { items, startMin, bedRem, status, title = "", showCompare = true }) {
+    if (!hostEl) return;
     const hl = effectiveHL();
-    const { hours: hrsToBed } = Calc.hoursToBedtime(startMin, state.bedtimeMin);
-    const clear50 = Calc.actualClearTime(items, startMin, hl, Calc.CAUTION_MG);
-    const targetSpan = clear50.alreadyClear ? hrsToBed + 3 : Math.max(hrsToBed + 3, clear50.hoursFromRef + 2);
-    const dur = Math.max(10, Math.min(24, Math.ceil(targetSpan)));
-    const series = Calc.buildDecaySeries(items, startMin, dur, hl);
+    const compareHl = hl >= 6.0 ? 5.0 : 6.5;
+    const compareLabel = hl >= 6.0 ? "보통 5h 비교" : "민감 6.5h 비교";
 
-    const W = 560;
-    const H = 190;
-    const padL = 46;
-    const padR = 18;
-    const padT = 24;
-    const padB = 30;
-    const maxMg = Math.max(100, ...series.map((p) => p.mg)) * 1.1;
+    // Earliest intake to show full multi-cup ramp-up cleanly!
+    const validItems = (items || []).filter((it) => it && it.mg > 0);
+    const earliestAxis =
+      validItems.length > 0
+        ? Math.min(...validItems.map((it) => Calc.toNightAxis(it.timeMin)))
+        : Calc.toNightAxis(startMin);
+    const latestAxis = Calc.latestIntakeAxis(validItems, startMin);
+    const graphStartAxis = Math.min(earliestAxis, Calc.toNightAxis(startMin));
 
-    const xOf = (h) => padL + (h / dur) * (W - padL - padR);
-    const yOf = (mg) => padT + (1 - Math.min(mg, maxMg) / maxMg) * (H - padT - padB);
+    const { hours: hrsFromStartToBed, pastBedtime: startPastBed } = Calc.hoursToBedtime(graphStartAxis, state.bedtimeMin);
+    const clear50 = Calc.actualClearTime(validItems, latestAxis, hl, Calc.CAUTION_MG);
+    const clear25 = Calc.actualClearTime(validItems, latestAxis, hl, Calc.SAFE_MG);
+    const offsetLatestH = Math.max(0, (latestAxis - graphStartAxis) / 60);
+    const clear50FromStartH = clear50.alreadyClear ? null : offsetLatestH + clear50.hoursFromRef;
+    const clear25FromStartH = clear25.alreadyClear ? null : offsetLatestH + clear25.hoursFromRef;
+
+    const targetEndH = Math.max(
+      10,
+      hrsFromStartToBed + 3,
+      clear25FromStartH !== null ? clear25FromStartH + 1.5 : offsetLatestH + 8
+    );
+    const dur = Math.max(10, Math.min(30, Math.ceil(targetEndH)));
+
+    const series = Calc.buildDecaySeries(validItems, graphStartAxis, dur, hl, 10);
+    const ghostSeries = state.showGhostCurve
+      ? Calc.buildDecaySeries(validItems, graphStartAxis, dur, compareHl, 15)
+      : null;
+
+    const W = 600;
+    const H = 248;
+    const padL = 48;
+    const padR = 20;
+    const padT = 30;
+    const padB = 34;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const rawMax = Math.max(
+      90,
+      ...series.map((p) => p.mg),
+      ...(ghostSeries ? ghostSeries.map((p) => p.mg) : [0])
+    );
+    const maxMg = Math.ceil((rawMax * 1.16) / 20) * 20;
+
+    const xOf = (h) => padL + (Math.max(0, Math.min(dur, h)) / dur) * plotW;
+    const yOf = (mg) => padT + (1 - Math.min(Math.max(0, mg), maxMg) / maxMg) * plotH;
 
     const pathD = series
       .map((p, i) => `${i === 0 ? "M" : "L"}${xOf(p.offsetH).toFixed(1)},${yOf(p.mg).toFixed(1)}`)
       .join(" ");
     const areaD = `${pathD} L${xOf(dur).toFixed(1)},${yOf(0).toFixed(1)} L${xOf(0).toFixed(1)},${yOf(0).toFixed(1)} Z`;
+    const ghostPathD = ghostSeries
+      ? ghostSeries
+          .map((p, i) => `${i === 0 ? "M" : "L"}${xOf(p.offsetH).toFixed(1)},${yOf(p.mg).toFixed(1)}`)
+          .join(" ")
+      : "";
 
-    const y25 = yOf(25);
     const y50 = yOf(50);
-    const bedX = hrsToBed <= dur ? xOf(hrsToBed) : null;
-    const bedY = yOf(bedRem);
+    const y25 = yOf(25);
+    const y0 = yOf(0);
     const strokeCol = status === "off" ? "#7eb8a0" : status === "dim" ? "#dfa554" : "#d4694a";
+    const uid = `cg${Math.random().toString(36).slice(2, 7)}`;
 
-    const tickStep = dur <= 12 ? 2 : dur <= 18 ? 3 : 4;
+    // X ticks
+    const tickStep = dur <= 12 ? 2 : dur <= 18 ? 3 : dur <= 24 ? 4 : 6;
     let xTicks = "";
     for (let h = 0; h <= dur; h += tickStep) {
       const x = xOf(h);
-      const tLbl = Calc.formatTime24(startMin + h * 60);
-      xTicks += `<text x="${x.toFixed(1)}" y="${H - 8}" fill="#a8a39a" font-size="11" text-anchor="middle" font-family="ui-monospace,monospace">${tLbl}</text>`;
+      const tLbl = Calc.formatTime24(graphStartAxis + h * 60);
+      xTicks += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="rgba(242,237,228,0.045)" stroke-width="1"/>
+        <text x="${x.toFixed(1)}" y="${H - 10}" fill="#8e8980" font-size="10.5" text-anchor="middle" font-family="ui-monospace,monospace">${tLbl}</text>`;
     }
 
+    // Y peak tick
+    const yPeakLabel =
+      maxMg > 95
+        ? `<line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="rgba(242,237,228,0.06)" stroke-dasharray="2 4"/>
+           <text x="${padL - 7}" y="${padT + 4}" fill="#6e6a63" font-size="10" text-anchor="end" font-family="ui-monospace,monospace">${maxMg}</text>`
+        : "";
+
+    // Multi-cup intake spike pins
+    let spikePins = "";
+    if (validItems.length > 0) {
+      validItems.forEach((it) => {
+        const ih = (Calc.toNightAxis(it.timeMin) - graphStartAxis) / 60;
+        if (ih < 0 || ih > dur) return;
+        const ix = xOf(ih);
+        const pt = series.reduce((best, p) => (Math.abs(p.offsetH - ih) < Math.abs(best.offsetH - ih) ? p : best), series[0]);
+        const iy = yOf(pt.mg);
+        spikePins += `<line x1="${ix.toFixed(1)}" y1="${iy.toFixed(1)}" x2="${ix.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="rgba(223,165,84,0.28)" stroke-width="1"/>
+          <circle cx="${ix.toFixed(1)}" cy="${iy.toFixed(1)}" r="3.4" fill="#dfa554" stroke="#0b0b0c" stroke-width="1.5"/>`;
+      });
+    }
+
+    // Bedtime marker
+    const bedX = !startPastBed && hrsFromStartToBed <= dur ? xOf(hrsFromStartToBed) : null;
+    const bedY = yOf(bedRem);
     const bedMarker =
       bedX !== null
-        ? `<line x1="${bedX.toFixed(1)}" y1="${padT}" x2="${bedX.toFixed(1)}" y2="${H - padB}" stroke="#f2ede4" stroke-dasharray="3 3" stroke-width="1"/>
-           <circle cx="${bedX.toFixed(1)}" cy="${bedY.toFixed(1)}" r="4.5" fill="${strokeCol}" stroke="#0b0b0c" stroke-width="2"/>
-           <text x="${Math.min(W - 68, Math.max(padL + 42, bedX)).toFixed(1)}" y="${Math.max(15, bedY - 10).toFixed(1)}" fill="#f2ede4" font-size="12" font-weight="600" text-anchor="middle">취침 ${Math.round(bedRem)}mg</text>`
+        ? `<line x1="${bedX.toFixed(1)}" y1="${padT}" x2="${bedX.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="#f2ede4" stroke-dasharray="3 3" stroke-width="1.2" stroke-opacity="0.78"/>
+           <circle cx="${bedX.toFixed(1)}" cy="${bedY.toFixed(1)}" r="5" fill="${strokeCol}" stroke="#0b0b0c" stroke-width="2"/>
+           <rect x="${Math.min(W - 104, Math.max(padL + 2, bedX - 44)).toFixed(1)}" y="5" width="88" height="20" rx="2" fill="#1b1a18" stroke="rgba(242,237,228,0.28)"/>
+           <text x="${Math.min(W - 60, Math.max(padL + 46, bedX)).toFixed(1)}" y="18.5" fill="#f2ede4" font-size="10.5" font-weight="700" text-anchor="middle" font-family="ui-monospace,monospace">취침 ${Math.round(bedRem)}mg</text>`
         : "";
 
-    const clearX = !clear50.alreadyClear && clear50.hoursFromRef <= dur ? xOf(clear50.hoursFromRef) : null;
-    const clearMarker =
-      clearX !== null && (bedX === null || Math.abs(clearX - bedX) > 48)
-        ? `<line x1="${clearX.toFixed(1)}" y1="${y50.toFixed(1)}" x2="${clearX.toFixed(1)}" y2="${H - padB}" stroke="#dfa554" stroke-dasharray="2 2" stroke-width="1"/>
-           <circle cx="${clearX.toFixed(1)}" cy="${y50.toFixed(1)}" r="4" fill="#dfa554" stroke="#0b0b0c" stroke-width="1.8"/>
-           <text x="${Math.min(W - 62, Math.max(padL + 52, clearX)).toFixed(1)}" y="${Math.max(15, y50 - 9).toFixed(1)}" fill="#dfa554" font-size="11" font-weight="600" text-anchor="middle" font-family="ui-monospace,monospace">50mg 해제 ${Calc.formatTime24(clear50.clearMin)}</text>`
+    // 50mg & 25mg clearance milestone markers
+    const c50X = clear50FromStartH !== null && clear50FromStartH <= dur ? xOf(clear50FromStartH) : null;
+    const c25X = clear25FromStartH !== null && clear25FromStartH <= dur ? xOf(clear25FromStartH) : null;
+    const c50Marker =
+      c50X !== null && (bedX === null || Math.abs(c50X - bedX) > 42)
+        ? `<line x1="${c50X.toFixed(1)}" y1="${y50.toFixed(1)}" x2="${c50X.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="#dfa554" stroke-dasharray="2 2" stroke-opacity="0.7"/>
+           <circle cx="${c50X.toFixed(1)}" cy="${y50.toFixed(1)}" r="3.8" fill="#dfa554" stroke="#0b0b0c" stroke-width="1.6"/>
+           <text x="${Math.min(W - 44, Math.max(padL + 44, c50X)).toFixed(1)}" y="${Math.max(padT + 10, y50 - 8).toFixed(1)}" fill="#dfa554" font-size="10" font-weight="700" text-anchor="middle" font-family="ui-monospace,monospace">50↓ ${Calc.formatTime24(clear50.clearMin)}</text>`
+        : "";
+    const c25Marker =
+      c25X !== null && (c50X === null || Math.abs(c25X - c50X) > 44)
+        ? `<line x1="${c25X.toFixed(1)}" y1="${y25.toFixed(1)}" x2="${c25X.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="#7eb8a0" stroke-dasharray="2 2" stroke-opacity="0.85"/>
+           <rect x="${(c25X - 3.5).toFixed(1)}" y="${(y25 - 3.5).toFixed(1)}" width="7" height="7" transform="rotate(45 ${c25X.toFixed(1)} ${y25.toFixed(1)})" fill="#7eb8a0" stroke="#0b0b0c" stroke-width="1.4"/>
+           <text x="${Math.min(W - 46, Math.max(padL + 46, c25X)).toFixed(1)}" y="${Math.max(padT + 10, y25 - 9).toFixed(1)}" fill="#7eb8a0" font-size="10.5" font-weight="700" text-anchor="middle" font-family="ui-monospace,monospace">소등 ${Calc.formatTime24(clear25.clearMin)}</text>`
         : "";
 
-    return `<svg class="decay-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="시간별 체내 잔여 카페인 감소 곡선">
-      <line x1="${padL}" y1="${y50.toFixed(1)}" x2="${W - padR}" y2="${y50.toFixed(1)}" stroke="#d4694a" stroke-dasharray="2 3" stroke-opacity="0.5"/>
-      <text x="${padL - 5}" y="${(y50 + 4).toFixed(1)}" fill="#d4694a" font-size="11" text-anchor="end">50mg</text>
-      <line x1="${padL}" y1="${y25.toFixed(1)}" x2="${W - padR}" y2="${y25.toFixed(1)}" stroke="#7eb8a0" stroke-dasharray="2 3" stroke-opacity="0.55"/>
-      <text x="${padL - 5}" y="${(y25 + 4).toFixed(1)}" fill="#7eb8a0" font-size="11" text-anchor="end">25mg</text>
-      <path d="${areaD}" fill="${strokeCol}" fill-opacity="0.1"/>
-      <path d="${pathD}" fill="none" stroke="${strokeCol}" stroke-width="2" stroke-linejoin="round"/>
-      ${clearMarker}
-      ${bedMarker}
-      ${xTicks}
-    </svg>`;
+    // Seoul sunrise line if graph spans past next-morning sunrise
+    const sun = Calc.seoulSunTimes(new Date());
+    const nextSunriseAxis = 1440 + sun.sunriseMin;
+    const sunH = (nextSunriseAxis - graphStartAxis) / 60;
+    const sunMarker =
+      sunH > 0.5 && sunH < dur - 0.5
+        ? `<line x1="${xOf(sunH).toFixed(1)}" y1="${padT}" x2="${xOf(sunH).toFixed(1)}" y2="${y0.toFixed(1)}" stroke="rgba(223,165,84,0.34)" stroke-dasharray="4 3" stroke-width="1"/>
+           <text x="${Math.min(W - 36, Math.max(padL + 36, xOf(sunH))).toFixed(1)}" y="${(y0 - 6).toFixed(1)}" fill="rgba(223,165,84,0.75)" font-size="9.5" text-anchor="middle" font-family="ui-monospace,monospace">일출 ${sun.sunriseStr}</text>`
+        : "";
+
+    const defaultHint =
+      clear25.alreadyClear
+        ? "이미 소등 표시선(25mg) 아래입니다 · 그래프를 문질러 시간별 확인"
+        : `소등 표시선(25mg) 도달: ${clear25.dayPrefix}${Calc.formatTime24(clear25.clearMin)} · 그래프를 문질러 확인`;
+
+    hostEl.innerHTML = `
+      <div class="curve-toolbar">
+        <div class="curve-readout" data-curve-readout>
+          <span class="curve-readout-dot" data-curve-dot style="background:${strokeCol}"></span>
+          <span class="curve-readout-txt" data-curve-txt>${esc(title ? `${title} · ` : "")}${esc(defaultHint)}</span>
+        </div>
+        ${
+          showCompare
+            ? `<button type="button" class="curve-ghost-btn${state.showGhostCurve ? " is-active" : ""}" data-toggle-ghost aria-pressed="${state.showGhostCurve ? "true" : "false"}">${esc(compareLabel)}</button>`
+            : ""
+        }
+      </div>
+      <div class="curve-svg-wrap">
+        <svg class="decay-svg interactive-decay-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="시간별 체내 잔여 카페인 해독 곡선">
+          <defs>
+            <linearGradient id="${uid}-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${strokeCol}" stop-opacity="0.28"/>
+              <stop offset="70%" stop-color="${strokeCol}" stop-opacity="0.07"/>
+              <stop offset="100%" stop-color="${strokeCol}" stop-opacity="0.0"/>
+            </linearGradient>
+          </defs>
+          <rect x="${padL}" y="${padT}" width="${plotW}" height="${Math.max(0, y50 - padT).toFixed(1)}" fill="rgba(212,105,74,0.045)"/>
+          <rect x="${padL}" y="${y50.toFixed(1)}" width="${plotW}" height="${Math.max(0, y25 - y50).toFixed(1)}" fill="rgba(223,165,84,0.04)"/>
+          <rect x="${padL}" y="${y25.toFixed(1)}" width="${plotW}" height="${Math.max(0, y0 - y25).toFixed(1)}" fill="rgba(126,184,160,0.055)"/>
+          ${xTicks}
+          ${yPeakLabel}
+          <line x1="${padL}" y1="${y50.toFixed(1)}" x2="${W - padR}" y2="${y50.toFixed(1)}" stroke="#d4694a" stroke-dasharray="2 3" stroke-opacity="0.58"/>
+          <text x="${padL - 7}" y="${(y50 + 3.5).toFixed(1)}" fill="#d4694a" font-size="10.5" text-anchor="end" font-family="ui-monospace,monospace">50mg</text>
+          <line x1="${padL}" y1="${y25.toFixed(1)}" x2="${W - padR}" y2="${y25.toFixed(1)}" stroke="#7eb8a0" stroke-dasharray="2 3" stroke-opacity="0.68"/>
+          <text x="${padL - 7}" y="${(y25 + 3.5).toFixed(1)}" fill="#7eb8a0" font-size="10.5" text-anchor="end" font-family="ui-monospace,monospace">25mg</text>
+          <line x1="${padL}" y1="${y0.toFixed(1)}" x2="${W - padR}" y2="${y0.toFixed(1)}" stroke="rgba(242,237,228,0.16)"/>
+          ${sunMarker}
+          <path d="${areaD}" fill="url(#${uid}-fill)"/>
+          ${ghostPathD ? `<path d="${ghostPathD}" fill="none" stroke="rgba(242,237,228,0.42)" stroke-width="1.5" stroke-dasharray="4 4" stroke-linejoin="round"/>` : ""}
+          <path d="${pathD}" fill="none" stroke="${strokeCol}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+          ${spikePins}
+          ${c50Marker}
+          ${c25Marker}
+          ${bedMarker}
+          <g class="curve-crosshair" data-crosshair style="display:none">
+            <line data-ch-line x1="0" y1="${padT}" x2="0" y2="${y0.toFixed(1)}" stroke="#f2ede4" stroke-width="1" stroke-opacity="0.65"/>
+            <circle data-ch-halo cx="0" cy="0" r="8" fill="${strokeCol}" fill-opacity="0.24"/>
+            <circle data-ch-dot cx="0" cy="0" r="4.2" fill="#f2ede4" stroke="#0b0b0c" stroke-width="1.8"/>
+          </g>
+        </svg>
+      </div>
+      <div class="curve-legend">
+        <span><i class="lg-swatch" style="background:${strokeCol}"></i>현재 반감기 ${hl}h</span>
+        ${state.showGhostCurve ? `<span><i class="lg-swatch is-dash"></i>${esc(compareLabel)}</span>` : ""}
+        <span><i class="lg-swatch" style="background:#dfa554"></i>섭취 시점 · 50mg</span>
+        <span><i class="lg-swatch" style="background:#7eb8a0"></i>25mg 소등선</span>
+      </div>
+    `;
+
+    // Ghost comparison toggle
+    const ghostBtn = hostEl.querySelector("[data-toggle-ghost]");
+    if (ghostBtn) {
+      ghostBtn.addEventListener("click", () => {
+        state.showGhostCurve = !state.showGhostCurve;
+        mountInteractiveDecayChart(hostEl, { items, startMin, bedRem, status, title, showCompare });
+      });
+    }
+
+    // Live mouse + touch crosshair scrub
+    const svg = hostEl.querySelector("svg");
+    const chGroup = hostEl.querySelector("[data-crosshair]");
+    const chLine = hostEl.querySelector("[data-ch-line]");
+    const chHalo = hostEl.querySelector("[data-ch-halo]");
+    const chDot = hostEl.querySelector("[data-ch-dot]");
+    const txtEl = hostEl.querySelector("[data-curve-txt]");
+    const dotEl = hostEl.querySelector("[data-curve-dot]");
+
+    const updateScrub = (clientX) => {
+      if (!svg || !chGroup || series.length === 0) return;
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const svgX = ((clientX - rect.left) / rect.width) * W;
+      const frac = Math.max(0, Math.min(1, (svgX - padL) / plotW));
+      const idx = Math.round(frac * (series.length - 1));
+      const pt = series[idx];
+      if (!pt) return;
+      const px = xOf(pt.offsetH);
+      const py = yOf(pt.mg);
+      const pSt = Calc.lampStatus(pt.mg);
+      const pCol = pSt === "off" ? "#7eb8a0" : pSt === "dim" ? "#dfa554" : "#d4694a";
+      const pWord = pSt === "off" ? "거의 풀림 (소등 가능)" : pSt === "dim" ? "애매한 구간" : "각성 유지 구간";
+      const dayOff = Math.floor(pt.axisMin / 1440);
+      const dPrefix = dayOff <= 0 ? "오늘 " : dayOff === 1 ? "내일 " : dayOff === 2 ? "모레 " : `${dayOff}일 뒤 `;
+
+      chGroup.style.display = "";
+      chLine.setAttribute("x1", px.toFixed(1));
+      chLine.setAttribute("x2", px.toFixed(1));
+      chHalo.setAttribute("cx", px.toFixed(1));
+      chHalo.setAttribute("cy", py.toFixed(1));
+      chHalo.setAttribute("fill", pCol);
+      chDot.setAttribute("cx", px.toFixed(1));
+      chDot.setAttribute("cy", py.toFixed(1));
+      if (dotEl) dotEl.style.background = pCol;
+      if (txtEl) {
+        txtEl.textContent = `${dPrefix}${Calc.formatTime24(pt.timeMin)} · 체내 추정 잔량 ${Math.round(pt.mg)}mg · ${pWord}`;
+      }
+    };
+
+    const resetScrub = () => {
+      if (chGroup) chGroup.style.display = "none";
+      if (dotEl) dotEl.style.background = strokeCol;
+      if (txtEl) txtEl.textContent = `${title ? `${title} · ` : ""}${defaultHint}`;
+    };
+
+    if (svg) {
+      let dragging = false;
+      svg.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        updateScrub(e.clientX);
+      });
+      svg.addEventListener("pointermove", (e) => {
+        if (e.pointerType === "mouse" || dragging) updateScrub(e.clientX);
+      });
+      svg.addEventListener("pointerup", () => {
+        dragging = false;
+      });
+      svg.addEventListener("pointerleave", () => {
+        dragging = false;
+        resetScrub();
+      });
+    }
   }
 
   function pushHistoryForDrawerIfNeeded() {
     const dOpen = !document.getElementById("drawer-backdrop")?.hidden;
     const tOpen = !document.getElementById("tray-backdrop")?.hidden;
     const nOpen = !document.getElementById("nightstand-backdrop")?.hidden;
-    if (!dOpen && !tOpen && !nOpen) {
+    const tpOpen = !document.getElementById("time-picker-backdrop")?.hidden;
+    if (!dOpen && !tOpen && !nOpen && !tpOpen) {
       lastFocusBeforeDrawer = document.activeElement;
       try {
         history.pushState({ lightsoutDrawer: true }, "");
@@ -1628,8 +1871,8 @@
       ${alreadyDrankHtml}
 
       <div class="chart-card">
-        <p class="chart-title">체내 잔여 카페인 곡선 (반감기 ${hl}시간 · ${useTrayOnly ? `기록한 ${state.tray.length}건 기준` : "섭취할 경우 기준"})</p>
-        ${renderDecaySVG(activeItems, startAxis, activeRem, activeStatus)}
+        <p class="chart-title">체내 잔여 카페인 해독 곡선 (반감기 ${hl}시간 · ${useTrayOnly ? `기록한 ${state.tray.length}건 기준` : "섭취할 경우 기준"})</p>
+        <div id="drawer-curve-host"></div>
       </div>
 
       ${ratioHtml}
@@ -1734,6 +1977,14 @@
       btn.addEventListener("click", () => openDrinkDrawer(btn.dataset.swapId, "plus"));
     });
 
+    mountInteractiveDecayChart(document.getElementById("drawer-curve-host"), {
+      items: activeItems,
+      startMin: startAxis,
+      bedRem: activeRem,
+      status: activeStatus,
+      showCompare: true,
+    });
+
     document.getElementById("drawer-backdrop").hidden = false;
     document.getElementById("drink-drawer")?.focus();
   }
@@ -1748,60 +1999,178 @@
 
   function openTrayDrawer() {
     pushHistoryForDrawerIfNeeded();
-    const st = getTrayStats();
-    const pctBar = Math.min(100, st.pct);
-    const fillCls = st.totalMg > st.limit ? "over" : st.totalMg >= st.limit * 0.75 ? "warn" : "";
-    const clear50Txt =
-      state.tray.length === 0
-        ? "-"
-        : st.clear50.alreadyClear
-        ? "이미 50mg 미만"
-        : `${st.clear50.dayPrefix}${Calc.formatTime24(st.clear50.clearMin)}`;
-    const clear25Txt =
-      state.tray.length === 0
-        ? "-"
-        : st.clear25.alreadyClear
-        ? "이미 25mg 미만"
-        : `${st.clear25.dayPrefix}${Calc.formatTime24(st.clear25.clearMin)}`;
+    const hl = effectiveHL();
+    const now = new Date();
+    const hasLogs = state.tray.length > 0;
+    const stageSnap = getStageSnapshot();
+    const previewDrink =
+      stageSnap && stageSnap.drink && stageSnap.drink.caffeine_mg > 0
+        ? stageSnap.drink
+        : state.data?.drinks.find((d) => d.id === "mega-americano") || null;
 
-    const listHtml =
-      state.tray.length === 0
-        ? `<p style="margin:0;color:#a8a39a;font-size:14px">아직 기록이 없습니다. 아래 진열대에서 오늘 마신 음료나 복용한 상비약을 눌러 추가해 보세요.</p>`
-        : `<div class="tray-list">
+    let chartItems = state.tray.slice();
+    let isPreviewMode = false;
+    if (!hasLogs && previewDrink) {
+      isPreviewMode = true;
+      chartItems = [
+        {
+          id: previewDrink.id,
+          brand: previewDrink.brand,
+          menu: previewDrink.menu,
+          mg: previewDrink.caffeine_mg,
+          timeMin: Calc.normClockMin(state.drinkTimeMin),
+        },
+      ];
+    }
+
+    const limit = Calc.dailyLimitMg(state.profile, state.teenWeight);
+    const totalMg = chartItems.reduce((a, b) => a + (b.mg || 0), 0);
+    const pct = Math.round((totalMg / limit) * 100);
+    const pctBar = Math.min(100, pct);
+    const fillCls = totalMg > limit ? "over" : totalMg >= limit * 0.75 ? "warn" : "";
+
+    const startAxis = Calc.latestIntakeAxis(chartItems, state.drinkTimeMin);
+    const st = hasLogs ? getTrayStats() : null;
+    const nowRem = hasLogs
+      ? st.nowRem
+      : Math.round(Calc.remainingAtTime(chartItems, startAxis, hl));
+    const bedRemExact = hasLogs
+      ? Calc.totalRemainingAtBedtime(state.tray, state.bedtimeMin, hl, now)
+      : Calc.totalRemainingAtBedtime(chartItems, state.bedtimeMin, hl);
+    const bedRem = Math.round(bedRemExact);
+    const overLimit = totalMg > limit;
+    const bedStatus = overLimit ? "on" : Calc.lampStatus(bedRemExact);
+    const clear50 = hasLogs
+      ? st.clear50
+      : Calc.actualClearTime(chartItems, startAxis, hl, Calc.CAUTION_MG);
+    const clear25 = hasLogs
+      ? st.clear25
+      : Calc.actualClearTime(chartItems, startAxis, hl, Calc.SAFE_MG);
+
+    const clear50Txt = clear50.alreadyClear
+      ? "이미 50mg 미만"
+      : `${clear50.dayPrefix}${Calc.formatTime24(clear50.clearMin)}`;
+    const clear25Txt = clear25.alreadyClear
+      ? "이미 25mg 미만"
+      : `${clear25.dayPrefix}${Calc.formatTime24(clear25.clearMin)}`;
+    const hrsLeft25 = clear25.alreadyClear
+      ? "거의 풀림"
+      : `${Math.floor(clear25.hoursFromRef)}시간 ${Math.round((clear25.hoursFromRef % 1) * 60)}분 뒤`;
+    const bedStatusWord = overLimit
+      ? "1일 한도 초과"
+      : bedStatus === "off"
+      ? "소등 가능"
+      : bedStatus === "dim"
+      ? "애매함"
+      : "불 못 끔";
+
+    const previewBanner = isPreviewMode
+      ? `<div class="curve-preview-banner">
+          <span><strong>미리보기:</strong> 아직 오늘 기록이 없어 현재 보고 있는 <strong>${esc(previewDrink.brand)} (${previewDrink.caffeine_mg}mg)</strong> 1잔 기준으로 해독 곡선을 보여드립니다.</span>
+          <div class="curve-preview-btns">
+            <button type="button" class="btn-solid curve-mini-cta" id="btn-curve-log-cur">이 음료 오늘 기록에 추가</button>
+            <button type="button" class="btn-line curve-mini-cta" id="btn-curve-ai-sim">AI 추천 하루 4잔 예시 보기</button>
+          </div>
+        </div>`
+      : "";
+
+    const listHtml = !hasLogs
+      ? ""
+      : `<div class="curve-cups-section">
+          <div class="curve-cups-head">
+            <p class="inst-label">오늘 마신 잔별 취침 잔량 기여 (${state.tray.length}잔 · 총 ${totalMg}mg)</p>
+          </div>
+          <div class="tray-list">
             ${state.tray
-              .map(
-                (t, idx) => `<div class="tray-row">
+              .map((t, idx) => {
+                const oneRem = Math.round(Calc.totalRemainingAtBedtime([t], state.bedtimeMin, hl, now));
+                return `<div class="tray-row">
                   <div class="tray-row-info">
                     <strong>${esc(t.brand)} · ${esc(t.menu)}</strong>
-                    <span>${esc(Calc.formatLoggedTime(t, st.now))} 섭취 · ${t.mg}mg</span>
+                    <span>${esc(Calc.formatLoggedTime(t, now))} 섭취 · ${t.mg}mg → 취침 시 약 <b>${oneRem}mg</b> 남음</span>
                   </div>
                   <div class="tray-row-btns">
                     <button type="button" class="del-btn" data-shift-idx="${idx}" data-shift-delta="-30" aria-label="30분 앞당기기">−30분</button>
                     <button type="button" class="del-btn" data-shift-idx="${idx}" data-shift-delta="30" aria-label="30분 미루기">+30분</button>
                     <button type="button" class="del-btn" data-del-idx="${idx}">빼기</button>
                   </div>
-                </div>`
-              )
+                </div>`;
+              })
               .join("")}
           </div>
-          <button type="button" class="secondary-btn" id="btn-clear-tray">기록 모두 비우기</button>`;
+        </div>`;
 
     const body = document.getElementById("tray-body");
     body.innerHTML = `
-      <div class="limit-meter">
-        <div class="rem-line">
-          <strong style="font-size:15px">누적 ${st.totalMg}mg / 기준 ${st.limit}mg (${st.pct}%)</strong>
-          <span style="font-size:13px;color:#a8a39a">${Calc.formatTime24(state.bedtimeMin)} 잔량 ${st.bedRem}mg</span>
+      ${previewBanner}
+
+      <div class="curve-kpi-grid">
+        <div class="curve-kpi-cell">
+          <span class="sim-k">${isPreviewMode ? "미리보기 기준" : `오늘 마신 양 (${state.tray.length}잔)`}</span>
+          <strong class="sim-v">${totalMg}mg</strong>
+          <span class="sim-sub">식약처 기준 ${limit}mg의 ${pct}%</span>
+          <div class="meter-bar strip-meter"><div class="meter-fill ${fillCls}" style="width:${pctBar}%"></div></div>
         </div>
-        <div class="meter-bar"><div class="meter-fill ${fillCls}" style="width:${pctBar}%"></div></div>
-        <div class="tray-stat-row">
-          <div><span class="sim-k">${esc(st.refLabel)} 체내 잔량</span><strong>${st.nowRem}mg</strong></div>
-          <div><span class="sim-k">50mg 아래</span><strong>${clear50Txt}</strong></div>
-          <div><span class="sim-k">25mg 표시선 아래</span><strong>${clear25Txt}</strong></div>
+        <div class="curve-kpi-cell">
+          <span class="sim-k">${Calc.formatTime24(state.bedtimeMin)} 취침 시 잔량</span>
+          <strong class="sim-v ${bedStatus === "off" ? "v-sage" : bedStatus === "on" ? "v-terra" : ""}">${bedRem}mg · ${bedStatusWord}</strong>
+          <span class="sim-sub">${bedRem >= 8 ? Calc.familiarEquivalent(bedRem) : "소등 기준(25mg) 아래"}</span>
+        </div>
+        <div class="curve-kpi-cell">
+          <span class="sim-k">거의 풀리는 시각 (25mg 아래)</span>
+          <strong class="sim-v ${clear25.alreadyClear ? "v-sage" : ""}">${clear25Txt}</strong>
+          <span class="sim-sub">50mg 아래: ${clear50Txt} (${hrsLeft25})</span>
         </div>
       </div>
+
+      <div class="chart-card curve-hero-card">
+        <div id="tray-curve-host"></div>
+      </div>
+
       ${listHtml}
+
+      <div class="action-row curve-footer-actions">
+        <button type="button" class="btn-solid" id="btn-curve-nightstand">침실 시계 모드로 전환</button>
+        <button type="button" class="btn-line" id="btn-curve-edit-bed">잘 시각 바꾸기 (${Calc.formatTime24(state.bedtimeMin)})</button>
+        ${hasLogs ? `<button type="button" class="btn-line" id="btn-clear-tray">기록 모두 비우기</button>` : ""}
+      </div>
     `;
+
+    mountInteractiveDecayChart(document.getElementById("tray-curve-host"), {
+      items: chartItems,
+      startMin: startAxis,
+      bedRem: bedRemExact,
+      status: bedStatus,
+      title: isPreviewMode ? `${previewDrink.brand} 1잔` : `오늘 ${state.tray.length}잔 합산`,
+      showCompare: true,
+    });
+
+    document.getElementById("btn-curve-log-cur")?.addEventListener("click", () => {
+      if (!previewDrink) return;
+      addDrinkToTray(previewDrink);
+      syncControls();
+      renderFadingPaper();
+      renderStageAndClock();
+      renderMyStatusStrip();
+      renderShelf();
+      openTrayDrawer();
+      showToast(`${previewDrink.brand} (${previewDrink.caffeine_mg}mg)를 오늘 기록에 추가했습니다.`);
+    });
+
+    document.getElementById("btn-curve-ai-sim")?.addEventListener("click", () => {
+      enterAISimulation();
+      openTrayDrawer();
+    });
+
+    document.getElementById("btn-curve-nightstand")?.addEventListener("click", () => {
+      closeTrayDrawer(true);
+      openNightstandMode();
+    });
+
+    document.getElementById("btn-curve-edit-bed")?.addEventListener("click", () => {
+      closeTrayDrawer(true);
+      openTimePicker("bed");
+    });
 
     body.querySelectorAll("[data-shift-idx]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1815,8 +2184,8 @@
         }
         saveState();
         syncControls();
+        renderFadingPaper();
         renderStageAndClock();
-        renderAISwitchboard();
         renderMyStatusStrip();
         renderShelf();
         openTrayDrawer();
@@ -1828,8 +2197,8 @@
         state.tray.splice(Number(btn.dataset.delIdx), 1);
         saveState();
         syncControls();
+        renderFadingPaper();
         renderStageAndClock();
-        renderAISwitchboard();
         renderMyStatusStrip();
         renderShelf();
         openTrayDrawer();
@@ -1850,10 +2219,11 @@
           return;
         }
         state.tray = [];
+        state.aiSimActive = false;
         saveState();
         syncControls();
+        renderFadingPaper();
         renderStageAndClock();
-        renderAISwitchboard();
         renderMyStatusStrip();
         renderShelf();
         openTrayDrawer();
@@ -1867,6 +2237,217 @@
 
   function closeTrayDrawer(fromPopstate = false) {
     const bd = document.getElementById("tray-backdrop");
+    if (!bd || bd.hidden) return;
+    bd.hidden = true;
+    if (!fromPopstate) popHistoryOnDrawerClose();
+  }
+
+  /* ===== Unified 24-Hour Tactile Circular Time Picker Modal ===== */
+  const BED_PRESETS_24H = [
+    { label: "초저녁 22:00", min: 22 * 60 },
+    { label: "보통 23:30", min: 23 * 60 + 30 },
+    { label: "자정 00:00", min: 0 },
+    { label: "야행성 02:00", min: 2 * 60 },
+    { label: "새벽 04:00", min: 4 * 60 },
+    { label: "교대·아침 08:00", min: 8 * 60 },
+    { label: "낮잠 14:30", min: 14 * 60 + 30 },
+  ];
+
+  const DRINK_PRESETS_24H = [
+    { label: "지금 시각", min: "now" },
+    { label: "출근 08:30", min: 8 * 60 + 30 },
+    { label: "점심 13:00", min: 13 * 60 },
+    { label: "오후 16:00", min: 16 * 60 },
+    { label: "저녁 19:30", min: 19 * 60 + 30 },
+    { label: "야근 22:30", min: 22 * 60 + 30 },
+    { label: "새벽 01:00", min: 1 * 60 },
+  ];
+
+  function applyTimePickerValue(mode, newClockMin) {
+    const norm = Calc.normClockMin(newClockMin);
+    resetInspectTime();
+    if (mode === "bed") {
+      state.bedtimeMin = norm;
+      saveState();
+    } else {
+      state.drinkTimeMin = norm;
+      state.sipPct = 100;
+    }
+    syncControls();
+    renderFadingPaper();
+    renderStageAndClock();
+    renderMyStatusStrip();
+    renderShelf();
+    renderTimePickerModal();
+  }
+
+  function renderTimePickerModal() {
+    const mode = state.timePickerMode;
+    const drinkC = Calc.normClockMin(state.drinkTimeMin);
+    const bedC = Calc.normClockMin(state.bedtimeMin);
+    const activeC = mode === "bed" ? bedC : drinkC;
+
+    const titleEl = document.getElementById("tp-title");
+    if (titleEl) titleEl.textContent = mode === "bed" ? "잘 시각 설정 (24시간)" : "마시는 시각 설정 (24시간)";
+
+    const tabD = document.getElementById("tp-tab-drink");
+    const tabB = document.getElementById("tp-tab-bed");
+    const tabDVal = document.getElementById("tp-tab-drink-val");
+    const tabBVal = document.getElementById("tp-tab-bed-val");
+    if (tabDVal) tabDVal.textContent = Calc.formatTime24(drinkC);
+    if (tabBVal) tabBVal.textContent = Calc.formatTime24(bedC);
+    if (tabD) {
+      tabD.classList.toggle("is-active", mode === "drink");
+      tabD.setAttribute("aria-selected", mode === "drink" ? "true" : "false");
+    }
+    if (tabB) {
+      tabB.classList.toggle("is-active", mode === "bed");
+      tabB.setAttribute("aria-selected", mode === "bed" ? "true" : "false");
+    }
+
+    const h24 = Math.floor(activeC / 60);
+    const mm = activeC % 60;
+    const isPM = h24 >= 12;
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+
+    const amBtn = document.getElementById("tp-am");
+    const pmBtn = document.getElementById("tp-pm");
+    if (amBtn) amBtn.classList.toggle("is-active", !isPM);
+    if (pmBtn) pmBtn.classList.toggle("is-active", isPM);
+    const hEl = document.getElementById("tp-hour-val");
+    const mEl = document.getElementById("tp-min-val");
+    if (hEl) hEl.textContent = String(h12).padStart(2, "0");
+    if (mEl) mEl.textContent = String(mm).padStart(2, "0");
+
+    const gapEl = document.getElementById("tp-gap-note");
+    if (gapEl) {
+      const { pastBedtime } = Calc.hoursToBedtime(drinkC, bedC);
+      gapEl.textContent = `${Calc.formatTime24(drinkC)} → ${Calc.formatTime24(bedC)} · ${Calc.formatGapKo(drinkC, bedC)}`;
+      gapEl.className = "tp-gap-note" + (pastBedtime ? " is-past" : "");
+    }
+
+    // Build 24-hour circular SVG dial
+    const dialWrap = document.getElementById("tp-dial-wrap");
+    if (dialWrap) {
+      const cx = 120;
+      const cy = 120;
+      const r = 92;
+      const toRad = (min) => ((min / 1440) * 360 - 90) * (Math.PI / 180);
+      const pt = (min, rad = r) => [cx + rad * Math.cos(toRad(min)), cy + rad * Math.sin(toRad(min))];
+
+      // Arc from drinkC -> bedC clockwise
+      const { pastBedtime, diffMins } = Calc.hoursToBedtime(drinkC, bedC);
+      const spanMin = pastBedtime ? 0 : Math.min(1430, diffMins);
+      let arcPath = "";
+      if (spanMin > 0) {
+        const [sx, sy] = pt(drinkC);
+        const [ex, ey] = pt(bedC);
+        const largeArc = spanMin > 720 ? 1 : 0;
+        arcPath = `<path d="M ${sx.toFixed(1)} ${sy.toFixed(1)} A ${r} ${r} 0 ${largeArc} 1 ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="rgba(223,165,84,0.72)" stroke-width="10" stroke-linecap="round"/>`;
+      }
+
+      // 24 ticks & 8 major hour numerals
+      let ticks = "";
+      for (let hr = 0; hr < 24; hr++) {
+        const major = hr % 3 === 0;
+        const [x1, y1] = pt(hr * 60, r - (major ? 10 : 5));
+        const [x2, y2] = pt(hr * 60, r + 2);
+        ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${major ? "rgba(242,237,228,0.45)" : "rgba(242,237,228,0.16)"}" stroke-width="${major ? 1.4 : 1}"/>`;
+        if (major) {
+          const [lx, ly] = pt(hr * 60, r - 23);
+          ticks += `<text x="${lx.toFixed(1)}" y="${(ly + 3.5).toFixed(1)}" fill="#8e8980" font-size="10.5" text-anchor="middle" font-family="ui-monospace,monospace">${String(hr).padStart(2, "0")}</text>`;
+        }
+      }
+
+      const [dx, dy] = pt(drinkC);
+      const [bx, by] = pt(bedC);
+      const [ax, ay] = mode === "bed" ? [bx, by] : [dx, dy];
+      const [ix, iy] = mode === "bed" ? [dx, dy] : [bx, by];
+      const periodKo = isPM ? "오후" : "오전";
+
+      dialWrap.innerHTML = `<svg id="tp-dial-svg" class="tp-dial-svg" viewBox="0 0 240 240" role="slider" aria-label="24시간 원형 시각 다이얼" aria-valuemin="0" aria-valuemax="1435" aria-valuenow="${activeC}">
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="#0f0e0d" stroke="rgba(242,237,228,0.12)" stroke-width="14"/>
+        ${ticks}
+        ${arcPath}
+        <circle cx="${ix.toFixed(1)}" cy="${iy.toFixed(1)}" r="6" fill="#0f0e0d" stroke="rgba(242,237,228,0.65)" stroke-width="2"/>
+        <circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="13" fill="rgba(223,165,84,0.22)"/>
+        <circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="7.5" fill="#dfa554" stroke="#0b0b0c" stroke-width="2.2"/>
+        <text x="${cx}" y="${cy - 10}" fill="#a8a39a" font-size="11" text-anchor="middle">${mode === "bed" ? "잘 시각" : "마시는 시각"} · ${periodKo}</text>
+        <text x="${cx}" y="${cy + 15}" fill="#f2ede4" font-size="25" font-weight="700" text-anchor="middle" font-family="ui-monospace,monospace">${Calc.formatTime24(activeC)}</text>
+        <text x="${cx}" y="${cy + 34}" fill="${pastBedtime ? "#d4694a" : "#dfa554"}" font-size="10.5" text-anchor="middle">${esc(Calc.formatGapKo(drinkC, bedC))}</text>
+      </svg>`;
+
+      const dialSvg = document.getElementById("tp-dial-svg");
+      if (dialSvg) {
+        const updateFromPointer = (clientX, clientY) => {
+          const rect = dialSvg.getBoundingClientRect();
+          const px = clientX - (rect.left + rect.width / 2);
+          const py = clientY - (rect.top + rect.height / 2);
+          let deg = (Math.atan2(py, px) * 180) / Math.PI + 90;
+          if (deg < 0) deg += 360;
+          const rawMin = Math.round(((deg / 360) * 1440) / 10) * 10;
+          applyTimePickerValue(state.timePickerMode, rawMin % 1440);
+        };
+        let dialDrag = false;
+        dialSvg.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          dialDrag = true;
+          try {
+            dialSvg.setPointerCapture(e.pointerId);
+          } catch (_) {}
+          updateFromPointer(e.clientX, e.clientY);
+        });
+        dialSvg.addEventListener("pointermove", (e) => {
+          if (!dialDrag) return;
+          updateFromPointer(e.clientX, e.clientY);
+        });
+        const stopDrag = () => {
+          dialDrag = false;
+        };
+        dialSvg.addEventListener("pointerup", stopDrag);
+        dialSvg.addEventListener("pointercancel", stopDrag);
+      }
+    }
+
+    // Presets
+    const preLbl = document.getElementById("tp-presets-label");
+    const preRow = document.getElementById("tp-presets-row");
+    const presets = mode === "bed" ? BED_PRESETS_24H : DRINK_PRESETS_24H;
+    if (preLbl) {
+      preLbl.textContent =
+        mode === "bed"
+          ? "자주 쓰는 취침 시각 (교대근무·낮잠 포함 24시간)"
+          : "자주 쓰는 섭취 시각 (원탭 선택)";
+    }
+    if (preRow) {
+      preRow.innerHTML = presets
+        .map((p) => {
+          const targetM = p.min === "now" ? Calc.normClockMin(getDefaultDrinkMin()) : p.min;
+          const isAct = Math.abs(activeC - targetM) <= 5;
+          return `<button type="button" class="tp-preset-btn${isAct ? " is-active" : ""}" data-tp-preset="${p.min}">${esc(p.label)}</button>`;
+        })
+        .join("");
+      preRow.querySelectorAll("[data-tp-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const raw = btn.dataset.tpPreset;
+          const val = raw === "now" ? Calc.normClockMin(getDefaultDrinkMin()) : Number(raw);
+          playSwitchClick(mode === "bed");
+          applyTimePickerValue(mode, val);
+        });
+      });
+    }
+  }
+
+  function openTimePicker(mode = "bed") {
+    pushHistoryForDrawerIfNeeded();
+    state.timePickerMode = mode === "drink" ? "drink" : "bed";
+    renderTimePickerModal();
+    document.getElementById("time-picker-backdrop").hidden = false;
+    document.getElementById("time-picker-modal")?.focus();
+  }
+
+  function closeTimePicker(fromPopstate = false) {
+    const bd = document.getElementById("time-picker-backdrop");
     if (!bd || bd.hidden) return;
     bd.hidden = true;
     if (!fromPopstate) popHistoryOnDrawerClose();
@@ -2124,10 +2705,10 @@
   }
 
   function bindEvents() {
-    attachScrollSafeRange(document.getElementById("bed-range"), (val) => {
+    attachScrollSafeRange(document.getElementById("drink-range"), (val) => {
       resetInspectTime();
-      state.bedtimeMin = val;
-      saveState();
+      state.drinkTimeMin = Calc.normClockMin(val);
+      state.sipPct = 100;
       syncControls();
       renderFadingPaper();
       renderStageAndClock();
@@ -2135,15 +2716,52 @@
       renderShelf();
     });
 
-    attachScrollSafeRange(document.getElementById("drink-range"), (val) => {
+    document.getElementById("btn-drink-now")?.addEventListener("click", () => {
       resetInspectTime();
-      state.drinkTimeMin = val;
+      state.drinkTimeMin = Calc.normClockMin(getDefaultDrinkMin());
       state.sipPct = 100;
+      playSwitchClick(false);
       syncControls();
       renderFadingPaper();
       renderStageAndClock();
       renderMyStatusStrip();
       renderShelf();
+    });
+
+    document.getElementById("btn-edit-drink-time")?.addEventListener("click", () => openTimePicker("drink"));
+    document.getElementById("btn-edit-bed-time")?.addEventListener("click", () => openTimePicker("bed"));
+    document.getElementById("btn-hero-curve")?.addEventListener("click", openTrayDrawer);
+
+    document.querySelectorAll("[data-tp-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.timePickerMode = btn.dataset.tpMode === "drink" ? "drink" : "bed";
+        renderTimePickerModal();
+      });
+    });
+
+    document.querySelectorAll("[data-tp-period]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cur = Calc.normClockMin(state.timePickerMode === "bed" ? state.bedtimeMin : state.drinkTimeMin);
+        const isPM = cur >= 720;
+        const wantPM = btn.dataset.tpPeriod === "pm";
+        if (isPM !== wantPM) {
+          applyTimePickerValue(state.timePickerMode, (cur + 720) % 1440);
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-tp-step]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const delta = Number(btn.dataset.tpStep);
+        const cur = Calc.normClockMin(state.timePickerMode === "bed" ? state.bedtimeMin : state.drinkTimeMin);
+        playSwitchClick(state.timePickerMode === "bed");
+        applyTimePickerValue(state.timePickerMode, (cur + delta + 1440) % 1440);
+      });
+    });
+
+    document.getElementById("tp-close")?.addEventListener("click", () => closeTimePicker(false));
+    document.getElementById("time-picker-backdrop")?.addEventListener("click", (e) => {
+      if (e.target.id === "time-picker-backdrop") closeTimePicker(false);
     });
 
     attachScrollSafeRange(document.getElementById("sip-range"), (val) => {
@@ -2391,6 +3009,7 @@
       if (e.key === "Escape") {
         closeDrinkDrawer(false);
         closeTrayDrawer(false);
+        closeTimePicker(false);
         closeNightstandMode(false);
       }
     });
@@ -2399,10 +3018,12 @@
       const dOpen = !document.getElementById("drawer-backdrop")?.hidden;
       const tOpen = !document.getElementById("tray-backdrop")?.hidden;
       const nOpen = !document.getElementById("nightstand-backdrop")?.hidden;
-      if (dOpen || tOpen || nOpen) {
+      const tpOpen = !document.getElementById("time-picker-backdrop")?.hidden;
+      if (dOpen || tOpen || nOpen || tpOpen) {
         pushedDrawerHistory = false;
         closeDrinkDrawer(true);
         closeTrayDrawer(true);
+        closeTimePicker(true);
         closeNightstandMode(true);
         if (lastFocusBeforeDrawer && typeof lastFocusBeforeDrawer.focus === "function") {
           try {

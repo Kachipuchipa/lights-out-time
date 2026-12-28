@@ -161,3 +161,27 @@ test("log-scale caffeineToIntensity dims visibly across 700mg -> 300mg -> 120mg 
   assert.ok(i140 > i40 + 0.2, `expected visible drop 140->40: ${i140} vs ${i40}`);
   assert.equal(i20, 0);
 });
+
+test("full 24-hour bedtime support: shift worker (08:00), afternoon nap (14:30), early sleeper (20:00)", () => {
+  // Shift worker sleeping at 08:00, drinking at 22:00 -> 10 hours before sleep -> 236mg -> 59mg
+  const shift = Calc.hoursToBedtime(22 * 60, 8 * 60);
+  assert.equal(shift.pastBedtime, false);
+  assert.equal(shift.hours, 10);
+  const shiftRem = Calc.remainingAtBedtimeOffset([{ mg: 236, timeMin: 22 * 60 }], 8 * 60, 0, 5.0);
+  assert.ok(Math.abs(shiftRem - 59) < 0.1, `expected 59mg, got ${shiftRem}`);
+
+  // 15 min past 08:00 shift bedtime (08:15) -> pastBedtime true
+  const shiftPast = Calc.hoursToBedtime(8 * 60 + 15, 8 * 60);
+  assert.equal(shiftPast.pastBedtime, true);
+  assert.equal(shiftPast.hours, 0);
+
+  // Afternoon nap at 14:30, drinking at 12:30 -> 2 hours before nap
+  const nap = Calc.hoursToBedtime(12 * 60 + 30, 14 * 60 + 30);
+  assert.equal(nap.pastBedtime, false);
+  assert.equal(nap.hours, 2);
+
+  // Adaptive scrubber window centers around 08:00 shift bedtime
+  const win = Calc.getScrubberWindow(8 * 60);
+  assert.equal(win.max - win.min, 20 * 60);
+  assert.equal(Calc.formatTime24(win.bedAxis), "08:00");
+});
