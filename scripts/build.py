@@ -1051,7 +1051,7 @@ def write_index_html(payload: dict):
   <meta name="description" content="시각을 밀면 AI가 추천한 음료 답변에서 이미 늦은 이름이 지워지고 침실 불빛이 바뀝니다. GenRank AI 6곳 답변 {audit['total_responses']}편, 식약처 의약품·식품 정보, 서울 일출 시각 대조.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="불 꺼질 시간 — 시각을 밀면 AI의 답에서 늦은 음료가 지워집니다">
-  <meta property="og:description" content="시각을 밀면 AI의 답에서 오늘 밤 불을 못 끄는 음료 이름이 연필선처럼 지워지고 침실 스탠드가 켜집니다.">
+  <meta property="og:description" content="시각을 밀면 AI의 답에서 오늘 밤 불을 못 끄는 음료 이름이 연필선처럼 지워집니다. 음료를 누르면 마셨을 때 침실 불을 끌 수 있는지 보입니다.">
   <meta property="og:image" content="{abs_or_rel('og.png')}">
 {canonical_home}  <meta name="theme-color" content="#111318">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
@@ -1089,7 +1089,7 @@ def write_index_html(payload: dict):
           <p class="eyebrow">GENRANK.COM · {week} 주 · AI 6곳 답변 {audit["total_responses"]}편 분석 · 취침 잔량 계산 {total_half}/{audit["total_responses"]}편</p>
           <h1 class="hero-title">AI가 추천한 이 음료, 오늘 밤 불 끌 수 있을까요?</h1>
         </div>
-        <p class="hero-sub">시각을 밀면 취침 시 체내 카페인이 25mg(박카스 1병 미만) 넘게 남는 음료가 AI 답에서 지워지고 침실 불빛이 켜집니다.</p>
+        <p class="hero-sub">시각을 밀면 취침 시 체내 카페인이 25mg(박카스 1병 미만) 넘게 남는 음료가 AI 답에서 지워집니다. 음료를 누르면 마셨을 때 불을 끌 수 있는지 보입니다.</p>
       </div>
 
       <div id="hero-status-banner" class="status-banner hero-status-banner" role="alert" aria-live="assertive" hidden></div>
@@ -1099,7 +1099,7 @@ def write_index_html(payload: dict):
           <canvas id="bedroom-canvas" class="bedroom-canvas" aria-label="침실 스탠드 조명과 탁자 위 시계 시뮬레이션"></canvas>
           <figcaption class="cinema-caption">
             <div class="stage-drink-row">
-              <img id="stage-drink-thumb" class="stage-thumb thumb-on" src="./img/can.webp" alt="동서식품 레드불 에너지 드링크" width="48" height="48">
+              <img id="stage-drink-thumb" class="stage-thumb thumb-on" src="./img/can.webp" alt="" width="48" height="48" hidden>
               <div class="stage-drink-meta">
                 <div class="meta-kicker-line">
                   <span id="stage-status-pill" class="status-word word-dim">불러오는 중</span>
@@ -1107,7 +1107,7 @@ def write_index_html(payload: dict):
                   <span id="stage-drink-sub">GenRank 응답 데이터를 확인하고 있습니다…</span>
                 </div>
                 <div class="stage-name-row">
-                  <strong id="stage-drink-name">동서식품 레드불 에너지 드링크 · 62.5mg</strong>
+                  <strong id="stage-drink-name">아직 마신 것이 없습니다</strong>
                   <a id="stage-genrank-link" class="inline-src-link" href="{paper_url}" target="_blank" rel="noopener">GenRank 원문 ↗</a>
                 </div>
               </div>
@@ -1165,10 +1165,6 @@ def write_index_html(payload: dict):
                 <output id="sip-display" class="sip-val" for="sip-range">100%</output>
               </div>
               <input id="sip-range" class="precision-slider sip-slider" type="range" min="10" max="100" step="5" value="100" aria-label="음료 마실 비율 조절">
-              <div class="sip-foot">
-                <span id="sip-cutoff-hint" class="sip-hint"></span>
-                <button type="button" id="btn-log-sip" class="sip-log-btn">이 양만 오늘 기록</button>
-              </div>
             </div>
           </div>
 

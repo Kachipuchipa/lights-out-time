@@ -2353,7 +2353,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; color: var(--ink-2); }
   border: 1px dashed var(--line-strong);
 }
 
-/* Immediate 1-Tap Next-Action Row inside Paper Verdict */
+/* 마시기 / 내 현황 */
 .verdict-next-actions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -2369,7 +2369,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; color: var(--ink-2); }
   border: 1px solid var(--line-strong);
   background: rgba(242, 237, 228, 0.03);
   color: var(--ink);
-  font-size: 11.5px;
+  font-size: 14px;
   font-weight: 600;
   border-radius: 2px;
   cursor: pointer;
@@ -2431,3 +2431,9 @@ code { font-family: var(--font-mono); font-size: 0.9em; color: var(--ink-2); }
 .why-chat time { font-size: 13px; line-height: 27px; color: #a8a39a; }
 .why-chat q { font-size: 17px; line-height: 27px; word-break: keep-all; }
 .why-section p { margin: 0; font-size: 15px; line-height: 1.8; word-break: keep-all; }
+
+.stage-thumb[hidden], .inline-src-link[hidden] { display: none; }
+.stage-btn:disabled { opacity: 0.4; cursor: default; }
+.curve-empty { padding: 28px 16px; border: 1px solid var(--line-strong); line-height: 1.6; color: var(--ink-2); }
+.curve-empty strong { color: var(--ink); font-size: 17px; }
+.curve-empty p { margin: 6px 0 0; font-size: 14px; }

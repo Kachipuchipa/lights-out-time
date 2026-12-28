@@ -74,13 +74,19 @@ def main():
             assert page.locator(".paper-row").count() == 5, "첫 종이 5개 품목 누락"
             assert "is-active" in (page.locator("#btn-drink-now").get_attribute("class") or ""), "초기 시각이 실제 지금 시각이 아님"
 
-            # Tap 1-click '22:30' night preview -> 4/5 names crossed out, clear '불 못 끔', 2 direct action buttons + sip-cutoff visible
+            # Tap 1-click '22:30' night preview -> 4/5 names crossed out, clear '불 못 끔', one 마시기 button + amount slider visible
             page.locator("#btn-drink-night").click()
             page.wait_for_timeout(350)
             assert page.locator(".paper-row.is-faded").count() >= 4, "22:30 지워진 음료 4개 미만"
+            # Nothing drunk and nothing tapped yet -> lamp stays OFF, no 마시기 button, no preselected can
+            assert "아직 마신 것이 없습니다" in page.locator("#stage-drink-name").inner_text(), "처음부터 음료가 골라져 있음"
+            assert "소등 가능" in page.locator("#stage-status-pill").inner_text(), "아무것도 안 마셨는데 불이 켜져 있음"
+            assert page.locator("#btn-act-drink").count() == 0, "고르기 전에 마시기 버튼이 보임"
+            page.locator(".paper-row", has_text="레드불").click()
+            page.wait_for_timeout(250)
             assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "22:30 판정은 분명한 '불 못 끔'이어야 함"
-            assert page.locator("#btn-act-swap-safe").is_visible(), "판정 직후 0mg 교체 버튼 미표시"
-            assert page.locator("#btn-act-cut-sip").is_visible(), "판정 직후 남김선 기록 버튼 미표시"
+            assert page.locator("#btn-act-drink").is_visible(), "마시기 버튼 미표시"
+            assert page.locator("#btn-act-open-curve").count() == 0, "마시기 전에는 내 현황 버튼이 없어야 함"
             assert page.locator("#sip-control-box").is_visible(), "소등 남김선 막대 미표시"
             visible_q_links = page.evaluate(
                 """() => Array.from(document.querySelectorAll('a[href*="genrank.com/ko-kr/q/"]'))
@@ -89,14 +95,19 @@ def main():
             assert visible_q_links >= 12, f"보이는 GenRank 질문 링크 부족: {visible_q_links}"
             page.screenshot(path=str(SHOTS / "desktop-home.png"), full_page=False)
 
-            # Test immediate 1-tap action '#btn-act-cut-sip' -> lamp OFF + logged (1) -> clear tray back to 0
-            page.locator("#btn-act-cut-sip").click()
+            # Reduce the amount -> 마시기 -> lamp OFF + logged (1) + 내 현황 appears -> clear tray back to 0
+            page.evaluate("() => { const el = document.getElementById('sip-range'); el.value = '40'; el.dispatchEvent(new Event('input', { bubbles: true })); }")
+            page.wait_for_timeout(200)
+            page.locator("#btn-act-drink").click()
             page.wait_for_timeout(350)
-            assert "소등 가능" in page.locator("#stage-status-pill").inner_text(), "110mL 바로 기록 버튼 소등 실패"
-            assert page.locator("#tray-count").inner_text() == "1", "110mL 바로 기록 버튼 저장 실패"
+            assert "소등 가능" in page.locator("#stage-status-pill").inner_text(), "100mL 마시기 뒤 소등 실패"
+            assert page.locator("#tray-count").inner_text() == "1", "마시기 저장 실패"
+            assert page.locator("#btn-act-open-curve").is_visible(), "마신 뒤 내 현황 버튼 미표시"
+            assert page.locator("#btn-act-drink").count() == 0, "마신 직후 마시기 버튼이 남아 있음"
             page.evaluate("() => localStorage.clear()")
             page.goto(f"{base}/", wait_until="networkidle")
             page.locator("#btn-drink-night").click()
+            page.locator(".paper-row", has_text="레드불").click()
             page.wait_for_timeout(300)
 
             # Drag interactive sip-cutoff slider down to 40% -> bedroom lamp clicks OFF without swapping drink!
@@ -148,8 +159,8 @@ def main():
 
             # Bug #2 & #3 regression: Log Red Bull at real current time -> non-zero mg, AND AI sim + half-life 6.5h must NOT overwrite saved user tray!
             page.goto(f"{base}/", wait_until="networkidle")
-            page.wait_for_selector("#btn-quick-log")
-            page.locator("#btn-quick-log").click()
+            page.locator(".paper-row", has_text="레드불").click()
+            page.locator("#btn-act-drink").click()
             page.wait_for_timeout(200)
             strip_txt = page.locator("#my-status-strip").inner_text()
             assert "현재 체내 잔량\n0mg" not in strip_txt and "0mg\n누적" not in strip_txt, f"Bug #2 실패(방금 기록했는데 0mg): {strip_txt}"
@@ -198,7 +209,7 @@ def main():
             page.wait_for_timeout(450)
             assert "메가MGC커피" in page.locator("#stage-drink-name").inner_text(), "시계 클릭 시 음료가 바뀌면 안 됨"
             assert "03:30" in page.locator("#stage-drink-sub").inner_text(), "시계 +4시간 반영 실패"
-            assert "애매함" in page.locator("#stage-status-pill").inner_text(), "03:30 48mg 애매함 상태 불일치"
+            assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "03:30 48mg은 기준(25mg)을 넘으므로 '불 못 끔'이어야 함"
             page.screenshot(path=str(SHOTS / "desktop-mid.png"), full_page=False)
 
             # Step +5 more hours (03:30 -> 08:30, ~24mg < 25mg, radial lamp completely OFF!)
@@ -251,8 +262,10 @@ def main():
 
             # Test top-level High-Craft Interactive Caffeine Decay Curve Modal
             page.locator("#btn-tray-open").click()
-            page.wait_for_selector("#tray-curve-host .interactive-decay-svg")
+            page.wait_for_selector("#tray-body .curve-empty")
+            assert page.locator("#tray-curve-host").count() == 0, "마신 것이 없는데 음료를 넣어 곡선을 그림"
             page.locator("#btn-curve-ai-sim").click()
+            page.wait_for_selector("#tray-curve-host .interactive-decay-svg")
             page.wait_for_timeout(250)
             page.locator("#tray-curve-host [data-toggle-ghost]").click()
             page.wait_for_timeout(150)
