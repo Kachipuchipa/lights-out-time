@@ -96,7 +96,7 @@ def main():
             page.screenshot(path=str(SHOTS / "desktop-home.png"), full_page=False)
 
             # Reduce the amount -> 마시기 -> lamp OFF + logged (1) + 내 현황 appears -> clear tray back to 0
-            page.evaluate("() => { const el = document.getElementById('sip-range'); el.value = '40'; el.dispatchEvent(new Event('input', { bubbles: true })); }")
+            page.evaluate("() => { const el = document.getElementById('sip-range'); el.value = '100'; el.dispatchEvent(new Event('input', { bubbles: true })); }")
             page.wait_for_timeout(200)
             page.locator("#btn-act-drink").click()
             page.wait_for_timeout(350)
@@ -114,7 +114,7 @@ def main():
             page.evaluate(
                 """() => {
                     const el = document.getElementById('sip-range');
-                    el.value = '40';
+                    el.value = '100';
                     el.dispatchEvent(new Event('input', { bubbles: true }));
                 }"""
             )
@@ -399,8 +399,8 @@ def main():
             assert page.locator("#drink-drawer .swap-item").count() >= 2
             page.screenshot(path=str(SHOTS / "mobile-drawer.png"), full_page=False)
             page.locator("#btn-add-tray").click()
-            page.locator("#drawer-close").click()
-            page.wait_for_timeout(200)
+            page.wait_for_timeout(250)
+            assert page.locator("#drawer-backdrop").is_hidden(), "마신 뒤에도 상세 창이 열려 있음"
             page.locator("#my-status-strip").scroll_into_view_if_needed()
             page.wait_for_timeout(150)
             page.screenshot(path=str(SHOTS / "mobile-status-strip.png"), full_page=False)
@@ -428,18 +428,30 @@ def main():
                 assert set(got.values()) == {n}, f"{where}: 잔 수가 서로 다름 {got}, 기대 {n}"
 
             same_count(0, "처음")
+            page.goto(f"{base}/", wait_until="networkidle")
+            page.locator(".paper-row", has_text="레드불").click()
+            page.locator("#btn-act-drink").click()
+            page.locator(".paper-row", has_text="박카스").click()
+            page.locator(".paper-row", has_text="레드불").click()
+            page.wait_for_timeout(300)
+            stage_mg = page.evaluate("() => document.getElementById('stage-drink-sub').textContent.match(/([0-9]+)mg/)[1]")
+            assert f"{stage_mg}mg" in page.locator("#paper-verdict-text").inner_text().split("이것까지")[-1], "두 번째 잔 미리보기의 침실과 판정 숫자가 다름"
+            page.evaluate("() => localStorage.clear()")
+            page.goto(f"{base}/", wait_until="networkidle")
             page.locator('[data-drink-id="mega-americano"]').click()
             page.locator("#btn-add-tray").click()
             same_count(1, "진열대에서 마시기")
             assert "마셨습니다" in page.locator("#paper-verdict-text").inner_text(), "진열대에서 마신 뒤 카드 문구 미반영"
+            assert page.locator(".paper-row.is-safe").count() == 1, "이미 기준을 넘었는데 목록에 0mg이 아닌 음료가 남아 있음"
+            page.locator('[data-drink-id="mega-americano"]').click()
             page.locator("#btn-add-tray").click()
             same_count(2, "진열대에서 한 잔 더")
-            page.locator("#drawer-close").click()
             page.locator(".paper-row").first.click()
             page.locator("#btn-act-drink").click()
             same_count(3, "AI 답 카드에서 마시기")
             page.locator("[data-strip-del]").first.click()
             same_count(2, "가운데 기록에서 빼기")
+            assert "오늘 2잔" in page.locator("#paper-verdict-text").inner_text(), "뺀 음료가 미리보기로 다시 나타남"
             page.locator("#btn-act-open-curve").click()
             page.locator("[data-del-idx]").first.click()
             same_count(1, "내 현황에서 빼기")

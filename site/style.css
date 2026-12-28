@@ -2437,3 +2437,13 @@ code { font-family: var(--font-mono); font-size: 0.9em; color: var(--ink-2); }
 .curve-empty { padding: 28px 16px; border: 1px solid var(--line-strong); line-height: 1.6; color: var(--ink-2); }
 .curve-empty strong { color: var(--ink); font-size: 17px; }
 .curve-empty p { margin: 6px 0 0; font-size: 14px; }
+.sip-control-box { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.sip-slider { margin: 0; min-width: 0; }
+.stage-btn[hidden] { display: none; }
+.drawer-drink-btn { width: 100%; min-height: 48px; }
+@media (max-width: 920px) {
+  /* The answer card below already names the source: leave room for the full drink name */
+  .hero-stage-grid .stage-name-row .inline-src-link,
+  .fading-paper .paper-q { display: none; }
+}
+.toast { pointer-events: none; }

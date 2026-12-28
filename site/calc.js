@@ -87,7 +87,7 @@
         min: 360,
         max: 1560,
         bedAxis: bedtimeAxisFor(bedtimeMin),
-        ticks: [360, 720, 1080, bedtimeAxisFor(bedtimeMin), 1560],
+        ticks: bedtimeAxisFor(bedtimeMin) >= 1560 ? [360, 720, 1080, 1320, 1560] : [360, 720, 1080, bedtimeAxisFor(bedtimeMin), 1560],
       };
     }
     const bedAxis = c < 18 * 60 ? c + 1440 : c;
@@ -164,6 +164,50 @@
   }
 
   /**
+   * Date-aware moment for a clock time the visitor picked, tied to the bedtime being shown.
+   * Keeps "preview" and "after drinking" on the same day for every clock (04:00, shift workers, past midnight).
+   */
+  function drinkEpochMs(timeMin, bedtimeMin, nowDate = new Date()) {
+    return bedtimeEpochMs(bedtimeMin, nowDate) - hoursToBedtime(timeMin, bedtimeMin).diffMins * 60000;
+  }
+
+  /** Whole calendar days from `nowDate` to `epochMs` (yesterday = -1, today = 0, tomorrow = 1). */
+  function dayDiff(epochMs, nowDate = new Date()) {
+    const d = new Date(epochMs);
+    const a = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    const b = Date.UTC(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+    return Math.round((a - b) / 86400000);
+  }
+
+  /** When the total of all items falls below `targetMg`, as a real date and time. */
+  function clearTime(items, bedtimeMin, halfLifeHours = 5.0, targetMg = SAFE_MG, nowDate = new Date()) {
+    const its = (items || []).map((it) => ({
+      mg: it.mg,
+      timeMin: it.timeMin,
+      loggedAtMs: Number.isFinite(it.loggedAtMs) ? it.loggedAtMs : drinkEpochMs(it.timeMin, bedtimeMin, nowDate),
+    }));
+    const refEpochMs = Math.max(nowDate.getTime(), ...its.map((it) => it.loggedAtMs));
+    const cur = remainingAtTime(its, 0, halfLifeHours, refEpochMs);
+    const alreadyClear = cur < targetMg;
+    const hoursFromRef = alreadyClear ? 0 : halfLifeHours * Math.log2(cur / targetMg);
+    const clearEpochMs = refEpochMs + hoursFromRef * 3600000;
+    const shown = new Date(Math.ceil(clearEpochMs / 60000 - 1e-6) * 60000);
+    const dayOffset = alreadyClear ? 0 : Math.max(0, dayDiff(shown.getTime(), nowDate));
+    return {
+      clearMin: shown.getHours() * 60 + shown.getMinutes(),
+      hoursFromRef,
+      clearEpochMs,
+      refEpochMs,
+      dayOffset,
+      // 00:00-04:59 still belongs to "last night": used only for the dawn window drawing
+      nightOffset: dayOffset + (nowDate.getHours() < 5 ? 1 : 0),
+      dayPrefix: dayOffset === 0 ? "" : dayOffset === 1 ? "내일 " : dayOffset === 2 ? "모레 " : `${dayOffset}일 뒤 `,
+      nextDay: dayOffset >= 1,
+      alreadyClear,
+    };
+  }
+
+  /**
    * Prune tray items older than 24 hours (or invalid entries) so yesterday's coffee
    * never lingers forever or corrupts state.
    */
@@ -178,7 +222,7 @@
       if (!Number.isFinite(mg) || mg < 0 || !Number.isFinite(timeMin)) continue;
       if (typeof it.loggedAtMs === "number" && Number.isFinite(it.loggedAtMs)) {
         if (nowMs - it.loggedAtMs > maxAgeMs) continue;
-        if (it.loggedAtMs - nowMs > 18 * 3600 * 1000) continue;
+        if (it.loggedAtMs - nowMs > 24 * 3600 * 1000) continue;
       }
       out.push({
         id: String(it.id || "custom"),
@@ -187,6 +231,8 @@
         mg,
         timeMin: ((Math.round(timeMin) % 1440) + 1440) % 1440,
         loggedAtMs: typeof it.loggedAtMs === "number" && Number.isFinite(it.loggedAtMs) ? it.loggedAtMs : undefined,
+        container: typeof it.container === "string" ? it.container : undefined,
+        is_medicine: !!it.is_medicine,
       });
     }
     return out;
@@ -659,6 +705,9 @@
     latestIntakeAxis,
     buildDecaySeries,
     actualClearTime,
+    drinkEpochMs,
+    dayDiff,
+    clearTime,
     nightAddonDelay,
     buildCutoffICS,
     seoulSunTimes,

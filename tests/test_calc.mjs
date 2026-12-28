@@ -185,3 +185,23 @@ test("full 24-hour bedtime support: shift worker (08:00), afternoon nap (14:30),
   assert.equal(win.max - win.min, 20 * 60);
   assert.equal(Calc.formatTime24(win.bedAxis), "08:00");
 });
+
+test("drinkEpochMs keeps preview and record on the same day around midnight and for shift workers", () => {
+  const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime();
+  // 22:00 now, bed 08:00 -> 05:30 is tomorrow morning
+  assert.equal(Calc.drinkEpochMs(330, 480, new Date(at(28, 22))), at(29, 5, 30));
+  // 04:00 now, bed 08:00 -> 04:00 is right now
+  assert.equal(Calc.drinkEpochMs(240, 480, new Date(at(28, 4))), at(28, 4));
+  // 00:30 now, bed 23:30 (just passed) -> 22:00 was yesterday
+  assert.equal(Calc.drinkEpochMs(1320, 1410, new Date(at(28, 0, 30))), at(27, 22));
+});
+
+test("clearTime says 오늘/내일 by the real calendar and matches the hand calculation", () => {
+  const now = new Date(2026, 11, 28, 0, 30);
+  const c = Calc.clearTime([{ mg: 62.5, timeMin: 30, loggedAtMs: now.getTime() }], 1410, 5, 25, now);
+  assert.equal(c.dayPrefix, "");
+  assert.equal(Calc.formatTime24(c.clearMin), "07:07");
+  const later = new Date(2026, 11, 28, 14, 4);
+  const d = Calc.clearTime([{ mg: 62.5, timeMin: 840, loggedAtMs: new Date(2026, 11, 28, 14, 0).getTime() }], 1410, 5, 25, later);
+  assert.equal(Calc.formatTime24(d.clearMin), "20:37");
+});

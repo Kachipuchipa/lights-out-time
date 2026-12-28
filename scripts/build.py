@@ -1115,7 +1115,7 @@ def write_index_html(payload: dict):
             <div class="stage-cta-row">
               <button type="button" id="btn-time-play" class="btn-solid stage-btn">시간 흘려보기</button>
               <button type="button" id="btn-nightstand-mode" class="btn-line stage-btn">침실 시계 모드</button>
-              <button type="button" id="btn-stage-detail" class="btn-line stage-btn">상세 · 곡선</button>
+              <button type="button" id="btn-stage-detail" class="btn-line stage-btn">이 음료 자세히</button>
             </div>
           </figcaption>
         </figure>
@@ -1158,14 +1158,12 @@ def write_index_html(payload: dict):
 
           <div class="paper-verdict" id="paper-verdict" aria-live="polite">
             <p id="paper-verdict-text" class="paper-verdict-text">시각 막대를 밀어 AI의 추천이 몇 시부터 지워지는지 확인해 보세요.</p>
-            <div id="verdict-next-actions" class="verdict-next-actions"></div>
             <div id="sip-control-box" class="sip-control-box" hidden>
-              <div class="sip-head">
-                <label for="sip-range" id="sip-label" class="sip-label">마실 양 덜어내기</label>
-                <output id="sip-display" class="sip-val" for="sip-range">100%</output>
-              </div>
-              <input id="sip-range" class="precision-slider sip-slider" type="range" min="10" max="100" step="5" value="100" aria-label="음료 마실 비율 조절">
+              <label for="sip-range" id="sip-label" class="sip-label">마실 양</label>
+              <input id="sip-range" class="precision-slider sip-slider" type="range" min="10" max="250" step="10" value="250" aria-label="마실 양 조절">
+              <output id="sip-display" class="sip-val" for="sip-range">250mL</output>
             </div>
+            <div id="verdict-next-actions" class="verdict-next-actions"></div>
           </div>
 
           <div class="paper-footer">
@@ -1178,7 +1176,7 @@ def write_index_html(payload: dict):
       <div class="mobile-stage-tools" aria-label="침실 시계 및 상세 보조 기능">
         <button type="button" class="btn-line stage-btn" data-proxy-click="btn-time-play">시간 흘려보기</button>
         <button type="button" class="btn-line stage-btn" data-proxy-click="btn-nightstand-mode">침실 시계 모드</button>
-        <button type="button" class="btn-line stage-btn" data-proxy-click="btn-stage-detail">상세 · 곡선</button>
+        <button type="button" class="btn-line stage-btn" data-proxy-click="btn-stage-detail">이 음료 자세히</button>
       </div>
 
       <div class="settings-bar" id="switchboard" aria-label="취침 시각 및 개인 기준 설정">
