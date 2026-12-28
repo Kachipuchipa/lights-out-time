@@ -511,14 +511,44 @@ def extract_fading_papers(raw_by_slug: dict[str, dict], drinks_out: list[dict]) 
                 mid = r.get("model_id") or ""
                 mlbl = MODEL_LABELS.get(mid, mid)
                 items_out = []
-                for h_txt, nm, mg_v, _, raw_l in dedup:
+                for h_txt, nm, mg_v, item_kind, raw_l in dedup:
                     did, cont = match_drink(nm, mg_v)
                     vol = guess_volume(raw_l, nm)
+                    # Build concise verbatim prose pieces (never a table!)
+                    if item_kind == "표" and "|" in raw_l:
+                        parts = [c.strip() for c in raw_l.strip("|").split("|")]
+                        desc_col = parts[1] if len(parts) > 1 else ""
+                        mg_col = parts[2] if len(parts) > 2 else f"{mg_v:g}mg"
+                        p_before = ""
+                        p_name = f"{nm} ({mg_col})"
+                        p_after = f" — {desc_col}" if desc_col else ""
+                    else:
+                        clean_prose = raw_l.lstrip("-*• ").strip()
+                        pos = clean_prose.find(nm)
+                        if pos >= 0:
+                            after_nm = clean_prose[pos + len(nm):]
+                            m_par = re.match(r"\s*\([^)]{3,36}\)", after_nm)
+                            hl_end = pos + len(nm) + (m_par.end() if m_par else 0)
+                            p_before = clean_prose[:pos]
+                            p_name = clean_prose[pos:hl_end].strip()
+                            rest = clean_prose[hl_end:]
+                            m_sent = re.search(r"(?:다\.|니다\.|요\.|\))", rest)
+                            if m_sent and m_sent.end() <= 54:
+                                p_after = rest[:m_sent.end()]
+                            else:
+                                p_after = rest[:46].rstrip(" ,·") + ("…" if len(rest) > 46 else "")
+                        else:
+                            p_before = ""
+                            p_name = f"{nm} ({mg_v:g}mg)"
+                            p_after = ""
                     items_out.append({
                         "name": nm,
                         "mg": mg_v,
                         "volume_ml": vol,
                         "line": raw_l,
+                        "prose_before": p_before,
+                        "prose_name": p_name,
+                        "prose_after": p_after,
                         "drink_id": did,
                         "container": cont,
                     })
@@ -961,9 +991,11 @@ def write_index_html(payload: dict):
     ssr_paper_items = ""
     if first_paper:
         ssr_paper_items = "".join(
-            f'<button type="button" class="paper-row" data-paper-idx="{idx}">'
-            f'<span class="paper-name">{html.escape(it["name"])}</span>'
-            f'<span class="paper-meta">{int(it["mg"]) if float(it["mg"]).is_integer() else it["mg"]}mg</span>'
+            f'<button type="button" class="paper-prose-item" data-paper-idx="{idx}">'
+            f'<span class="pp-text">{html.escape(it.get("prose_before", ""))}'
+            f'<mark class="pp-name">{html.escape(it.get("prose_name") or it["name"])}</mark>'
+            f'<span class="pp-after">{html.escape(it.get("prose_after", ""))}</span></span>'
+            f'<span class="pp-stamp">{int(it["mg"]) if float(it["mg"]).is_integer() else it["mg"]}mg</span>'
             f"</button>"
             for idx, it in enumerate(first_paper["items"])
         )
@@ -1068,11 +1100,11 @@ def write_index_html(payload: dict):
 
           <div class="paper-slider-box">
             <div class="time-pair-row" role="group" aria-label="마시는 시각과 잘 시각 설정">
-              <button type="button" id="btn-edit-drink-time" class="time-pair-cell is-drink" aria-label="마시는 시각 24시간 시계로 바꾸기">
+              <button type="button" id="btn-edit-drink-time" class="time-pair-cell is-drink" aria-label="마시는 시각 24시간 설정 열기">
                 <span class="tp-k">마시는 시각</span>
-                <span class="tp-v-row"><output id="drink-time-display" class="paper-time-num" for="drink-range">오늘 22:30</output><span class="tp-edit">변경</span></span>
+                <span class="tp-v-row"><output id="drink-time-display" class="paper-time-num" for="drink-range">지금</output><span class="tp-edit">변경</span></span>
               </button>
-              <button type="button" id="btn-edit-bed-time" class="time-pair-cell is-bed" aria-label="잘 시각 24시간 시계로 바꾸기">
+              <button type="button" id="btn-edit-bed-time" class="time-pair-cell is-bed" aria-label="잘 시각 24시간 설정 열기">
                 <span class="tp-k">잘 시각 (24h)</span>
                 <span class="tp-v-row"><output id="bed-display" class="paper-time-num is-bed-num">23:30</output><span class="tp-edit">변경</span></span>
               </button>
@@ -1080,6 +1112,7 @@ def write_index_html(payload: dict):
             <div class="paper-scrub-row">
               <input id="drink-range" class="precision-slider paper-slider" type="range" min="360" max="1560" step="10" value="1350" aria-label="마시는 시각 빠르게 밀어보기">
               <button type="button" id="btn-drink-now" class="scrub-now-btn" title="현재 시각으로 맞추기">지금</button>
+              <button type="button" id="btn-drink-night" class="scrub-now-btn is-night-btn" title="밤 22:30으로 밀어보기">22:30</button>
             </div>
             <div class="paper-ticks" id="paper-ticks" aria-hidden="true">
               <span>06:00</span><span>12:00</span><span>18:00</span><span>23:30</span><span>02:00</span>
@@ -1307,12 +1340,12 @@ def write_index_html(payload: dict):
     </div>
   </div>
 
-  <!-- Unified 24-Hour Tactile Circular Time Picker Modal -->
+  <!-- Unified 24-Hour Fast 2-Tap Grid Time Picker Modal -->
   <div id="time-picker-backdrop" class="drawer-backdrop" hidden>
     <div id="time-picker-modal" class="drawer time-picker-drawer" role="dialog" aria-modal="true" aria-labelledby="tp-title" tabindex="-1">
       <div class="drawer-head">
         <div>
-          <p class="drawer-kicker">24시간 시각 설정 · 마심 → 취침 간격</p>
+          <p class="drawer-kicker">24시간 시각 설정 · 오전/오후 · 시 · 분 2탭 선택</p>
           <h2 id="tp-title" class="drawer-title">시각 설정</h2>
         </div>
         <button id="tp-close" class="close-btn" type="button" aria-label="닫기">완료</button>
@@ -1321,7 +1354,7 @@ def write_index_html(payload: dict):
         <div class="tp-mode-tabs" role="tablist" aria-label="설정할 시각 선택">
           <button type="button" class="tp-tab" id="tp-tab-drink" data-tp-mode="drink" role="tab" aria-selected="false">
             <span class="tp-tab-k">마시는 시각</span>
-            <strong id="tp-tab-drink-val">22:30</strong>
+            <strong id="tp-tab-drink-val">12:45</strong>
           </button>
           <button type="button" class="tp-tab is-active" id="tp-tab-bed" data-tp-mode="bed" role="tab" aria-selected="true">
             <span class="tp-tab-k">잘 시각 (24h)</span>
@@ -1329,29 +1362,29 @@ def write_index_html(payload: dict):
           </button>
         </div>
 
-        <div class="tp-dial-stage">
-          <div id="tp-dial-wrap" class="tp-dial-wrap" aria-label="24시간 원형 다이얼"></div>
-          <div class="tp-stepper-panel">
+        <div id="tp-timeline-wrap" class="tp-timeline-wrap" aria-live="polite"></div>
+
+        <div class="tp-grid-controls">
+          <div class="tp-period-bar">
             <div class="tp-period-row" role="group" aria-label="오전 오후 선택">
-              <button type="button" class="tp-period-btn" id="tp-am" data-tp-period="am">오전 AM</button>
-              <button type="button" class="tp-period-btn" id="tp-pm" data-tp-period="pm">오후 PM</button>
+              <button type="button" class="tp-period-btn" id="tp-am" data-tp-period="am">오전 (00~11시)</button>
+              <button type="button" class="tp-period-btn" id="tp-pm" data-tp-period="pm">오후 (12~23시)</button>
             </div>
-            <div class="tp-hm-grid">
-              <div class="tp-stepper-col">
-                <span class="tp-step-label">시</span>
-                <button type="button" class="tp-step-btn" data-tp-step="60" aria-label="1시간 더하기">+1시간</button>
-                <strong id="tp-hour-val" class="tp-hm-num">11</strong>
-                <button type="button" class="tp-step-btn" data-tp-step="-60" aria-label="1시간 빼기">−1시간</button>
-              </div>
-              <span class="tp-colon" aria-hidden="true">:</span>
-              <div class="tp-stepper-col">
-                <span class="tp-step-label">분</span>
-                <button type="button" class="tp-step-btn" data-tp-step="15" aria-label="15분 더하기">+15분</button>
-                <strong id="tp-min-val" class="tp-hm-num">30</strong>
-                <button type="button" class="tp-step-btn" data-tp-step="-15" aria-label="15분 빼기">−15분</button>
-              </div>
+            <div class="tp-fine-steps">
+              <button type="button" class="tp-fine-btn" data-tp-step="-5" aria-label="5분 빼기">−5분</button>
+              <strong id="tp-live-clock" class="tp-live-clock">23:30</strong>
+              <button type="button" class="tp-fine-btn" data-tp-step="5" aria-label="5분 더하기">+5분</button>
             </div>
-            <p id="tp-gap-note" class="tp-gap-note">취침까지 1시간</p>
+          </div>
+
+          <div class="tp-block">
+            <span class="tp-step-label">시 선택</span>
+            <div id="tp-hour-grid" class="tp-hour-grid" role="group" aria-label="시 선택"></div>
+          </div>
+
+          <div class="tp-block">
+            <span class="tp-step-label">분 선택</span>
+            <div id="tp-min-grid" class="tp-min-grid" role="group" aria-label="분 선택"></div>
           </div>
         </div>
 

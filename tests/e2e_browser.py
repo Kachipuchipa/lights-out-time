@@ -66,14 +66,19 @@ def main():
             page.on("pageerror", lambda e: errors.append(f"desktop pageerror: {e}"))
             page.on("console", lambda m: errors.append(f"desktop console.{m.type}: {m.text}") if m.type == "error" else None)
 
-            # First verify default landing '/' (intro sweep finishes in ~1s -> clear '불 못 끔', 4 faded + 1 surviving 0mg)
+            # First verify default landing '/' opens at REAL current clock time with 5 verbatim AI prose sentences
             page.goto(f"{base}/", wait_until="networkidle")
-            page.wait_for_selector(".paper-row")
-            page.wait_for_timeout(1300)
+            page.wait_for_selector(".paper-prose-item")
+            page.wait_for_timeout(300)
             check_layout(page, "desktop-landing")
-            assert page.locator(".paper-row").count() == 5, "첫 종이 5개 품목 누락"
-            assert page.locator(".paper-row.is-faded").count() >= 4, "지워진 음료 4개 미만"
-            assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "첫 답은 분명한 '불 못 끔'이어야 함"
+            assert page.locator(".paper-prose-item").count() == 5, "첫 종이 5개 원문 문장 누락"
+            assert "is-active" in (page.locator("#btn-drink-now").get_attribute("class") or ""), "초기 시각이 실제 지금 시각이 아님"
+
+            # Tap 1-click '22:30' night preview -> 4/5 verbatim sentences crossed out, clear '불 못 끔', sip-cutoff visible
+            page.locator("#btn-drink-night").click()
+            page.wait_for_timeout(350)
+            assert page.locator(".paper-prose-item.is-faded").count() >= 4, "22:30 지워진 문장 4개 미만"
+            assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "22:30 판정은 분명한 '불 못 끔'이어야 함"
             assert page.locator("#sip-control-box").is_visible(), "소등 남김선 막대 미표시"
             visible_q_links = page.evaluate(
                 """() => Array.from(document.querySelectorAll('a[href*="genrank.com/ko-kr/q/"]'))
@@ -94,12 +99,12 @@ def main():
             assert "소등 가능" in page.locator("#stage-status-pill").inner_text(), "남김선 드래그 소등 실패"
 
             # Click surviving 0mg drink ('광동 비타500') -> stays OFF cleanly; switch to Paper 2/2
-            page.locator(".paper-row.is-safe").first.click()
+            page.locator(".paper-prose-item.is-safe").first.click()
             page.wait_for_timeout(300)
             assert "소등 가능" in page.locator("#stage-status-pill").inner_text()
             page.locator("#btn-next-paper").click()
             page.wait_for_timeout(250)
-            assert page.locator(".paper-row").count() == 3, "둘째 종이(네이버 브리핑 3개) 전환 실패"
+            assert page.locator(".paper-prose-item").count() == 3, "둘째 종이(네이버 브리핑 3개) 전환 실패"
 
             # Explicit afternoon URL (?at=960&bed=1410) -> Mega Coffee 83mg + Braun bedside clock step-by-step
             page.goto(f"{base}/?at=960&bed=1410", wait_until="networkidle")
@@ -163,12 +168,14 @@ def main():
             page.wait_for_timeout(350)
             assert "불 못 끔" in page.locator("#stage-status-pill").inner_text(), "취침 시각 복귀 실패"
 
-            # Test unified 24-hour Circular Clock Time Picker (including shift-worker 08:00 bedtime!)
+            # Test Fast 2-Tap 24-hour Hour x Minute Grid Time Picker (including shift-worker 08:30 bedtime!)
             page.locator("#btn-edit-bed-time").click()
-            page.wait_for_selector("#tp-dial-svg")
-            page.locator('[data-tp-preset="480"]').click()
+            page.wait_for_selector("#tp-hour-grid .tp-grid-btn")
+            page.locator("#tp-am").click()
+            page.locator('[data-tp-hour="8"]').click()
+            page.locator('[data-tp-min="30"]').click()
             page.wait_for_timeout(150)
-            assert page.locator("#bed-display").inner_text().strip() == "08:00", "24시간 교대근무 08:00 취침 설정 실패"
+            assert page.locator("#bed-display").inner_text().strip() == "08:30", "24시간 2탭 08:30 취침 설정 실패"
             check_layout(page, "desktop-time-picker")
             page.screenshot(path=str(SHOTS / "desktop-time-picker.png"), full_page=False)
             page.locator('[data-tp-preset="1410"]').click()
@@ -250,13 +257,23 @@ def main():
             page = ctx.new_page()
             page.on("pageerror", lambda e: errors.append(f"mobile pageerror: {e}"))
             page.on("console", lambda m: errors.append(f"mobile console.{m.type}: {m.text}") if m.type == "error" else None)
-            page.goto(f"{base}/?at=960&bed=1410", wait_until="networkidle")
-            page.wait_for_selector(".drink-card")
+            page.goto(f"{base}/?at=1350&bed=1410", wait_until="networkidle")
+            page.wait_for_selector(".paper-prose-item")
             page.wait_for_timeout(350)
             check_layout(page, "mobile-390")
+            # Verify Mobile First-Screen Rule: Lamp + Time Slider + Verbatim AI Answer ALL visible in 844px fold!
+            fold_check = page.evaluate(
+                """() => {
+                    const lamp = document.getElementById('bedroom-canvas').getBoundingClientRect();
+                    const slider = document.getElementById('drink-range').getBoundingClientRect();
+                    const firstProse = document.querySelector('.paper-prose-item').getBoundingClientRect();
+                    return { lampB: Math.round(lamp.bottom), sliderB: Math.round(slider.bottom), proseB: Math.round(firstProse.bottom) };
+                }"""
+            )
+            assert fold_check["sliderB"] < 844 and fold_check["proseB"] < 844, f"모바일 첫 화면에 전등·막대·AI답 동시 노출 실패: {fold_check}"
             mobile_h = page.evaluate("() => document.documentElement.scrollHeight")
             # Mobile-only horizontal shelves keep total vertical height super compact
-            assert mobile_h < 6000, f"모바일 세로 높이가 너무 김: {mobile_h}px"
+            assert mobile_h < 6200, f"모바일 세로 높이가 너무 김: {mobile_h}px"
             page.screenshot(path=str(SHOTS / "mobile-home.png"), full_page=False)
 
             # Verify horizontal shelf display on mobile
@@ -272,14 +289,14 @@ def main():
                     const cy = r.top + r.height * 0.5;
                     const mkTouch = (x, y) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
                     el.dispatchEvent(new TouchEvent('touchstart', { touches: [mkTouch(cx, cy)], changedTouches: [mkTouch(cx, cy)], bubbles: true }));
-                    el.value = '1200';
+                    el.value = '1020';
                     el.dispatchEvent(new Event('input', { bubbles: true }));
                     el.dispatchEvent(new TouchEvent('touchmove', { touches: [mkTouch(cx + 2, cy - 35)], changedTouches: [mkTouch(cx + 2, cy - 35)], bubbles: true }));
                     el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [mkTouch(cx + 2, cy - 35)], bubbles: true }));
                     return el.value;
                 }"""
             )
-            assert drink_after_scroll == "960", f"Item 15 실패: {drink_after_scroll}"
+            assert drink_after_scroll == "1350", f"Item 15 실패: {drink_after_scroll}"
 
             # Open Mega Coffee drawer & check medicine pharmacy notice on Panpyrin Q
             page.locator('[data-drink-id="mega-americano"]').click()

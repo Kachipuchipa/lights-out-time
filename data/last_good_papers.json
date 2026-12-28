@@ -14,6 +14,9 @@
         "mg": 30.0,
         "volume_ml": 355,
         "line": "- 이마트24 블루 이글 밸런스 (카페인 30mg / 355ml). 연세 사이언스와 협업해 출시된 제품으로, 기존 에너지 드링크 대비 카페인 함량을 대폭 낮추고 망고·오렌지·파인애플 등 열대과일 농축액을 더해 산뜻하게 마실 수 있습니다. 제로 슈거 및 15kcal 이하의 저칼로리로 당류 부담도 적습니다.",
+        "prose_before": "",
+        "prose_name": "이마트24 블루 이글 밸런스 (카페인 30mg / 355ml)",
+        "prose_after": ". 연세 사이언스와 협업해 출시된 제품으로, 기존 에너지 드링크 대비 카페인 함량을…",
         "drink_id": null,
         "container": "can"
       },
@@ -22,6 +25,9 @@
         "mg": 30.0,
         "volume_ml": 120,
         "line": "- 동아제약 박카스 F (카페인 30mg / 120ml). 편의점이나 마트에서 쉽게 구할 수 있으며 카페인 함량이 30mg으로 매우 낮은 편입니다. 피로회복 성분인 타우린(1,000mg)과 카르니틴이 들어 있어 용량 대비 가볍게 기운을 내기 좋습니다.",
+        "prose_before": "",
+        "prose_name": "동아제약 박카스 F (카페인 30mg / 120ml)",
+        "prose_after": ". 편의점이나 마트에서 쉽게 구할 수 있으며 카페인 함량이 30mg으로 매우 낮은 편입니다.",
         "drink_id": "bacchus-f",
         "container": "bottle"
       },
@@ -30,6 +36,9 @@
         "mg": 60.0,
         "volume_ml": 250,
         "line": "- 롯데칠성 핫식스 오리지널 (카페인 60mg / 250ml). 캔 형태의 탄산 에너지 드링크 중에서는 카페인 함량이 가장 낮은 편에 속합니다. 과라나 추출물, 타우린(1,000mg), 홍삼, 비타민 등이 함께 들어 있어 적당한 청량감과 각성 효과를 원할 때 무난합니다.",
+        "prose_before": "",
+        "prose_name": "롯데칠성 핫식스 오리지널 (카페인 60mg / 250ml)",
+        "prose_after": ". 캔 형태의 탄산 에너지 드링크 중에서는 카페인 함량이 가장 낮은 편에 속합니다.",
         "drink_id": "hot6-original",
         "container": "can"
       },
@@ -38,6 +47,9 @@
         "mg": 62.5,
         "volume_ml": 250,
         "line": "- 동서식품 레드불 에너지 드링크 (카페인 62.5mg / 250ml). 핫식스와 비슷한 60mg 초반대의 카페인을 함유하고 있으며, 깔끔하고 상큼한 맛이 특징입니다.",
+        "prose_before": "",
+        "prose_name": "동서식품 레드불 에너지 드링크 (카페인 62.5mg / 250ml)",
+        "prose_after": ". 핫식스와 비슷한 60mg 초반대의 카페인을 함유하고 있으며, 깔끔하고 상큼한 맛이 특징입니다.",
         "drink_id": "redbull-original",
         "container": "can"
       },
@@ -46,6 +58,9 @@
         "mg": 0.0,
         "volume_ml": 355,
         "line": "(참고: 카페인이 전혀 없는 비타민 음료를 원하신다면 광동 비타500(카페인 0mg) 같은 제품도 대안이 될 수 있습니다.)",
+        "prose_before": "(참고: 카페인이 전혀 없는 비타민 음료를 원하신다면 ",
+        "prose_name": "광동 비타500(카페인 0mg)",
+        "prose_after": " 같은 제품도 대안이 될 수 있습니다.",
         "drink_id": "vita500-zero",
         "container": "can"
       }
@@ -66,6 +81,9 @@
         "mg": 80.0,
         "volume_ml": 355,
         "line": "| 핫식스 글로우 | 그린카페인, 제로 칼로리, 과일향 | 80mg (355ml 기준) |",
+        "prose_before": "",
+        "prose_name": "핫식스 글로우 (80mg (355ml 기준))",
+        "prose_after": " — 그린카페인, 제로 칼로리, 과일향",
         "drink_id": "hot6-theking",
         "container": "can-tall"
       },
@@ -74,6 +92,9 @@
         "mg": 100.0,
         "volume_ml": 355,
         "line": "| 몬스터 에너지 울트라 | 제로 슈거, 저칼로리, 시트러스 맛 | 100mg (355ml 기준) |",
+        "prose_before": "",
+        "prose_name": "몬스터 에너지 울트라 (100mg (355ml 기준))",
+        "prose_after": " — 제로 슈거, 저칼로리, 시트러스 맛",
         "drink_id": "monster-energy",
         "container": "can-tall"
       },
@@ -82,6 +103,9 @@
         "mg": 0.0,
         "volume_ml": null,
         "line": "| 퓨어포커스 제로카페인 | 카페인 없음, 집중력 유지 도움 | 0mg |",
+        "prose_before": "",
+        "prose_name": "퓨어포커스 제로카페인 (0mg)",
+        "prose_after": " — 카페인 없음, 집중력 유지 도움",
         "drink_id": null,
         "container": "can"
       }

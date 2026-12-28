@@ -450,22 +450,26 @@
     }
 
     // Evaluate each AI-recommended drink ON ITS OWN so sliding drink/bedtime ALWAYS animates live
-    // (never freezes all rows on '기준 초과' just because the user already logged drinks in today's tray!)
+    // Render as VERBATIM AI PROSE sentences (not a table!) with inline editorial redaction strike-through
     listEl.innerHTML = paper.items
       .map((it, idx) => {
         const remOnly = Calc.remainingMg(it.mg, hours, hl);
         const isLate = it.mg > 0 && (pastBedtime || remOnly >= Calc.SAFE_MG);
         const cut = Calc.latestCutoffTime(it.mg, state.bedtimeMin, hl, Calc.SAFE_MG, 0);
         const isSelected = state.activePaperItemIdx === idx;
-        const mgTxt = `${Number.isInteger(it.mg) ? it.mg : it.mg}mg`;
-        const metaTxt = isLate
+        const cutFloor = Math.floor(cut.cutoffMin / 10) * 10;
+        const cutStr = Calc.formatTime24(cutFloor);
+        const stampTxt = isLate
           ? formatApproxCutoff10(cut)
           : it.mg === 0
-          ? "0mg · 언제든 가능"
-          : `${mgTxt} · 소등 가능`;
-        return `<button type="button" class="paper-row${isLate ? " is-faded" : " is-safe"}${isSelected ? " is-selected" : ""}" data-paper-idx="${idx}">
-          <span class="paper-name">${esc(it.name)}</span>
-          <span class="paper-meta">${esc(metaTxt)}</span>
+          ? "0mg · 언제든"
+          : `${cutStr}까지 가능`;
+        const pBefore = it.prose_before || "";
+        const pName = it.prose_name || `${it.name} (${Number.isInteger(it.mg) ? it.mg : it.mg}mg)`;
+        const pAfter = it.prose_after || "";
+        return `<button type="button" class="paper-prose-item${isLate ? " is-faded" : " is-safe"}${isSelected ? " is-selected" : ""}" data-paper-idx="${idx}">
+          <span class="pp-text">${esc(pBefore)}<mark class="pp-name">${esc(pName)}</mark><span class="pp-after">${esc(pAfter)}</span></span>
+          <span class="pp-stamp">${esc(stampTxt)}</span>
         </button>`;
       })
       .join("");
@@ -516,7 +520,13 @@
     }
 
     if (fullMg === 0 || (s.fullEv.exactTotalRem < Calc.SAFE_MG && !s.fullEv.overLimit)) {
-      verdictEl.textContent = `${active.brand}: ${bedStr}에는 불을 끌 수 있습니다.`;
+      if (fullMg > 0) {
+        const cutSelf = Calc.latestCutoffTime(fullMg, state.bedtimeMin, hl, Calc.SAFE_MG, 0);
+        const cutFloor = Math.floor(cutSelf.cutoffMin / 10) * 10;
+        verdictEl.textContent = `${drinkClock}에 마시면 ${bedStr}에 불을 끌 수 있습니다. 막대를 ${Calc.formatTime24(cutFloor)} 뒤로 밀거나 ‘22:30’을 눌러 지워지는 순간을 확인해 보세요.`;
+      } else {
+        verdictEl.textContent = `${active.brand}: 카페인 0mg이라 어느 시각에 마셔도 ${bedStr}에 불을 끌 수 있습니다.`;
+      }
       sipBox.hidden = true;
       return;
     }
@@ -897,6 +907,10 @@
       const nowClock = Calc.normClockMin(getDefaultDrinkMin());
       const diffNow = Math.min(Math.abs(drinkClock - nowClock), 1440 - Math.abs(drinkClock - nowClock));
       nowBtn.classList.toggle("is-active", diffNow <= 5);
+    }
+    const nightBtn = document.getElementById("btn-drink-night");
+    if (nightBtn) {
+      nightBtn.classList.toggle("is-active", drinkClock === 22 * 60 + 30);
     }
 
     document.querySelectorAll("[data-hl]").forEach((b) => {
@@ -2308,105 +2322,80 @@
     const h24 = Math.floor(activeC / 60);
     const mm = activeC % 60;
     const isPM = h24 >= 12;
-    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
 
     const amBtn = document.getElementById("tp-am");
     const pmBtn = document.getElementById("tp-pm");
     if (amBtn) amBtn.classList.toggle("is-active", !isPM);
     if (pmBtn) pmBtn.classList.toggle("is-active", isPM);
-    const hEl = document.getElementById("tp-hour-val");
-    const mEl = document.getElementById("tp-min-val");
-    if (hEl) hEl.textContent = String(h12).padStart(2, "0");
-    if (mEl) mEl.textContent = String(mm).padStart(2, "0");
+    const liveClockEl = document.getElementById("tp-live-clock");
+    if (liveClockEl) liveClockEl.textContent = Calc.formatTime24(activeC);
 
-    const gapEl = document.getElementById("tp-gap-note");
-    if (gapEl) {
+    // Visual 24-Hour Horizontal Timeline Bar (drink -> bedtime clearance span)
+    const tlWrap = document.getElementById("tp-timeline-wrap");
+    if (tlWrap) {
       const { pastBedtime } = Calc.hoursToBedtime(drinkC, bedC);
-      gapEl.textContent = `${Calc.formatTime24(drinkC)} → ${Calc.formatTime24(bedC)} · ${Calc.formatGapKo(drinkC, bedC)}`;
-      gapEl.className = "tp-gap-note" + (pastBedtime ? " is-past" : "");
-    }
-
-    // Build 24-hour circular SVG dial
-    const dialWrap = document.getElementById("tp-dial-wrap");
-    if (dialWrap) {
-      const cx = 120;
-      const cy = 120;
-      const r = 92;
-      const toRad = (min) => ((min / 1440) * 360 - 90) * (Math.PI / 180);
-      const pt = (min, rad = r) => [cx + rad * Math.cos(toRad(min)), cy + rad * Math.sin(toRad(min))];
-
-      // Arc from drinkC -> bedC clockwise
-      const { pastBedtime, diffMins } = Calc.hoursToBedtime(drinkC, bedC);
-      const spanMin = pastBedtime ? 0 : Math.min(1430, diffMins);
-      let arcPath = "";
-      if (spanMin > 0) {
-        const [sx, sy] = pt(drinkC);
-        const [ex, ey] = pt(bedC);
-        const largeArc = spanMin > 720 ? 1 : 0;
-        arcPath = `<path d="M ${sx.toFixed(1)} ${sy.toFixed(1)} A ${r} ${r} 0 ${largeArc} 1 ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="rgba(223,165,84,0.72)" stroke-width="10" stroke-linecap="round"/>`;
-      }
-
-      // 24 ticks & 8 major hour numerals
-      let ticks = "";
-      for (let hr = 0; hr < 24; hr++) {
-        const major = hr % 3 === 0;
-        const [x1, y1] = pt(hr * 60, r - (major ? 10 : 5));
-        const [x2, y2] = pt(hr * 60, r + 2);
-        ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${major ? "rgba(242,237,228,0.45)" : "rgba(242,237,228,0.16)"}" stroke-width="${major ? 1.4 : 1}"/>`;
-        if (major) {
-          const [lx, ly] = pt(hr * 60, r - 23);
-          ticks += `<text x="${lx.toFixed(1)}" y="${(ly + 3.5).toFixed(1)}" fill="#8e8980" font-size="10.5" text-anchor="middle" font-family="ui-monospace,monospace">${String(hr).padStart(2, "0")}</text>`;
+      const dPct = (drinkC / 1440) * 100;
+      const bPct = (bedC / 1440) * 100;
+      let spansHtml = "";
+      if (!pastBedtime) {
+        if (bPct >= dPct) {
+          spansHtml = `<div class="tp-tl-span" style="left:${dPct.toFixed(1)}%;width:${Math.max(1, bPct - dPct).toFixed(1)}%"></div>`;
+        } else {
+          spansHtml = `<div class="tp-tl-span" style="left:${dPct.toFixed(1)}%;width:${(100 - dPct).toFixed(1)}%"></div>
+            <div class="tp-tl-span" style="left:0%;width:${bPct.toFixed(1)}%"></div>`;
         }
       }
+      tlWrap.innerHTML = `
+        <div class="tp-tl-head">
+          <span>${Calc.formatTime24(drinkC)} 마심 → ${Calc.formatTime24(bedC)} 취침</span>
+          <strong class="tp-tl-gap${pastBedtime ? " is-past" : ""}">${esc(Calc.formatGapKo(drinkC, bedC))}</strong>
+        </div>
+        <div class="tp-tl-track" aria-hidden="true">
+          ${spansHtml}
+          <span class="tp-tl-pin is-drink" style="left:${dPct.toFixed(1)}%" title="마시는 시각"></span>
+          <span class="tp-tl-pin is-bed" style="left:${bPct.toFixed(1)}%" title="잘 시각"></span>
+        </div>
+        <div class="tp-tl-ticks" aria-hidden="true">
+          <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+        </div>
+      `;
+    }
 
-      const [dx, dy] = pt(drinkC);
-      const [bx, by] = pt(bedC);
-      const [ax, ay] = mode === "bed" ? [bx, by] : [dx, dy];
-      const [ix, iy] = mode === "bed" ? [dx, dy] : [bx, by];
-      const periodKo = isPM ? "오후" : "오전";
-
-      dialWrap.innerHTML = `<svg id="tp-dial-svg" class="tp-dial-svg" viewBox="0 0 240 240" role="slider" aria-label="24시간 원형 시각 다이얼" aria-valuemin="0" aria-valuemax="1435" aria-valuenow="${activeC}">
-        <circle cx="${cx}" cy="${cy}" r="${r}" fill="#0f0e0d" stroke="rgba(242,237,228,0.12)" stroke-width="14"/>
-        ${ticks}
-        ${arcPath}
-        <circle cx="${ix.toFixed(1)}" cy="${iy.toFixed(1)}" r="6" fill="#0f0e0d" stroke="rgba(242,237,228,0.65)" stroke-width="2"/>
-        <circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="13" fill="rgba(223,165,84,0.22)"/>
-        <circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="7.5" fill="#dfa554" stroke="#0b0b0c" stroke-width="2.2"/>
-        <text x="${cx}" y="${cy - 10}" fill="#a8a39a" font-size="11" text-anchor="middle">${mode === "bed" ? "잘 시각" : "마시는 시각"} · ${periodKo}</text>
-        <text x="${cx}" y="${cy + 15}" fill="#f2ede4" font-size="25" font-weight="700" text-anchor="middle" font-family="ui-monospace,monospace">${Calc.formatTime24(activeC)}</text>
-        <text x="${cx}" y="${cy + 34}" fill="${pastBedtime ? "#d4694a" : "#dfa554"}" font-size="10.5" text-anchor="middle">${esc(Calc.formatGapKo(drinkC, bedC))}</text>
-      </svg>`;
-
-      const dialSvg = document.getElementById("tp-dial-svg");
-      if (dialSvg) {
-        const updateFromPointer = (clientX, clientY) => {
-          const rect = dialSvg.getBoundingClientRect();
-          const px = clientX - (rect.left + rect.width / 2);
-          const py = clientY - (rect.top + rect.height / 2);
-          let deg = (Math.atan2(py, px) * 180) / Math.PI + 90;
-          if (deg < 0) deg += 360;
-          const rawMin = Math.round(((deg / 360) * 1440) / 10) * 10;
-          applyTimePickerValue(state.timePickerMode, rawMin % 1440);
-        };
-        let dialDrag = false;
-        dialSvg.addEventListener("pointerdown", (e) => {
-          e.preventDefault();
-          dialDrag = true;
-          try {
-            dialSvg.setPointerCapture(e.pointerId);
-          } catch (_) {}
-          updateFromPointer(e.clientX, e.clientY);
+    // Fast 1-Tap Hour Grid (12 buttons for current AM/PM half -> 2 taps to any of 24 hours!)
+    const hGrid = document.getElementById("tp-hour-grid");
+    if (hGrid) {
+      const startH = isPM ? 12 : 0;
+      hGrid.innerHTML = Array.from({ length: 12 }, (_, i) => {
+        const hr = startH + i;
+        const isAct = hr === h24;
+        return `<button type="button" class="tp-grid-btn${isAct ? " is-active" : ""}" data-tp-hour="${hr}">${String(hr).padStart(2, "0")}시</button>`;
+      }).join("");
+      hGrid.querySelectorAll("[data-tp-hour]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const hr = Number(btn.dataset.tpHour);
+          playSwitchClick(mode === "bed");
+          applyTimePickerValue(mode, hr * 60 + mm);
         });
-        dialSvg.addEventListener("pointermove", (e) => {
-          if (!dialDrag) return;
-          updateFromPointer(e.clientX, e.clientY);
+      });
+    }
+
+    // Fast 1-Tap Minute Grid (00, 10, 20, 30, 40, 50 + fine ±5분 above)
+    const mGrid = document.getElementById("tp-min-grid");
+    if (mGrid) {
+      const mins = [0, 10, 20, 30, 40, 50];
+      mGrid.innerHTML = mins
+        .map((mVal) => {
+          const isAct = Math.abs(mm - mVal) < 5;
+          return `<button type="button" class="tp-grid-btn${isAct ? " is-active" : ""}" data-tp-min="${mVal}">${String(mVal).padStart(2, "0")}분</button>`;
+        })
+        .join("");
+      mGrid.querySelectorAll("[data-tp-min]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mVal = Number(btn.dataset.tpMin);
+          playSwitchClick(mode === "bed");
+          applyTimePickerValue(mode, h24 * 60 + mVal);
         });
-        const stopDrag = () => {
-          dialDrag = false;
-        };
-        dialSvg.addEventListener("pointerup", stopDrag);
-        dialSvg.addEventListener("pointercancel", stopDrag);
-      }
+      });
     }
 
     // Presets
@@ -2719,6 +2708,18 @@
     document.getElementById("btn-drink-now")?.addEventListener("click", () => {
       resetInspectTime();
       state.drinkTimeMin = Calc.normClockMin(getDefaultDrinkMin());
+      state.sipPct = 100;
+      playSwitchClick(false);
+      syncControls();
+      renderFadingPaper();
+      renderStageAndClock();
+      renderMyStatusStrip();
+      renderShelf();
+    });
+
+    document.getElementById("btn-drink-night")?.addEventListener("click", () => {
+      resetInspectTime();
+      state.drinkTimeMin = 22 * 60 + 30;
       state.sipPct = 100;
       playSwitchClick(false);
       syncControls();
@@ -3096,11 +3097,8 @@
             state.selectedDrinkId = "mega-americano";
           }
         } else {
-          // Clean landing: clear evening time where 4/5 paper drinks fade and Red Bull is clearly '불 못 끔'
-          const curAxis = getDefaultDrinkMin();
-          const targetAxis =
-            curAxis >= 21 * 60 && curAxis <= state.bedtimeMin - 30 ? curAxis : 22 * 60 + 30;
-          state.drinkTimeMin = targetAxis;
+          // Honest real current clock time on landing (never fake 22:30 at lunchtime!)
+          state.drinkTimeMin = Calc.normClockMin(getDefaultDrinkMin());
           if (paper0) {
             let maxIdx = 0;
             paper0.items.forEach((it, idx) => {
@@ -3110,31 +3108,6 @@
             if (paper0.items[maxIdx].drink_id) {
               state.selectedDrinkId = paper0.items[maxIdx].drink_id;
             }
-          }
-          // One-shot gentle sweep 06:00 -> targetAxis so first-time visitors see late names fade away
-          const reduced =
-            window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          if (!reduced && paper0) {
-            const sweepStart = 360;
-            const steps = 14;
-            let curStep = 0;
-            state.drinkTimeMin = sweepStart;
-            introSweepTimer = setInterval(() => {
-              curStep += 1;
-              const frac = Math.min(1, curStep / steps);
-              state.drinkTimeMin = Math.round((sweepStart + (targetAxis - sweepStart) * frac) / 10) * 10;
-              syncControls();
-              renderFadingPaper();
-              renderStageAndClock(false, false);
-              if (curStep >= steps) {
-                stopIntroSweep();
-                state.drinkTimeMin = targetAxis;
-                syncControls();
-                renderFadingPaper();
-                renderStageAndClock(false, false);
-                renderShelf();
-              }
-            }, 65);
           }
         }
       }
