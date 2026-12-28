@@ -1,5 +1,7 @@
 # 불 꺼질 시간
 
+써 보기: [kachipuchipa.github.io/lights-out-time/](https://kachipuchipa.github.io/lights-out-time/)
+
 **시각을 밀면 AI의 추천 답변에서 오늘 밤 불을 못 끄는 음료 이름이 지워지고, 침실 스탠드 불빛이 바뀝니다.**
 
 오후나 저녁에 음료나 상비약을 고르기 직전, "이걸 지금 마셔도 오늘 밤 방 불 끌 수 있을까?"를 3초 만에 확인하는 웹 서비스입니다. GenRank.com의 AI 6곳 답변(25개 질문, 150편)을 식품의약품안전처 의약품 허가 정보, 공식 영양성분표, 한국천문연구원 서울 일출 시각과 엮었습니다.
@@ -73,4 +75,4 @@ python3 scripts/fetch.py && python3 scripts/build.py
 - 25mg·50mg 표시선과 성인 평균 반감기(5시간, 임신 후반 10.5시간)는 이해를 돕기 위한 참고선이며 의학적 진단이나 수면 시각 보장이 아닙니다.
 - 감기약·진통제에는 항히스타민 등 다른 유효성분이 함께 들어 있으므로 무수카페인 합산 참고용으로만 확인하시고, 의약품 복약 선택·변경은 반드시 약사·의사와 상담하세요.
 - 공식 mg이 공개되지 않은 차 제품(달빛걷기, 부스트, 스위트 러브, 그린 마테, 립톤·트와이닝 홍차, 콤부차)은 임의 수치를 넣지 않고 원재료와 `mg 미공개`로 안내합니다.
-- 도구·자료: Python 3, Vanilla JS, Canvas 2D, Pillow, Playwright(검증), Gowun Batang WOFF2(SIL OFL), 무브랜드 WebP 스튜디오 이미지. 런타임 외부 유료 AI API 호출 0회.
+- 도구·자료: Python 3, Vanilla JS, Canvas 2D, Pillow, Playwright(검증), Gowun Batang WOFF2(SIL OFL), Nano Banana로 생성한 무브랜드 이미지. 코드는 Gemini로 작성하고 점검에 Claude를 썼습니다. 런타임 외부 유료 AI API 호출 0회.
