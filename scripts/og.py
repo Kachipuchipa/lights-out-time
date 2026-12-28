@@ -109,10 +109,12 @@ def make_og(
 
 
 if __name__ == "__main__":
+    import os
+    wk = os.environ.get("GENRANK_WEEK", "2026-12-20")
     make_og(
         ROOT / "site" / "og.png",
         title="불 꺼질 시간",
         subtitle="시각을 밀면 AI의 답에서 이미 늦은 음료 이름이 지워지고\n침실 스탠드 불빛이 바뀝니다.",
-        badge="GENRANK.COM · 2026-12-20 주 실측",
+        badge=f"GENRANK.COM · {wk} 주 실측",
         stats_line="AI 6곳 답변 150편 · 음료·차·상비약 47종 · 식약처·천문연 대조",
     )

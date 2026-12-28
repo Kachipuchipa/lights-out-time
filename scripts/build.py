@@ -21,12 +21,49 @@ import shutil
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-LOCAL_CACHE_DIR = ROOT / "data" / "cache" / "2026-12-20"
-CACHE_DIR = LOCAL_CACHE_DIR if LOCAL_CACHE_DIR.exists() else (ROOT.parent / ".cache" / "2026-12-20" / "results")
+CACHE_ROOT = ROOT / "data" / "cache"
 DRINKS_JSON = ROOT / "data" / "drinks.json"
 SRC_DIR = ROOT / "src"
 SITE_DIR = ROOT / "site"
 SITE_URL = os.environ.get("SITE_URL", "").rstrip("/")
+
+
+def resolve_cache_dir(week_override: str | None = None) -> pathlib.Path:
+    """Resolve the newest YYYY-MM-DD GenRank cache directory under data/cache/ (or GENRANK_WEEK)."""
+    target_week = (week_override or os.environ.get("GENRANK_WEEK") or "").strip()
+    if target_week:
+        cand = CACHE_ROOT / target_week
+        if cand.exists():
+            return cand
+    if CACHE_ROOT.exists():
+        week_dirs = sorted(
+            [
+                d
+                for d in CACHE_ROOT.iterdir()
+                if d.is_dir() and re.match(r"^\d{4}-\d{2}-\d{2}$", d.name) and any(d.glob("*.json"))
+            ],
+            key=lambda p: p.name,
+            reverse=True,
+        )
+        if week_dirs:
+            return week_dirs[0]
+    parent_cache = ROOT.parent / ".cache"
+    if parent_cache.exists():
+        parent_weeks = sorted(
+            [
+                d / "results"
+                for d in parent_cache.iterdir()
+                if d.is_dir() and re.match(r"^\d{4}-\d{2}-\d{2}$", d.name) and (d / "results").exists()
+            ],
+            key=lambda p: p.parent.name,
+            reverse=True,
+        )
+        if parent_weeks:
+            return parent_weeks[0]
+    return CACHE_ROOT / "2026-12-20"
+
+
+CACHE_DIR = resolve_cache_dir()
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import og as og_gen
@@ -446,6 +483,11 @@ def extract_fading_papers(raw_by_slug: dict[str, dict], drinks_out: list[dict]) 
 
     def match_drink(name: str, mg: float) -> tuple[str | None, str]:
         n = nz(name)
+        # Never link distinct products (e.g. classic 광동 비타500 != 비타500 에너지 제로 355mL; 핫식스 글로우 80mg != 더킹 100mg)
+        if "비타500" in n and "제로" not in n and "에너지" not in n:
+            return None, "bottle"
+        if "글로우" in n:
+            return None, "can-tall"
         for d in drinks_out:
             bn = nz(d["brand"])
             if bn and (bn in n or n in bn):
@@ -453,21 +495,19 @@ def extract_fading_papers(raw_by_slug: dict[str, dict], drinks_out: list[dict]) 
                     return d["id"], d["container"]
         if "박카스" in n:
             return "bacchus-f", "bottle"
-        if "비타500" in n:
-            return "vita500-zero", "can"
         if "몬스터" in n:
             return "monster-energy", "can-tall"
         if "레드불" in n:
             return "redbull-original", "can"
-        if "핫식스" in n:
-            return ("hot6-original", "can") if mg <= 65 else ("hot6-theking", "can-tall")
+        if "핫식스오리지널" in n and abs(mg - 60) <= 5:
+            return "hot6-original", "can"
         return None, "can"
 
     papers = []
     for slug in sorted(raw_by_slug.keys()):
         d = raw_by_slug[slug]
         qtxt = d.get("question", {}).get("text") or slug
-        week = d.get("week_start") or "2026-12-20"
+        week = d.get("week_start") or CACHE_DIR.name
         for r in d.get("responses", []):
             txt = r.get("response_text") or ""
             lines = [clean_line(l) for l in txt.split("\n")]
@@ -589,11 +629,14 @@ def calc_cutoff_str(mg: float | None, bedtime_min: int = 23 * 60 + 30, half_life
     return f"{period} {h12}:{m:02d}"
 
 
-def build() -> dict:
+def build(cache_dir: pathlib.Path | None = None) -> dict:
+    global CACHE_DIR
+    CACHE_DIR = cache_dir if cache_dir is not None else resolve_cache_dir()
     cfg = json.loads(DRINKS_JSON.read_text(encoding="utf-8"))
     if not CACHE_DIR.exists():
         raise FileNotFoundError(f"GenRank 캐시 폴더를 찾을 수 없습니다: {CACHE_DIR}")
 
+    inferred_week = CACHE_DIR.name if re.match(r"^\d{4}-\d{2}-\d{2}$", CACHE_DIR.name) else CACHE_DIR.parent.name
     raw_by_slug: dict[str, dict] = {}
     questions_out = []
 
@@ -612,7 +655,7 @@ def build() -> dict:
         "kombucha_caffeine_mentions": 0,
         "panpyrin_fake_name_models": [],
         "moonwalk_contradiction_models": [],
-        "week_start": "2026-12-20",
+        "week_start": inferred_week,
         "methodology_version": "7.2",
     }
 
@@ -630,7 +673,7 @@ def build() -> dict:
             raise FileNotFoundError(f"필수 GenRank 캐시 파일이 없습니다: {fpath}")
         d = json.loads(fpath.read_text(encoding="utf-8"))
         raw_by_slug[slug] = d
-        week_start = d.get("week_start") or "2026-12-20"
+        week_start = d.get("week_start") or inferred_week
         audit["week_start"] = week_start
         audit["methodology_version"] = str(d.get("methodology_version") or "7.2")
 
@@ -935,7 +978,7 @@ def build() -> dict:
             SITE_DIR / "drink" / d["id"] / "og.png",
             title=d["brand"],
             subtitle=f"{d['menu']}\n카페인 {d['caffeine_display']} · 23:30 취침 기준 마감 {cut_s}",
-            badge=f"불 꺼질 시간 · AI {d['models_count']}/6 추천 · {audit['week_start']}",
+            badge=f"불 꺼질 시간 · AI {d['models_count']}/6 언급 · {audit['week_start']}",
             stats_line=f"출처: genrank.com/ko-kr/q/{d['primary_slug']}",
             accent=accent,
         )
@@ -977,7 +1020,7 @@ def write_index_html(payload: dict):
         ssr_drinks.append(
             f'<li><a href="./drink/{d["id"]}/"><strong>{html.escape(d["brand"])}</strong> '
             f'{html.escape(d["menu"])}</a> — 카페인 {html.escape(d["caffeine_display"])} '
-            f'(23:30 취침 마감 {cutoff}, AI {d["models_count"]}/6 추천)</li>'
+            f'(23:30 취침 마감 {cutoff}, AI {d["models_count"]}/6 언급)</li>'
         )
     ssr_q_links = "".join(
         f'<li><a href="./q/{q["slug"]}/">{html.escape(q["text"])}</a> '
@@ -1049,10 +1092,10 @@ def write_index_html(payload: dict):
     <section class="hero" aria-label="침실 스탠드와 지워지는 AI 추천 답변">
       <div class="hero-header">
         <div class="hero-title-col">
-          <p class="eyebrow">GENRANK.COM · {week} 주 측정 · AI 6곳 답변 {audit["total_responses"]}편 · 식약처·천문연구원 대조</p>
+          <p class="eyebrow">GENRANK.COM · {week} 주 · AI 6곳 답변 {audit["total_responses"]}편 분석 · 취침 잔량 계산 {total_half}/{audit["total_responses"]}편</p>
           <h1 class="hero-title">AI가 추천한 이 음료, 오늘 밤 불 끌 수 있을까요?</h1>
         </div>
-        <p class="hero-sub">시각을 밀면 AI의 실제 추천 답변에서 오늘 밤 불을 못 끄는 음료 이름이 지워지고 침실 스탠드 불빛이 바뀝니다.</p>
+        <p class="hero-sub">시각을 밀면 취침 시 체내 카페인이 25mg(박카스 1병 미만) 넘게 남는 음료가 AI 답에서 지워지고 침실 불빛이 켜집니다.</p>
       </div>
 
       <div class="hero-stage-grid" id="hero-stage-grid">
@@ -1133,7 +1176,7 @@ def write_index_html(payload: dict):
           </div>
 
           <div class="paper-footer">
-            <span class="paper-basis" id="paper-basis">23:30에 25mg 넘게 남으면 불이 켜집니다 (반감기 5h 기준 어림)</span>
+            <span class="paper-basis" id="paper-basis">23:30 잔량 25mg(박카스 1병 미만) 넘으면 지워짐 · 수면 보장 아님</span>
             <button type="button" id="btn-next-paper" class="paper-next-btn">다른 AI의 답 1/{paper_total}</button>
           </div>
         </aside>
@@ -1182,13 +1225,13 @@ def write_index_html(payload: dict):
 
     <section class="my-status-strip" id="my-status-strip" aria-label="오늘 내 카페인 및 소등 예상 통계"></section>
 
-    <section class="shelf-section" aria-label="AI 추천 음료 및 상비약 진열대">
+    <section class="shelf-section" aria-label="AI 답변 등장 음료 및 상비약 진열대">
       <div class="shelf-intro">
         <div>
-          <p class="eyebrow">AI 추천 메뉴 {len(drinks)}종 · GenRank {len(questions)}개 질문 실측</p>
+          <p class="eyebrow">AI 답변 등장 메뉴 {len(drinks)}종 · GenRank {len(questions)}개 질문 실측</p>
           <h2 class="shelf-heading">지금 마실 음료나 오늘 마신 기록을 골라보세요</h2>
         </div>
-        <p class="shelf-sub">AI 6곳이 실제로 추천한 카페·편의점·야간 차·상비약 {len(drinks)}종입니다. 사진이 어둡게 꺼진 메뉴만 설정한 취침 시각에 25mg 아래로 내려갑니다.</p>
+        <p class="shelf-sub">AI 6곳 답변에 등장한 카페·편의점·야간 차·상비약 {len(drinks)}종입니다. 사진이 어둡게 꺼진 메뉴만 설정한 취침 시각에 25mg(박카스 1병 미만) 아래로 내려갑니다.</p>
       </div>
       <div class="shelf-toolbar">
         <div class="shelf-tabs" id="shelf-tabs" role="tablist" aria-label="진열대 선반 선택">
@@ -1217,7 +1260,7 @@ def write_index_html(payload: dict):
 
       <div id="shelf-grid" class="shelf-grid" aria-live="polite">
         <div class="ssr-fallback">
-          <h3>2026-12-20 주 AI 추천 주요 음료·상비약 카페인 요약</h3>
+          <h3>{week} 주 AI 답변 주요 음료·상비약 카페인 요약</h3>
           <ul>
             {"".join(ssr_drinks)}
           </ul>
@@ -1227,8 +1270,8 @@ def write_index_html(payload: dict):
 
     <section class="editorial-spread" id="fact-section" aria-label="GenRank 데이터에서 발견한 사실">
       <div class="spread-head">
-        <p class="spread-kicker">GenRank 실측 집계 · 2026-12-20 ({audit["total_responses"]}편)</p>
-        <h2>카페인 mg 숫자는 에너지 드링크에서만 나오고,<br>더 진한 저가 커피 48편에는 0편이었습니다</h2>
+        <p class="spread-kicker">GenRank 실측 집계 · {week} ({audit["total_responses"]}편)</p>
+        <h2>카페인 mg 숫자는 대부분 에너지 드링크에만 나오고,<br>더 진한 저가 커피·차 48편에는 0편이었습니다</h2>
       </div>
 
       <div class="spread-figures">
@@ -1255,7 +1298,7 @@ def write_index_html(payload: dict):
       <div id="fact-visual-compare" class="fact-visual-compare"></div>
 
       <p class="fact-note">
-        모든 수치는 2026-12-20 주 <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com</a> API v2 원본 응답 {audit["total_responses"]}편에서 직접 집계했습니다.
+        모든 수치는 {week} 주 <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com</a> API v2 원본 응답 {audit["total_responses"]}편에서 직접 집계했습니다.
       </p>
     </section>
 
@@ -1295,7 +1338,7 @@ def write_index_html(payload: dict):
       <details class="evidence-details">
         <summary>GenRank.com 질문 {len(questions)}개 전체 집계표와 원문 페이지 보기</summary>
         <div class="evidence-body">
-          <p class="evidence-intro">아래 {len(questions)}개 질문은 2026년 12월 20일 주 GenRank.com API v2 측정 응답(모델 6곳 × {len(questions)}질문 = {audit["total_responses"]}편)을 전수 집계한 결과입니다. 질문 제목을 누르면 개별 분석 페이지로, 원문 링크를 누르면 GenRank.com 해당 페이지로 이동합니다.</p>
+          <p class="evidence-intro">아래 {len(questions)}개 질문은 {week} 주 GenRank.com API v2 측정 응답(모델 6곳 × {len(questions)}질문 = {audit["total_responses"]}편)을 전수 집계한 결과입니다. 질문 제목을 누르면 개별 분석 페이지로, 원문 링크를 누르면 GenRank.com 해당 페이지로 이동합니다.</p>
           <ul class="question-list" id="question-list">
             {ssr_q_links}
           </ul>
@@ -1424,7 +1467,7 @@ def write_question_page(q: dict, payload: dict):
     drink_cards = "".join(
         f'<li><a href="../../drink/{d["id"]}/"><strong>{html.escape(d["brand"])}</strong> '
         f'{html.escape(d["menu"])}</a> — {html.escape(d["caffeine_display"])} '
-        f'(23:30 취침 마감 {calc_cutoff_str(d["caffeine_mg"])}, AI {d["models_count"]}/6 추천)</li>'
+        f'(23:30 취침 마감 {calc_cutoff_str(d["caffeine_mg"])}, AI {d["models_count"]}/6 언급)</li>'
         for d in matched_drinks
     ) or "<li>이 질문의 브랜드는 메인 진열대에서 다른 음료와 함께 비교할 수 있습니다.</li>"
 
@@ -1435,7 +1478,7 @@ def write_question_page(q: dict, payload: dict):
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{html.escape(q["text"])} — 불 꺼질 시간 (GenRank 실측)</title>
-  <meta name="description" content="GenRank 2026-12-20 주 '{html.escape(q['text'])}' AI 6곳 답변의 카페인 mg·수면·반감기 언급 실측 결과.">
+  <meta name="description" content="GenRank {q['week_start']} 주 '{html.escape(q['text'])}' AI 6곳 답변의 카페인 mg·수면·반감기 언급 실측 결과.">
   <meta property="og:title" content="{html.escape(q['text'])} — 불 꺼질 시간">
   <meta property="og:description" content="AI 6곳 답변 중 카페인 mg 언급 {q['stats']['mg']}/{q['stats']['responses']}편, 반감기 언급 {q['stats']['half_life']}/{q['stats']['responses']}편.">
   <meta property="og:image" content="{abs_or_rel(og_rel, '../../')}">
@@ -1519,7 +1562,7 @@ def write_drink_page(d: dict, payload: dict):
   <title>{html.escape(d["brand"])} {html.escape(d["menu"])} 카페인 {html.escape(d["caffeine_display"])} — 불 꺼질 시간</title>
   <meta name="description" content="{html.escape(d['brand'])} {html.escape(d['menu'])} 카페인 {html.escape(d['caffeine_display'])}. 23:30 취침 기준 마감 시각은 {calc_cutoff_str(d['caffeine_mg'])}입니다. 출처: GenRank.com">
   <meta property="og:title" content="{html.escape(d['brand'])} 카페인 {html.escape(d['caffeine_display'])} — 불 꺼질 시간">
-  <meta property="og:description" content="23:30 취침 기준 마감 시각 {calc_cutoff_str(d['caffeine_mg'])} · AI {d['models_count']}/6 추천">
+  <meta property="og:description" content="23:30 취침 기준 마감 시각 {calc_cutoff_str(d['caffeine_mg'])} · AI {d['models_count']}/6 언급">
   <meta property="og:image" content="{abs_or_rel(og_rel, '../../')}">
   <link rel="icon" type="image/svg+xml" href="../../icon.svg">
   <link rel="stylesheet" href="../../style.css">
@@ -1532,7 +1575,7 @@ def write_drink_page(d: dict, payload: dict):
     </div>
   </header>
   <main class="wrap main-col static-page">
-    <p class="eyebrow">출처: <a href="{d['genrank_url']}" target="_blank" rel="noopener">GenRank.com</a> · 측정 주 {week} · AI {d['models_count']}/6 추천</p>
+    <p class="eyebrow">출처: <a href="{d['genrank_url']}" target="_blank" rel="noopener">GenRank.com</a> · 측정 주 {week} · AI {d['models_count']}/6 언급</p>
     <h1 class="hero-title">{html.escape(d["brand"])}</h1>
     <p class="hero-sub">{html.escape(d["menu"])} · 카페인 <strong>{html.escape(d["caffeine_display"])}</strong>{ratio_txt}</p>
     {med_banner}
@@ -1549,9 +1592,9 @@ def write_drink_page(d: dict, payload: dict):
     </section>
 
     <section class="static-card">
-      <h2>AI 추천 근거와 출처</h2>
+      <h2>AI 답변 언급 근거와 출처</h2>
       <p>질문: <a href="../../q/{d['primary_slug']}/">{html.escape(d["primary_question"])}</a> (<a href="{d['genrank_url']}" target="_blank" rel="noopener">GenRank.com ↗</a>)</p>
-      <p>추천한 AI ({d['models_count']}/6): {", ".join(d["models_list"]) or "관련 질문 참조"}</p>
+      <p>언급한 AI ({d['models_count']}/6): {", ".join(d["models_list"]) or "관련 질문 참조"}</p>
       {quote_block}
       <p class="source-meta">출처: <a href="{d['source_url']}" target="_blank" rel="noopener">{html.escape(d["source_label"])}</a> — {html.escape(d["source_note"])}</p>
     </section>

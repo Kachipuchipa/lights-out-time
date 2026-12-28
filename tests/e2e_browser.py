@@ -121,6 +121,35 @@ def main():
             page.wait_for_timeout(250)
             assert page.locator(".paper-row").count() == 3, "둘째 종이(네이버 브리핑 3개) 전환 실패"
 
+            # Bug #4 regression: Paper 2 '핫식스 글로우(80mg)' -> Nightstand clock shows 80mg 핫식스 글로우, NOT 100mg 더킹!
+            page.locator("#btn-drink-night").click()
+            page.locator(".paper-row").first.click()
+            page.wait_for_timeout(200)
+            page.locator("#btn-nightstand-mode").click()
+            page.wait_for_selector("#nightstand-clock")
+            page.wait_for_timeout(200)
+            ns_txt = page.locator("#nightstand-clock").inner_text()
+            assert "핫식스 글로우" in ns_txt and "80mg" in ns_txt, f"Bug #4 실패(다른 음료 표시): {ns_txt}"
+            assert "더킹" not in ns_txt and "100mg" not in ns_txt, f"Bug #4 실패(100mg 더킹 노출): {ns_txt}"
+            page.locator("#ns-close").click()
+            page.wait_for_timeout(150)
+
+            # Bug #2 & #3 regression: Log Red Bull at real current time -> non-zero mg, AND AI sim + half-life 6.5h must NOT overwrite saved user tray!
+            page.goto(f"{base}/", wait_until="networkidle")
+            page.wait_for_selector("#btn-quick-log")
+            page.locator("#btn-quick-log").click()
+            page.wait_for_timeout(200)
+            strip_txt = page.locator("#my-status-strip").inner_text()
+            assert "현재 체내 잔량\n0mg" not in strip_txt and "0mg\n누적" not in strip_txt, f"Bug #2 실패(방금 기록했는데 0mg): {strip_txt}"
+            page.locator("#btn-ai-sim-toggle").click()
+            page.wait_for_timeout(200)
+            page.locator("#profile-summary").click()
+            page.locator('[data-hl="6.5"]').click()
+            page.wait_for_timeout(150)
+            saved_tray_len = page.evaluate("() => JSON.parse(localStorage.getItem('lightsout_caffeine_v2') || '{}').tray?.length || 0")
+            assert saved_tray_len == 1, f"Bug #3 실패(예시 중 반감기 변경이 사용자 기록을 덮어씀): saved={saved_tray_len}"
+            page.evaluate("() => localStorage.clear()")
+
             # Explicit afternoon URL (?at=960&bed=1410) -> Mega Coffee 83mg + Braun bedside clock step-by-step
             page.goto(f"{base}/?at=960&bed=1410", wait_until="networkidle")
             page.wait_for_selector(".drink-card")

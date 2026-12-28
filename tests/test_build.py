@@ -151,6 +151,24 @@ class TestCaffeineBuild(unittest.TestCase):
             txt = (SITE / fname).read_text(encoding="utf-8")
             self.assertIsNone(emoji_pat.search(txt), f"이모지 발견: {fname}")
 
+    def test_v13_5_audit_fixes_dynamic_week_and_product_links(self):
+        # 1. Dynamic week resolution (no hardcoded 2026-12-20 in rendered HTML templates)
+        build_src = (ROOT / "scripts" / "build.py").read_text(encoding="utf-8")
+        self.assertIn("def resolve_cache_dir", build_src)
+        self.assertNotIn("<h3>2026-12-20", build_src)
+        self.assertNotIn("2026년 12월 20일", build_src)
+
+        # 8. No broken/uncollected GenRank slug links in site/app.js
+        app_js = (SITE / "app.js").read_text(encoding="utf-8")
+        self.assertNotIn("convenience-store-zero-calorie-drinks-ko", app_js)
+
+        # 10. Distinct products must NOT be cross-linked (Vita500 != vita500-zero, Hot6 Glow != hot6-theking)
+        papers = self.data.get("fading_papers") or []
+        vita = [it for p in papers for it in p["items"] if "비타500" in it["name"]]
+        glow = [it for p in papers for it in p["items"] if "글로우" in it["name"]]
+        self.assertTrue(vita and all(it["drink_id"] is None and it["volume_ml"] is None for it in vita))
+        self.assertTrue(glow and all(it["drink_id"] is None for it in glow))
+
 
 if __name__ == "__main__":
     unittest.main()

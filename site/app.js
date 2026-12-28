@@ -57,7 +57,8 @@
 
   function getDefaultDrinkMin() {
     const now = new Date();
-    const m = Math.round((now.getHours() * 60 + now.getMinutes()) / 5) * 5;
+    // Always floor (never round up into the future, so logging right now never shows 0mg!)
+    const m = Math.floor((now.getHours() * 60 + now.getMinutes()) / 5) * 5;
     const axis = Calc.toNightAxis(m % 1440);
     return Math.max(360, Math.min(1560, axis));
   }
@@ -84,6 +85,9 @@
 
   function saveState() {
     try {
+      // Never overwrite user's real saved tray while viewing the temporary AI simulation!
+      const trayToSave = state.aiSimActive ? state.savedUserTray || [] : state.tray;
+      const drinkToSave = state.aiSimActive ? state.savedSelectedDrinkId || state.selectedDrinkId : state.selectedDrinkId;
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
@@ -91,8 +95,8 @@
           halfLife: state.halfLife,
           profile: state.profile,
           teenWeight: state.teenWeight,
-          selectedDrinkId: state.selectedDrinkId,
-          tray: state.tray,
+          selectedDrinkId: drinkToSave,
+          tray: trayToSave,
         })
       );
     } catch (_) {}
@@ -446,7 +450,7 @@
     if (mEl) mEl.textContent = `${paper.model_label}의 답 (${paper.week_start} 주)`;
     if (linkEl) linkEl.href = paper.genrank_url;
     if (basisEl) {
-      basisEl.textContent = `${bedStr} 취침 기준 · 25mg 넘으면 지워짐 (반감기 ${hl}h)`;
+      basisEl.textContent = `${bedStr} 잔량 25mg(박카스 1병 미만) 넘으면 지워짐 · 반감기 ${hl}h (수면 보장 아님)`;
     }
     const totalPapers = (state.data.fading_papers || []).length;
     if (nextBtn) {
@@ -1054,7 +1058,7 @@
           ${tagHtml}
           <div class="plaque-sub">
             <span>${mgSub}</span>
-            <span>AI ${d.models_count}/6</span>
+            <span>AI ${d.models_count}/6 언급</span>
           </div>
         </div>
       </button>`;
@@ -1193,6 +1197,10 @@
       is_medicine: !!drink.is_medicine,
     };
     item.loggedAtMs = Calc.itemEpochMs(item, now);
+    // If logged at 'current' 5-min slot slightly ahead of now, clamp to now so immediate remaining mg is exact
+    if (item.loggedAtMs > now.getTime() && item.loggedAtMs - now.getTime() <= 5 * 60000) {
+      item.loggedAtMs = now.getTime();
+    }
     state.tray.push(item);
     saveState();
   }
@@ -1253,8 +1261,8 @@
 
     const simNoteHtml = state.aiSimActive
       ? `<div class="ai-sim-banner">
-          <span><strong>예시 체험 중:</strong> 오전 10:30 커피만 마셨는데(23:30 잔량 24.7mg · 소등 가능), 저녁에 AI가 카페인 언급 없이 권한 펩시 제로 라임·보성홍차 제로·상비 감기약을 얹으면 23:30 잔량이 <strong>${st.bedRem}mg</strong>으로 뜁니다.</span>
-          <a href="https://www.genrank.com/ko-kr/q/convenience-store-zero-calorie-drinks-ko" target="_blank" rel="noopener">GenRank 원문 ↗</a>
+          <span><strong>예시 체험 중:</strong> 오전 10:30 커피만 마셨는데(23:30 잔량 24.7mg · 소등 가능), 저녁 시간대에 AI 답변에 등장한 펩시 제로 라임(mg 미언급)·보성홍차 제로(‘카페인 없이’ 오표기)·판콜에스(카페인 미언급)를 얹으면 23:30 잔량이 <strong>${st.bedRem}mg</strong>으로 뜁니다.</span>
+          <a href="https://www.genrank.com/ko-kr/q/food-softdrinks-best-zero-soda" target="_blank" rel="noopener">GenRank 원문 ↗</a>
         </div>`
       : "";
 
@@ -1710,7 +1718,7 @@
                 (d) => `<button type="button" class="swap-item" data-swap-id="${esc(d.id)}">
                   <div>
                     <div class="swap-name">${esc(d.brand)} · ${esc(d.menu)}</div>
-                    <div style="font-size:12px;color:#a8a39a">AI ${d.models_count}/6 추천 · 천연 무카페인 0mg</div>
+                    <div style="font-size:12px;color:#a8a39a">AI ${d.models_count}/6 언급 · 천연 무카페인 0mg</div>
                   </div>
                   <span class="swap-meta">0mg · 지연 0분 →</span>
                 </button>`
@@ -1838,7 +1846,7 @@
                   ({ d, ev: sev }) => `<button type="button" class="swap-item" data-swap-id="${esc(d.id)}">
                     <div>
                       <div class="swap-name">${esc(d.brand)} · ${esc(d.menu)}</div>
-                      <div style="font-size:12px;color:#a8a39a">AI ${d.models_count}/6 추천 · 원래 ${d.caffeine_mg}mg</div>
+                      <div style="font-size:12px;color:#a8a39a">AI ${d.models_count}/6 언급 · 원래 ${d.caffeine_mg}mg</div>
                     </div>
                     <span class="swap-meta">${d.caffeine_mg === 0 ? "0mg · 지연 0분 →" : `+${Math.round(sev.onlyRem)}mg →`}</span>
                   </button>`
@@ -1901,9 +1909,9 @@
       ${swapHtml}
 
       <div>
-        <p class="chart-title">GenRank.com AI 추천 근거 (질문: ${esc(drink.primary_question)})</p>
+        <p class="chart-title">GenRank.com AI 답변 언급 근거 (질문: ${esc(drink.primary_question)})</p>
         <p style="margin:0 0 8px;font-size:13px;color:#9ca6ba">
-          AI ${drink.models_count}/6 추천 (${esc(drink.models_list.join(", ") || "관련 질문 참조")}) ·
+          AI ${drink.models_count}/6 언급 (${esc(drink.models_list.join(", ") || "관련 질문 참조")}) ·
           <a href="${esc(drink.genrank_url)}" target="_blank" rel="noopener">GenRank.com 원문 ↗</a> ·
           <a href="./drink/${esc(drink.id)}/">이 품목 상세 페이지</a>
         </p>
@@ -2545,11 +2553,15 @@
       const items = state.tray.slice();
       return { items, label: `오늘 기록 ${items.length}건 · 실시간으로 줄어드는 중 (반감기 ${hl}h)` };
     }
-    const cur = getSelectedDrink();
+    const snap = getStageSnapshot();
+    const cur = snap ? snap.effectiveDrink : getActiveStageItem();
     if (cur && cur.caffeine_mg !== null && cur.caffeine_mg > 0) {
-      const item = { mg: cur.caffeine_mg, timeMin: state.drinkTimeMin };
+      const item = { mg: cur.caffeine_mg, timeMin: Calc.normClockMin(state.drinkTimeMin) };
       item.loggedAtMs = Calc.itemEpochMs(item, now);
-      return { items: [item], label: `선택 기준: ${Calc.formatTime24(state.drinkTimeMin)} ${cur.brand} (${cur.caffeine_mg}mg)` };
+      return {
+        items: [item],
+        label: `선택 기준: ${Calc.formatTime24(state.drinkTimeMin)} ${cur.brand} (${cur.caffeine_mg}mg · 반감기 ${hl}h)`,
+      };
     }
     const fallback = { mg: 236, timeMin: 15 * 60 };
     fallback.loggedAtMs = Calc.itemEpochMs(fallback, now);
@@ -2585,15 +2597,44 @@
     const mm = String(now.getMinutes()).padStart(2, "0");
     const ss = String(now.getSeconds()).padStart(2, "0");
 
-    // Compute exact floating-point remaining mg at this exact second
+    // Compute exact floating-point remaining mg at this exact second (NEVER count unconsumed future drinks as in-body!)
     const nowMs = now.getTime();
     let rem = 0;
+    const futureItems = [];
     for (const it of items) {
       const ep = Calc.itemEpochMs(it, now);
       const elapsedH = (nowMs - ep) / 3600000;
-      if (elapsedH >= 0) rem += Calc.remainingMg(it.mg, elapsedH, hl);
-      else rem += it.mg; // future planned drink preview
+      if (elapsedH >= -1 / 60) {
+        rem += Calc.remainingMg(it.mg, Math.max(0, elapsedH), hl);
+      } else {
+        futureItems.push({ it, ep });
+      }
     }
+
+    if (rem === 0 && futureItems.length > 0) {
+      const firstF = futureItems[0];
+      const fDate = new Date(firstF.ep);
+      const fTime = `${String(fDate.getHours()).padStart(2, "0")}:${String(fDate.getMinutes()).padStart(2, "0")}`;
+      const fDose = futureItems.reduce((a, b) => a + b.it.mg, 0);
+      const hrsToClear = fDose >= Calc.SAFE_MG ? hl * Math.log2(fDose / Calc.SAFE_MG) : 0;
+      const clearDate = new Date(firstF.ep + Math.ceil(hrsToClear * 60) * 60000);
+      const cH = String(clearDate.getHours()).padStart(2, "0");
+      const cM = String(clearDate.getMinutes()).padStart(2, "0");
+      const nextDayTag = clearDate.getDate() !== now.getDate() ? "내일 " : "";
+      const stLine =
+        hrsToClear > 0
+          ? `${fTime} 섭취 예정 (${fDose}mg) · 마시면 ${nextDayTag}${cH}:${cM}에 25mg 미만`
+          : `${fTime} 섭취 예정 (${fDose}mg) · 25mg 미만`;
+      paintNightstandFrame(
+        0,
+        `${hh}:${mm}:${ss}`,
+        stLine,
+        `${label} · 아직 섭취 전 시각입니다. ‘3초 소등 미리보기’로 확인해 보세요.`,
+        true
+      );
+      return;
+    }
+
     const isOff = rem < Calc.SAFE_MG;
     let stLine = "";
     if (isOff) {
@@ -3028,6 +3069,10 @@
     document.getElementById("btn-stage-detail")?.addEventListener("click", () => {
       stopTimePlayback();
       const s = getStageSnapshot();
+      if (s && s.drink && s.drink.isPaper && !s.drink.linkedDrink) {
+        openTrayDrawer();
+        return;
+      }
       const target = s && s.drink && s.drink.linkedDrink ? s.drink.linkedDrink : getSelectedDrink();
       if (target) openDrinkDrawer(target.id);
     });
