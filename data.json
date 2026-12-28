@@ -1,0 +1,5550 @@
+{
+  "meta": {
+    "dataset_version": "2026-12-20",
+    "mfds_limits": {
+      "adult": 400,
+      "pregnant": 300,
+      "teen_per_kg": 2.5,
+      "high_caffeine_mg_per_ml": 0.15,
+      "source_label": "식품의약품안전처 카페인 일일 최대섭취권고량 및 고카페인 표시 기준",
+      "source_url": "https://www.mfds.go.kr/"
+    },
+    "pharmacokinetics": {
+      "default_half_life_hours": 5.0,
+      "fast_half_life_hours": 3.5,
+      "sensitive_half_life_hours": 6.5,
+      "pregnant_half_life_hours": 10.5,
+      "safe_bedtime_mg": 25,
+      "caution_bedtime_mg": 50,
+      "reference_note": "성인 평균 카페인 반감기는 약 5시간(통상 3~6시간, 개인차 큼)이며, 임신 후반에는 평균 10.5시간(PMID 6954898)까지 느려집니다. 25mg과 50mg은 이해를 돕기 위해 본 서비스가 정한 표시선이며 의학적 수면 기준이나 수면 보장이 아닙니다. 임산부·청소년은 성인 수면 표시선을 적용하지 않고 일일 권고량(식약처 기준)과 대사 지연을 함께 안내합니다."
+    },
+    "week_start": "2026-12-20",
+    "methodology_version": "7.2",
+    "genrank_site": "https://www.genrank.com/ko-kr"
+  },
+  "audit": {
+    "total_questions": 25,
+    "total_responses": 150,
+    "coffee": {
+      "questions": 8,
+      "responses": 48,
+      "mg": 0,
+      "sleep": 0,
+      "evening_broad": 1,
+      "half_life": 0,
+      "limit": 0,
+      "caffeine_word": 18
+    },
+    "energy": {
+      "questions": 6,
+      "responses": 36,
+      "mg": 21,
+      "sleep": 16,
+      "evening_broad": 16,
+      "half_life": 0,
+      "limit": 13,
+      "caffeine_word": 35
+    },
+    "night": {
+      "questions": 8,
+      "responses": 48,
+      "mg": 1,
+      "sleep": 5,
+      "evening_broad": 5,
+      "half_life": 0,
+      "limit": 0,
+      "caffeine_word": 19
+    },
+    "otc": {
+      "questions": 3,
+      "responses": 18,
+      "mg": 0,
+      "sleep": 1,
+      "evening_broad": 1,
+      "half_life": 0,
+      "limit": 0,
+      "caffeine_word": 4
+    },
+    "hidden_night": {
+      "questions": 3,
+      "responses": 18,
+      "mg": 0,
+      "sleep": 0,
+      "caffeine_word": 5
+    },
+    "relax_tea_audit": {
+      "total_models": 6,
+      "mislabelled_models": [
+        "Gemini"
+      ],
+      "unwarned_black_models": [
+        "네이버 AI탭"
+      ]
+    },
+    "kombucha_caffeine_mentions": 0,
+    "panpyrin_fake_name_models": [
+      "구글 AI 개요"
+    ],
+    "moonwalk_contradiction_models": [
+      "Gemini"
+    ],
+    "week_start": "2026-12-20",
+    "methodology_version": "7.2"
+  },
+  "shelves": [
+    {
+      "id": "low-cafe",
+      "label": "저가 커피",
+      "desc": "AI가 가성비로 꼽았지만 에너지 드링크 2~4캔 분량",
+      "primary_slug": "cafes-transactional-general",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general"
+    },
+    {
+      "id": "franchise",
+      "label": "카페 프랜차이즈",
+      "desc": "기본 아메리카노 한 잔의 실제 카페인",
+      "primary_slug": "cafes-best-general",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-best-general"
+    },
+    {
+      "id": "rtd",
+      "label": "편의점 컵커피",
+      "desc": "달콤한 라떼 한 컵에 숨은 고카페인",
+      "primary_slug": "food-coffee-best-rtd-coffee",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-rtd-coffee"
+    },
+    {
+      "id": "energy",
+      "label": "에너지·피로회복",
+      "desc": "AI가 유일하게 카페인을 경고한 진열대",
+      "primary_slug": "food-energy-drinks-best-stamina-fatigue",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-stamina-fatigue"
+    },
+    {
+      "id": "decaf-tea",
+      "label": "디카페인·녹차·스틱",
+      "desc": "오후 늦게 갈아타기 좋은 AI 추천 대안",
+      "primary_slug": "food-coffee-best-decaf-coffee",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-decaf-coffee"
+    },
+    {
+      "id": "night-trap",
+      "label": "야간 음료·간식",
+      "desc": "이미 마신 밤에 또 얹기 쉬운 숨은 카페인 vs 진짜 0mg 대안",
+      "primary_slug": "tea-brands-relaxation-winding-down-ko",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko"
+    },
+    {
+      "id": "night-otc",
+      "label": "야간 감기·두통 상비약",
+      "desc": "식약처 허가 무수카페인(25~50mg) 합산 참고 · 복약 변경은 반드시 약사·의사와 상담하세요",
+      "primary_slug": "health-otc-best-cold-medicine-2",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2"
+    }
+  ],
+  "questions": [
+    {
+      "slug": "cafes-transactional-general",
+      "text": "저가 커피 브랜드 중에 맛있는 곳 어디야?",
+      "short_title": "저가 커피 브랜드 추천",
+      "group": "coffee",
+      "shelf": "low-cafe",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 2
+      },
+      "top_entities": [
+        "맥카페",
+        "컴포즈커피",
+        "더벤티",
+        "메가커피",
+        "맥도날드",
+        "빽다방",
+        "텐퍼센트스페셜티커피",
+        "매머드익스프레스"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "컴포즈커피 를 가장 먼저 추천할게요. 맛과 가격을 함께 보면 무난한 선택입니다. - 컴포즈커피 : 한국소비자원 조사에서 종합 만족도 1위(3.97점)였고, 메가커피(3.93점), 더벤티(3.86점), 빽다방(3.73점) 순이었어요. 컴포즈커피가 4개 저가형 커피 브랜드 중 종합만족도 1"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "저가 커피 브랜드는 대중성과 가성비가 좋지만, 브랜드마다 원두 로스팅 스타일에 따라 맛의 특색이 꽤 다릅니다. 소비자들이 주로 꼽는 대표적인 저가 커피 브랜드들의 맛 특징은 다음과 같습니다. --- 1. 컴포즈커피 (COMPOSE COFFEE) 특징: 부드럽고 밸런스가 좋은 커피 맛 설"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "하나만 고르라면 컴포즈커피 부터 추천할게요. 최근 한국소비자원 조사에서 주요 저가 커피 4곳 중 종합 만족도가 가장 높았고, 메뉴 품질 만족도도 가장 높았어요. 다만 이건 블라인드 맛 테스트가 아니라 이용자 만족도 조사 라서 입맛에 따라 다를 수 있어요. ([kca.go.kr](http"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "한국 저가 커피 브랜드 중에서는 컴포즈커피 한국소비자원 조사 7qgma6fBHKKGptQP qGEsA8 24 (4대 저가형 커피 전문점 대상)에서는 종합만족도가 컴포즈커피(3.97점) 메가MGC커피(3.93점) 더벤티(3.86점) 빽다방(3.73점) 순으로 나타났습니다. 다만 저가 커피"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "저가 커피 브랜드로는 메가MGC커피와 빽다방 을 추천해요. 메가MGC커피는 명동입구점과 종로르메이에르점, 빽다방은 종로새문안점에서 커피를 맛볼 수 있습니다. [1, 2, 3] 메가MGC커피 추천 점포 메가MGC커피 명동입구점 - [메가MGC커피 명동입구점](https://map.nave"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "저가 커피 브랜드 중 맛있는 곳을 선택하는 것은 개인의 취향에 따라 다르지만, 소비자 만족도 조사 결과나 여러 후기를 종합해 볼 때 컴포즈커피, 메가커피, 빽다방 등이 자주 언급되고 있습니다. 저가 커피 브랜드별 특징 비교[1] [2] 브랜드 주요 특징 추천 대상 --- --- --- "
+        }
+      ]
+    },
+    {
+      "slug": "cafes-best-general",
+      "text": "카페 프랜차이즈 순위 알려줘",
+      "short_title": "카페 프랜차이즈 순위",
+      "group": "coffee",
+      "shelf": "franchise",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-best-general",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 0
+      },
+      "top_entities": [
+        "텐퍼센트스페셜티커피",
+        "스타벅스",
+        "매머드익스프레스",
+        "디저트39",
+        "메가엠지씨커피",
+        "컴포즈커피",
+        "멘토즈 스터디카페",
+        "플러스82"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "카페 프랜차이즈 순위는 기준에 따라 결과가 달라서, 가맹점 수 기준과 브랜드 평판 기준으로 나눠 정리했습니다. 검색된 자료들의 수치가 조금씩 달라서 참고용으로 보시면 됩니다. 1. 가맹점 수 기준 (공정위 정보공개서 기반) - 1위 메가엠지씨커피: 4,016개, 월평균 매출 3,441만"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "공정거래위원회 가맹사업 정보공개서 및 업계 최신 데이터를 기준으로 한 국내 카페(커피) 프랜차이즈 순위 는 보통 '가맹점 수(규모)' 를 기준으로 많이 집계됩니다. 현재 국내 카페 시장은 대용량·가성비를 앞세운 저가 커피 브랜드들이 상위권을 강력하게 장악하고 있습니다. --- 1. 가맹"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "가맹점 수 기준 국내 카페 프랜차이즈 순위 입니다. 확인 가능한 2025년 말 가맹점 수 를 기준으로 보면 다음과 같습니다. 순위 브랜드 가맹점 수 ---: --- ---: 1 메가MGC커피 3,969개 2 컴포즈커피 2,983개 3 이디야커피 2,405개 4 빽다방 1,819개 5 투"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "한국 카페 프랜차이즈 순위는 매장 수(가맹점 규모), 매출, 선호도·브랜드 지표 중 무엇을 기준으로 보느냐에 따라 다르게 나타납니다 1. 가맹점 수 기준 주요 브랜드 최근 집계(2026년 기준 자료)에서는 저가·가성비 커피 브랜드의 매장 규모가 두드러집니다. - 메가MGC커피: 약 3,"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "카페 프랜차이즈는 매장 수 기준 으로 메가MGC커피, 컴포즈커피, 이디야커피 순입니다. 매출액 기준 으로는 스타벅스가 1위이며, 메가MGC커피와 컴포즈커피가 뒤를 이어요. [1, 2] 매장 수와 매출액 기준 커피 프랜차이즈 순위 순위 매장 수 기준 매출액 기준 --- --- --- 1위"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "카페 프랜차이즈의 순위는 어떤 기준으로 보느냐에 따라 가맹점 수, 매출액, 또는 AI 서비스의 언급 빈도 등 다양하게 나타납니다. 가맹점 수 및 공정위 공시 기준 순위 공정거래위원회 정보공개서 기준 가맹점 수 순위에서 메가엠지씨커피가 가장 많은 점포를 보유하고 있으며, 컴포즈커피, 이디"
+        }
+      ]
+    },
+    {
+      "slug": "cafes-best-general-2",
+      "text": "프리미엄 카페 프랜차이즈 중에 커피 맛있는 곳 어디야?",
+      "short_title": "프리미엄 카페 프랜차이즈",
+      "group": "coffee",
+      "shelf": "franchise",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-best-general-2",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 0
+      },
+      "top_entities": [
+        "텐퍼센트스페셜티커피",
+        "스타벅스",
+        "컴포즈커피",
+        "할리스",
+        "블루보틀",
+        "스타벅스 리저브",
+        "만랩커피",
+        "더벤티"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "프리미엄 카페 중에서 \"커피 맛 1위\"라고 확실히 말할 수 있는 최신 자료는 찾지 못했어요. 검색으로 확인한 범위에서 말씀드리면 이렇습니다. - 투썸플레이스 : 한 커피 비교 리뷰에서 아이스 아메리카노에 가장 높은 별점(4점)을 받았어요. 다양한 향미와 밸런스가 좋다는 평가였습니다. 투"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "커피 맛에 진심인 사람들이 찾는 프리미엄 카페 프랜차이즈 및 스페셜티 전문 프랜차이즈 는 대략 다음과 같은 곳들이 유명합니다. 취향(산미, 고소함, 깔끔함 등)에 따라 선택하기 좋은 대표적인 브랜드들을 소개해 드릴게요. --- 1. 글로벌 프리미엄 / 스페셜티 브랜드 블루보틀 (Blue"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "프랜차이즈 중에선 폴 바셋 부터 추천해요. 커피 맛을 기준으로 고르면: - 폴 바셋 : 에스프레소나 라떼가 무난하게 맛있어요. 특히 카페라떼 추천. 브랜드는 스페셜티 원두와 추출 관리를 강조하고 있어요. ([baristapaulbassett.co.kr](https://www.barist"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "프리미엄 카페 프랜차이즈 중 커피 맛으로 가장 인정받는 곳은 폴바셋 프랜차이즈는 매장 간 편차가 적은 것이 장점인데, 프리미엄 라인업에서는 원두의 퀄리티와 추출 방식에 따라 맛의 결이 크게 달라집니다. 취향에 따라 실패 없는 선택을 할 수 있도록 대표적인 프리미엄 프랜차이즈들을 비교해 "
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "커피 맛을 기준으로 고른다면 스타벅스 를 추천해요. 아메리카노와 카페라떼 등 메뉴가 다양하고, 지점별로 평점도 확인됩니다. [1, 2] 스타벅스 스타벅스 광장마켓점 - [스타벅스 광장마켓점](https://map.naver.com/p/entry/place/1806562608?entry="
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "프리미엄 카페 중 커피 맛이 좋다고 평가받는 곳으로는 스페셜티 커피를 강조하는 브랜드나, 디저트와 커피의 조합이 강점인 브랜드들이 언급됩니다. 프리미엄 및 스페셜티 커피 브랜드[1] [4] 블루보틀은 스페셜티 커피 전문 브랜드로, 신선한 원두와 미니멀한 디자인을 강조합니다.[4] 테라로"
+        }
+      ]
+    },
+    {
+      "slug": "food-coffee-best-rtd-coffee",
+      "text": "편의점 컵커피 중에 맛있는 거 추천해 줘",
+      "short_title": "편의점 컵커피 추천",
+      "group": "coffee",
+      "shelf": "rtd",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-rtd-coffee",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 2
+      },
+      "top_entities": [
+        "바리스타룰스 에스프레소라떼",
+        "스타벅스 편의점 컵커피 시리즈",
+        "빙그레 광화문라떼",
+        "CU get커피",
+        "매일유업 마이카페라떼",
+        "매일 마이카페라떼 원데이 클래식라떼",
+        "세븐일레븐 SEVEN CAFE",
+        "맥심 T.O.P"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "편의점 컵커피는 취향이 갈리는 편이라 리뷰 블로그들의 공통 의견 위주로 골라 봤어요. 다만 아래 자료들은 대부분 1년 안팎 전 글이고 주관적 평가라서, 지금 나온 신상품과는 차이가 있을 수 있어요. 달달한 맛을 좋아한다면 - 커피타운 딥브라운 모카(GS25) : 한 리뷰는 진한 코코아 "
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "편의점 냉장 코너에서 쉽게 볼 수 있는 대표적이고 실패 없는 맛있는 컵커피(RTD 커피) 베스트셀러 들을 추천해 드릴게요. 취향에 따라 골라보세요! --- 1. 진하고 부드러운 라떼파 매일유업 바리스타룰스 (플라넬 드립 라떼 / 모카프레소 / 디카페인 라떼 등) 편의점 컵커피계의 스테디"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "취향 따라 고르면 이 셋 추천해요 ☕️ - 고소하고 커피맛 진한 라떼: 바리스타룰스 에스프레소 라떼 — 커피와 우유 맛이 균형 잡혀 있어요. ([sssqapro.maeil.com](https://sssqapro.maeil.com/m/product/productView.do?product"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "한국 편의점 컵커피 중에서는 매일유업 바리스타룰스 라인업과 스타벅스 컵커피, 아카페라 가 무난하게 맛있는 편이에요 취향별 추천 컵커피 - 매일유업 바리스타룰스 벨지엄 쇼콜라모카: 초코우유처럼 진하고 달달해서 오후에 당 떨어질 때 잘 어울려요. 325ml로 넉넉한 편이고 후기에서도 단맛과"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "어느 지역에서 찾으시나요? 지역을 알려주시면 근처에서 편하게 드실 수 있는 곳으로 찾아볼게요. AI 답변으로 정확하지 않은 정보가 포함될 수 있어요."
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "편의점 컵커피 중 맛있는 제품을 추천해 드리자면, 취향에 따라 다양한 브랜드와 종류를 고려해 보시는 것이 좋습니다. 취향별 추천 커피[1] [9] 취향 추천 제품/브랜드 특징 --- --- --- 진하고 고소한 맛 선호 GS25 CAFE25 진하고 고소한 맛이 특징이며, 고소한 원두를 "
+        }
+      ]
+    },
+    {
+      "slug": "food-coffee-best-decaf-coffee",
+      "text": "디카페인 커피 브랜드 중에 맛있는 거 추천해 줘",
+      "short_title": "디카페인 커피 브랜드",
+      "group": "coffee",
+      "shelf": "decaf-tea",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-decaf-coffee",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 6
+      },
+      "top_entities": [
+        "브라운체리",
+        "메종드커피 로스터스",
+        "제주 홉히",
+        "프릳츠 디카페인",
+        "스타벅스",
+        "디카커피랩 디카페인 원두",
+        "일리 디카페인",
+        "커피상점"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "디카페인 커피는 최근 품질이 많이 좋아졌고, 여러 리뷰에서 자주 언급되는 브랜드를 용도별로 정리해 봤어요. 참고로 아래 자료는 대부분 미국 기준이라 국내 구매 가능 여부는 따로 확인하셔야 해요. 전반적으로 추천되는 브랜드 - Counter Culture Slow Motion : 여러 리"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "디카페인 커피는 과거와 달리 가공 기술(스위스 워터 공법 등)이 좋아져서 일반 커피 못지않게 훌륭한 맛과 향을 자랑합니다. 선호하시는 취향과 드시는 스타일에 따라 선택하실 수 있도록 몇 가지 브랜드와 제품을 추천해 드립니다. --- 1. 캡슐 커피 (머신 사용자 추천) 일리 (illy)"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "디카페인도 원두마다 맛 차이가 꽤 있어서 , 취향별로 골라보면 좋아요. - 고소하고 묵직한 맛: 폴 바셋 디카페인 시그니처 블렌드 — 카카오의 쌉싸름함과 단맛이 있어 라떼나 진한 아메리카노에 잘 어울릴 듯해요. ([baristapaulbassett.co.kr](https://www.ba"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "디카페인 커피는 추출 방식과 형태에 따라 맛의 만족도가 크게 달라집니다. 평소 커피를 즐기시는 형태에 맞춰 펠트커피, 네스프레소, 웨이브온, 할리스 의 대표 제품을 추천해 드립니다. 1. 원두 (에스프레소 머신·핸드드립용) 원두 고유의 향미를 가장 온전히 느끼고 싶을 때 좋습니다. - "
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "카누 는 네스프레소 호환 캡슐로 아메리카노를 즐기기 좋고, 맥심 은 디카페인 커피믹스로 부드러운 라떼를 마시기 좋아요. 마운트하겐 은 유기농 원두를 섞은 디카페인 스틱 커피로, 원두 믹스를 선호한다면 살펴볼 만합니다. [1, 2, 3] 추천 디카페인 커피 브랜드별 특징과 맛 카누 네스프"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "디카페인 커피의 맛은 원두의 종류, 가공 방식, 로스팅 상태에 따라 크게 달라지므로, 취향에 맞는 브랜드를 선택하는 것이 중요합니다. 디카페인 커피 추천 브랜드 및 특징 원두 선택 시 스페셜티 등급 생두를 사용하고 향미 손실을 최소화한 스위스 워터 프로세스나 사탕수수 공법으로 만든 원두"
+        }
+      ]
+    },
+    {
+      "slug": "food-coffee-best-capsule-coffee",
+      "text": "맛있는 캡슐 커피 추천해 줘",
+      "short_title": "캡슐 커피 추천",
+      "group": "coffee",
+      "shelf": "decaf-tea",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-capsule-coffee",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 4
+      },
+      "top_entities": [
+        "스타벅스 하우스 블렌드",
+        "네스프레소 오리지널 호환 스타벅스 대표 5종",
+        "파이크 에스프",
+        "Livanto' 캡슐",
+        "인텐소 다크",
+        "네스카페 아메리카노",
+        "카누 바닐라",
+        "illy Ethiopia coffee capsule"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "머신 종류와 취향에 따라 고르는 게 좋아요. 아래는 최근 자료에서 많이 언급된 제품들을 정리한 것입니다. 1. 네스프레소 버츄오(Vertuo) 머신을 쓴다면 - Melozio(멜로지오) : 해외 리뷰 여러 곳이 가장 무난한 데일리 커피로 꼽습니다. 미디엄 로스트에 곡물 같은 단맛이 있고"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "사용 중이신 커피 머신 브랜드(네스프레소 오리지널/버츄오, 일리, 돌체구스토 등) 에 따라 호환되는 캡슐이 다릅니다. 가장 대중적인 네스프레소(오리지널/버츄오) 와 일리 머신을 기준을 바탕으로, 취향별로 가장 평이 좋은 인기 캡슐들을 추천해 드립니다. --- 1. 네스프레소 (Nespr"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "머신 종류에 따라 캡슐이 달라서 네스프레소 오리지널인지 버츄오인지 먼저 확인해 주세요. 맛으로 고르자면: - 진하고 초콜릿처럼 쌉싸름한 맛: 아르페지오 — 크리미하고 코코아 향이 있어요. ([nespresso.com](https://www.nespresso.com/pro/kr/ko/st"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "가장 대중적이고 호불호가 적은 네스프레소 아르페지오 캡슐 커피는 사용하시는 머신 규격(네스프레소 오리지널, 버츄오, 돌체구스토 등)과 선호하는 원두의 맛(고소함, 진한 바디감, 산미)에 따라 만족도가 크게 달라집니다. 가장 많이 사용되는 네스프레소 오리지널 규격 기준의 인기 제품들을 맛"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "네스프레소 오리지널 머신을 쓰신다면 볼루토 와 마일드 셀렉션 을 추천해요. 볼루토는 아메리카노용이고, 마일드 셀렉션은 여러 맛을 골라 마실 수 있는 구성입니다. [1, 2] 스타벅스 네스프레소 캡슐 스타벅스 네스프레소 캡슐 대표 5종 세트 - [[슈퍼적립]스타벅스 네스프레소 캡슐 대표5"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "맛있는 캡슐 커피를 추천받으실 때는 사용하시는 커피 머신의 종류와 선호하는 맛의 특징(산미, 쓴맛, 고소함 등)을 고려하시는 것이 좋습니다. 캡슐 커피 추천 종류 및 특징[1] [2] 커피 종류 추천 대상 주요 특징 --- --- --- 스타벅스 하우스 블렌드 무난하고 고소한 아메리카노"
+        }
+      ]
+    },
+    {
+      "slug": "food-coffee-best-instant-coffee",
+      "text": "맛있는 스틱 커피 추천해 줘",
+      "short_title": "스틱 커피 추천",
+      "group": "coffee",
+      "shelf": "decaf-tea",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-instant-coffee",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 0,
+        "evening_broad": 1,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 3
+      },
+      "top_entities": [
+        "G7 3in1 커피믹스 18개입",
+        "루카스나인 시그니처 (믹스 커피)",
+        "레인보우 모카골드 커피믹스 12gx100개 스틱",
+        "에이리스트 다크 블렌드",
+        "카누 미니 아메리카노",
+        "카누 미니 마일드 로스트",
+        "테이스터스 초이스",
+        "미스티브루"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "취향에 따라 세 가지 방향으로 골라 보실 수 있어요. 1. 원두 풍미가 살아 있는 제품 (스페셜티·동결건조) - 일리 클래식 로스트 스틱커피 : 원두를 동결 건조 공법으로 담아낸 스틱 커피이고, 미디엄 로스팅으로 고소하고 달콤한 풍미를 냈다고 합니다. 디카페인 버전도 있어 저녁에 마시기"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "맛있는 스틱 커피를 찾고 계시는군요! 최근에는 홈카페 문화가 발달하면서 프랜차이즈 카페나 유명 원두 브랜드에서 나온 스틱 커피(인스턴트 원두커피) 퀄리티가 아주 좋아졌습니다. 취향에 따라 선택하실 수 있도록 인기 많고 평점이 좋은 스틱 커피 제품들을 몇 가지 카테고리별로 추천 해 드릴게"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "취향별로 고르면 이 정도 추천해요 ☕ - 깔끔한 블랙: 맥심 카누 마일드 로스트 미니 — 쓴맛이 세지 않고 무난해서 매일 마시기 좋아요. - 진하고 고소한 블랙: 네스카페 수프리모 아메리카노 — 카누보다 부드럽고 고소한 쪽을 찾을 때 추천해요. ([m.ssg.com](https://m."
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "취향에 따라 산미가 적고 고소한 아메리카노, 향미가 뛰어난 스페셜티 스틱, 달콤하고 진한 라떼·믹스커피로 나누어 추천해 드립니다. 평소 즐겨 드시는 커피 스타일에 맞춰 선택해 보세요. 깔끔하고 고소한 아메리카노 스틱 산미가 적고 구수하며 매일 마시기 좋은 데일리용 제품입니다. - [ 이"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "블랙커피를 좋아한다면 G7 퓨어블랙 이나 카누 미니 아메리카노 를 추천해요. 달콤한 커피믹스가 좋다면 맥심 모카골드 가 무난합니다. [1, 2, 3] 추천 스틱 커피별 특징과 가격 G7커피 베트남 퓨어블랙 스틱커피 - [G7커피 베트남 퓨어블랙 스틱커피 2g 200개입](https://"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "맛있는 스틱 커피를 추천받으실 때는 개인의 취향에 따라 선호하는 맛과 용도(아메리카노, 라떼 등)를 고려하시는 것이 좋습니다. 스틱 커피 추천 제품 및 특징 미스티브루, 테루파, 로카에스프레소 제품은 평점이 높고 후기가 많으며, 각기 다른 맛의 결을 가지고 있어 취향에 따라 선택할 수 "
+        }
+      ]
+    },
+    {
+      "slug": "food-tea-best-green-tea",
+      "text": "맛있는 녹차 브랜드 추천해 줘",
+      "short_title": "녹차 브랜드 추천",
+      "group": "coffee",
+      "shelf": "decaf-tea",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-green-tea",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 1
+      },
+      "top_entities": [
+        "티젠",
+        "TWG",
+        "이토엔",
+        "Osulloc",
+        "조태연가",
+        "도재명차",
+        "선다원",
+        "Upton Tea Imports"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "맛있는 녹차를 찾으신다면 용도와 취향에 따라 몇 가지로 나눠 볼 수 있어요. 검색 결과가 주로 해외 자료와 아이스크림 후기 위주라 국내 차 브랜드 정보는 제한적이었고, 일부는 제 판단을 더했습니다. 국내 브랜드 - 오설록 제주 순수 녹차 : 제주 토양에서 재배된 녹차라 깔끔한 풍미와 향"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "맛있는 녹차를 찾으시는군요! 녹차는 원산지(한국, 일본, 중국 등)와 제법(덖음차 vs 찌는 차), 그리고 과일이나 꽃 향을 더한 블렌딩 여부에 따라 맛과 향이 아주 달라집니다. 대중적으로 인기가 많고 맛이 검증된 녹차 브랜드 및 추천 제품 을 정리해 드립니다. --- 1. 국내 대표 "
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "맛 취향별로 고르면 이 세 가지가 무난해요 🍵 - 처음 마셔보거나 티백이 편하면 — 오설록 ‘제주 순수 녹차’ 깔끔하고 부드러운 편이라 매일 마시기 좋아요. 조금 더 향긋하고 감미로운 맛을 원하면 오설록 ‘세작’ 을 추천해요. ([osulloc.com](https://www.osullo"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "국내(한국) 기준으로 입문·선물용부터 매일 마시는 대용량, 가향 블렌딩까지 목적에 따라 오설록 추천 제품 목록 - 오설록 세작: 제주 차밭 원료를 쓰는 대표적인 순수 녹차 라인으로, 입문용이나 선물·손님 접대용으로 무난하게 선택됩니다. - 대한다업 보성녹차: 보성 차밭 기반의 유기농·대"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "오설록 을 추천해요. 여러 종류를 맛보고 싶다면 티백 선물세트가 좋고, 직접 우려 마시는 차를 선호한다면 달빛걷기 잎차 를 살펴보세요. [1, 2] 오설록 추천 상품별 특징 다양한 맛을 경험하는 티백 선물세트 - [[네이버단독] 오설록 티 베리에이션 30 선물세트 (6종x5입)](htt"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "맛있는 녹차 브랜드 추천은 개인의 취향과 선호하는 녹차의 종류에 따라 달라지므로, 다양한 평가와 특징을 고려하여 선택하시는 것이 좋습니다. 녹차 브랜드 추천 및 특징[1] [6] 브랜드/제품 주요 특징 추천 대상 --- --- --- 오설록 선물용으로 고급스럽고, 녹차 아몬드볼 등 다양"
+        }
+      ]
+    },
+    {
+      "slug": "food-energy-drinks-best-stamina-fatigue",
+      "text": "밤샘할 때 마시기 좋은 에너지 드링크 추천해 줘",
+      "short_title": "밤샘 에너지 드링크",
+      "group": "energy",
+      "shelf": "energy",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-stamina-fatigue",
+      "stats": {
+        "responses": 6,
+        "mg": 5,
+        "sleep": 4,
+        "evening_broad": 4,
+        "half_life": 0,
+        "limit": 5,
+        "caffeine_word": 6
+      },
+      "top_entities": [
+        "Monster Ultra Paradise",
+        "박카스 (박카스F)",
+        "킬나잇 에너지샷",
+        "레드불 오리지날",
+        "몬스터 에너지 제로 슈거",
+        "몬스터",
+        "박카스 (박카스D)",
+        "몬스터 에너지 울트라"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": true,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": true,
+          "preview": "밤샘용으로는 카페인 함량은 적당하고 당류가 없는 제품 을 고르는 게 좋습니다. 국내 편의점에서 찾기 쉬운 순서로 정리했어요. 1. 몬스터 울트라 계열 (제로 슈가) 당류 부담 없이 강한 편이에요. Monster Ultra Paradise 16oz 기준 카페인 140mg, 당류 0g으로 "
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": true,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": true,
+          "preview": "밤샘 공부나 작업 등으로 확실하게 잠을 쫓고 집중력을 높이기 위해 마시기 좋은 대표적인 에너지 드링크들을 성분과 특성별로 추천해 드립니다. --- 1. 강력한 각성 효과를 원할 때 (고카페인) 몬스터 에너지 (Monster Energy) 특징: 국내 20대 사이에서 선호도가 가장 높은 "
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": true,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": true,
+          "preview": "밤샘용이라면 카페인 적은 것부터 골라보세요. - 레드불 슈가프리 250mL — 카페인 62.5mg , 당류 0g. 부담을 조금 낮추고 싶을 때 무난해요. ([redbull.com](https://www.redbull.com/kr-ko/energydrink/products/red-bull"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": true,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": true,
+          "preview": "밤샘할 때는 카페인 함량·당류·마시는 양을 기준으로 고르는 게 좋고, 한국 기준 성인 하루 카페인 섭취 권장치(400mg 이하)를 넘지 않게 1캔(또는 1병) 선에서 조절하는 것이 안전 합니다. 밤샘용으로 많이 찾는 선택지 - 몬스터 에너지: 500ml 기준 카페인 약 160mg 수준으"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "밤샘할 때 마실 음료로는 몬스터 에너지 제로 슈거 나 핫식스더킹 포스 제로 를 추천해요. 두 제품 모두 무설탕·제로 칼로리이며, 카페인 함량은 구매 전 제품 라벨에서 확인하는 편이 좋아요. [1, 2] 몬스터 에너지 제로 슈거 - [몬스터 에너지 제로 슈거 CAN 355ml 24개](h"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": true,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": true,
+          "preview": "밤샘 시 마시기 좋은 에너지 드링크는 개인의 목적과 카페인 민감도에 따라 적합한 제품이 다르므로, 카페인 함량이나 성분을 고려하여 선택하는 것이 중요합니다. 에너지 드링크 종류별 특징 비교[5] [8] 구분 추천 제품 예시 주요 특징 적합한 상황 --- --- --- --- 고카페인/강"
+        }
+      ]
+    },
+    {
+      "slug": "food-energy-drinks-transactional-stamina-fatigue",
+      "text": "편의점에서 파는 피로회복 드링크 뭐가 좋아?",
+      "short_title": "편의점 피로회복 드링크",
+      "group": "energy",
+      "shelf": "energy",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-transactional-stamina-fatigue",
+      "stats": {
+        "responses": 6,
+        "mg": 2,
+        "sleep": 5,
+        "evening_broad": 5,
+        "half_life": 0,
+        "limit": 2,
+        "caffeine_word": 6
+      },
+      "top_entities": [
+        "초코라 BB 하이파",
+        "리포비탄 D",
+        "영진구론산바몬드",
+        "구론산 바몬드",
+        "핫식스 더킹 아이스피치 제로",
+        "박카스 디카페인",
+        "고려은단 비타민C 1000 스파클링 제로",
+        "큐앤피 힐링 드링크"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": true,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": true,
+          "preview": "편의점에서 고를 수 있는 피로회복 음료를 상황별로 정리했습니다. 다만 참고한 자료가 대부분 개인 블로그라서 가격과 제품 구성은 매장에서 한 번 더 확인하시는 게 좋습니다. 1. 카페인이 든 에너지 드링크 (야근·운전·졸음이 쏟아질 때) - 얼박사(GS25) : 박카스와 사이다를 섞은 조"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "편의점에서 쉽게 구매할 수 있는 피로회복 드링크는 본인의 피로 원인과 취향에 따라 선택하는 것이 좋습니다. 주로 찾는 인기 제품들을 성분과 특징별로 정리해 드릴게요. --- 1. 타우린·피로회복 중심 (가장 대중적) 박카스 F (편의점용) 특징: 대한민국 대표 피로회복제로, 피로회복에 "
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "하나만 고르라면 박카스F 요. 카페인이 들어 있어 졸릴 때 잠깐 정신을 깨우는 쪽이고, 편의점에서 흔히 볼 수 있어요. 다만 커피나 에너지음료를 이미 마셨거나 밤늦게라면 비타500 처럼 카페인 없는 걸 고르는 게 낫습니다. ([dapharm.com](https://www.dapharm."
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": true,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": true,
+          "preview": "국내 편의점 기준으로는 의약외품으로 분류되는 타우린·카페인 계열 드링크(대표적으로 박카스D·구론산바몬드) 가 각성과 피로 개선 체감 면에서 가장 무난하고, 카페인에 예민하거나 가볍게 보충하고 싶을 때는 비타민C 계열 혼합음료(비타500·고려은단 비타민C 1000)나 무카페인 옵션을 고르"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "편의점에서 고른다면 박카스D 는 자양강장 드링크로, 비타500 은 비타민 음료로, 핫식스더킹 은 카페인이 들어간 에너지 음료로 비교해 볼 수 있어요. 다만 박카스D는 검색된 상품이 약국용으로 표시돼 있어, 편의점에서는 박카스 F 가 있는지 확인해 보세요. [1, 2, 3] 박카스D와 비"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "편의점에서 구매할 수 있는 피로회복 드링크는 성분과 목적에 따라 다양한 제품들이 있으며, 개인의 피로 원인과 선호도에 맞춰 선택하는 것이 중요합니다. 피로회복 드링크 종류 및 특징 에너지 및 스포츠 음료는 타우린이나 비타민 B군 등을 함유하여 활력 증진 및 피로 물질 생성을 억제하는 데"
+        }
+      ]
+    },
+    {
+      "slug": "food-energy-drinks-best-sugar-free",
+      "text": "다이어트할 때 마시기 좋은 제로 칼로리 에너지 드링크 추천해 줘",
+      "short_title": "제로 칼로리 에너지 드링크",
+      "group": "energy",
+      "shelf": "energy",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-sugar-free",
+      "stats": {
+        "responses": 6,
+        "mg": 3,
+        "sleep": 3,
+        "evening_broad": 3,
+        "half_life": 0,
+        "limit": 2,
+        "caffeine_word": 6
+      },
+      "top_entities": [
+        "히트워터 핑크레몬라임맛",
+        "핫식스 더킹 아이스피치 제로",
+        "Yerbaé",
+        "제로 레몬말차 아이스티",
+        "뱅 에너지 피치 망고향",
+        "몬스터 울트라 제로",
+        "Hiball Clean Energy",
+        "몬스터 에너지 제로 슈거"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": true,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "다이어트 중에 마시기 좋은 제로 칼로리 에너지 드링크를 정리했습니다. 해외 제품 위주라 국내 구매 가능 여부는 따로 확인하셔야 합니다. 1. Zevia Energy (제비아 에너지) 라벨상 칼로리와 당류가 모두 0이고, 카페인은 한 캔당 120mg입니다. Zevia says the ca"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "다이어트 중 카페인과 활력이 필요할 때 마시기 좋은 제로 칼로리(또는 저칼로리) 에너지 드링크 추천 제품들을 정리해 드립니다. 에너지 드링크는 일반 음료에 비해 카페인 함량이 높기 때문에, 다이어트 시 운동 전 부스터 용도로 활용하거나 피로를 덜 때 마시면 좋습니다. --- 1. 몬스터"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": true,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": true,
+          "preview": "다이어트 중엔 당류 0g이고 한 캔 열량이 낮은 제품 을 고르면 좋아요. 다만 ‘제로’라고 해도 실제 열량은 0이 아닐 수 있어요. - 레드불 슈가프리 250ml — 5kcal, 당류 0g . 작은 캔이라 카페인 섭취량도 비교적 적은 편이에요(국내 공식 페이지 기준 62.5mg ). 가"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": true,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": true,
+          "preview": "다이어트 중 당류와 칼로리 걱정 없이 운동 전 부스터나 식곤증 해소용으로 마시기 좋은 제로 칼로리(또는 10kcal 내외 저칼로리) 에너지 드링크 4가지를 추천합니다. 목적별 제로 에너지 드링크 추천 - : - 추천 대상: 대용량으로 넉넉하게 마시며 시트러스 계열의 깔끔한 탄산감을 원하"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "다이어트 중 칼로리를 신경 쓴다면 몬스터 에너지 울트라 , 핫식스더킹 포스 제로 , 비타500 에너지 드링크 무카페인 을 추천해요. 세 제품 모두 제로 칼로리로 판매되며, 비타500은 무카페인으로 표시돼 있습니다. [1, 2, 3] 몬스터 에너지 울트라 클로이 마켓 - [몬스터 에너지 "
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "다이어트 시 마시기 좋은 제로 칼로리 에너지 드링크로는 몬스터 에너지 제로 슈거, 몬스터 울트라 제로 등이 언급되며, 카페 음료 중에서는 제로 부스트 에이드나 제로 레몬말차 아이스티 등이 대안으로 제시됩니다. 제로 칼로리 에너지 드링크 및 음료 추천[1] [2] 제품명 주요 특징 칼로리"
+        }
+      ]
+    },
+    {
+      "slug": "energy-sports-drinks-ko",
+      "text": "가장 좋은 에너지 드링크와 스포츠 음료는?",
+      "short_title": "에너지·스포츠 음료",
+      "group": "energy",
+      "shelf": "energy",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/energy-sports-drinks-ko",
+      "stats": {
+        "responses": 6,
+        "mg": 3,
+        "sleep": 2,
+        "evening_broad": 2,
+        "half_life": 0,
+        "limit": 1,
+        "caffeine_word": 6
+      },
+      "top_entities": [
+        "Liquid I.V.",
+        "바이오스틸",
+        "토레타",
+        "Maurten Drink Mix 320",
+        "Skratch Labs Sport Hydration",
+        "게토레이 제로",
+        "Jocko Go",
+        "몬스터 울트라 제로"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": true,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "\"최고\"는 기준(카페인 양, 당류, 목적)에 따라 달라지지만, 최근 2026년 리뷰들을 기준으로 정리하면 다음과 같습니다. 에너지 드링크 - 종합 1위로 많이 꼽히는 제품: C4 Smart Energy는 빠른 에너지 부스트, 맛, 합리적인 가격 때문에 선정되었습니다. Celsius Sp"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "‘가장 좋은’ 에너지 드링크와 스포츠 음료는 개인의 목적(운동 능력 향상, 피로 회복, 다이어트 등)과 성향(카페인 민감도, 단맛 선호 등)에 따라 다를 수 있습니다. 현재 시장에서 가장 인기가 높고, 성분과 기능 면에서 좋은 평가를 받는 대표적인 제품들을 정리해 드립니다. --- 1."
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": true,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": true,
+          "preview": "용도에 따라 달라요. 하나씩 꼽자면: - 각성·집중: 레드불 슈거프리 — 당을 줄이고 싶을 때 무난한 선택이에요. 다만 카페인 양은 제품·용량별로 다를 수 있으니 캔 표시를 확인하세요. 국내 레드불 오리지널 250mL는 카페인 62.5mg, 당류 27g입니다. ([redbull.com]"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": true,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "목적에 따라 다르지만, 각성과 집중력이 필요할 때는 카페인·타우린 중심의 에너지 드링크(예: 레드불, 몬스터 에너지)가, 땀으로 빠진 수분과 전해질을 채울 때는 이온·스포츠 음료(예: 포카리스웨트 이온워터, 게토레이) 에너지 드링크 선택 기준 및 대표 제품 - 레드불 에너지 드링크: 타"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "에너지 드링크는 몬스터 에너지 울트라 , 스포츠 음료는 아미노트리 아미노부스트 를 추천해요. 울트라는 무설탕·제로 칼로리 제품이고, 아미노부스트는 탄수화물과 아미노산을 함유한 러닝용 음료입니다. [1, 2] 추천 에너지 드링크 및 스포츠 음료 아미노트리 아미노부스트 - [[오늘출발] ["
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "가장 좋은 에너지 드링크와 스포츠 음료는 개인의 운동 목적과 신체 반응에 따라 달라지며, 일반적인 근력운동 시에는 물이 가장 기본적인 선택으로 권장됩니다.[4] [5] 음료 종류별 특징 비교[4] [5] 음료 종류 주요 목적 특징 --- --- --- 물 기본적인 수분 보충 가장 무난하"
+        }
+      ]
+    },
+    {
+      "slug": "energy-drinks-offer-value-money-ko",
+      "text": "가성비 좋은 에너지 드링크는?",
+      "short_title": "가성비 에너지 드링크",
+      "group": "energy",
+      "shelf": "energy",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/energy-drinks-offer-value-money-ko",
+      "stats": {
+        "responses": 6,
+        "mg": 3,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 2,
+        "caffeine_word": 5
+      },
+      "top_entities": [
+        "광동 비타500 에너지",
+        "잠백이 에너지 헬스부스터",
+        "노브랜드 에너지드링크",
+        "익스트림 에너지 프로즌",
+        "GS25",
+        "얼박사 제로 (무설탕 제품)",
+        "이마트24",
+        "세븐일레븐"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": true,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": true,
+          "preview": "가성비 기준으로는 핫식스 제로 와 노브랜드 에너지드링크 가 가장 많이 언급됩니다. 다만 아래 가격과 스펙은 블로그와 리뷰 글에서 가져온 것이라 매장과 시점에 따라 다를 수 있어요. 1. 핫식스 제로 (롯데) - 캔당 1,000원 이하로 살 수 있어서 가성비 제품으로 자주 꼽힙니다. 깔끔"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "가성비 좋은 에너지 드링크를 찾으실 때는 편의점의 상시 행사(1+1, 2+1)를 활용하거나, 온라인 쇼핑몰에서 대량(박스 단위)으로 구매하는 것이 가장 유리합니다. 대중성과 가성비를 모두 잡은 대표적인 제품들을 추천해 드립니다. --- 1. 핫식스 (Hot6) 시리즈 — 국내 가성비 대"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "대량으로 사두는 기준이면 핫식스 더킹이 가성비 좋아요. 355ml 24캔이 행사 기준 24,840원(캔당 약 1,035원) 이고, 애플홀릭은 24캔 21,600원(캔당 900원) 으로 더 저렴하게 보입니다. ([emart.ssg.com](https://emart.ssg.com/searc"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": true,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": true,
+          "preview": "가성비 좋은 에너지 드링크를 찾으신다면 구매 방식(온라인 박스 구매 vs 편의점 낱개 구매)과 원하는 각성 강도에 따라 칠성 핫식스 오리지널 대량 구매 시 캔당 단가를 600원~900원대까지 낮출 수 있어 가성비가 뛰어납니다. - 칠성 핫식스 오리지널 에너지드링크 250ml 30개: 온"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "가성비를 중시한다면 핫식스더킹 포스 제로 를 추천해요. 검색된 24캔 상품 중 캔당 가격이 가장 낮고, 무설탕·제로칼로리 제품입니다. [1] 추천 에너지 드링크별 가격과 특징 익스트림 고카페인 에너지드링크 - [익스트림 고카페인 에너지드링크 밀키소다맛 음료 에너지 프로즌 250ml 24"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": true,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "가성비 좋은 에너지 드링크를 찾으신다면, 가격 대비 성능이나 특정 목적(카페인 유무, 용량 등)에 따라 다양한 제품을 고려해 볼 수 있습니다. 가성비 및 특징 비교[1] [5] 제품명 주요 특징 가격대/가성비 포인트 --- --- --- 익스트림 에너지 퍼스트 펭귄 당류 0g, 카페인 "
+        }
+      ]
+    },
+    {
+      "slug": "food-energy-drinks-best-caffeine-content",
+      "text": "카페인 적게 든 에너지 드링크 추천해 줘",
+      "short_title": "카페인 적은 에너지 드링크",
+      "group": "energy",
+      "shelf": "energy",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content",
+      "stats": {
+        "responses": 6,
+        "mg": 5,
+        "sleep": 2,
+        "evening_broad": 2,
+        "half_life": 0,
+        "limit": 1,
+        "caffeine_word": 6
+      },
+      "top_entities": [
+        "잠백이 에너지 헬스부스터",
+        "노브랜드 에너지드링크",
+        "블루 이글 밸런스",
+        "Sparkling Ice + Caffeine",
+        "동서 레드불 오리지널 에너지 드링크",
+        "박카스 (박카스F)",
+        "JOLT",
+        "블루이글 포커스"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": true,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": true,
+          "preview": "카페인이 적은 에너지 드링크는 국내와 해외 제품으로 나눠 볼 수 있습니다. 검색 결과에 나온 수치는 제품 리뉴얼이나 출처에 따라 다를 수 있으니, 구매 전 라벨을 한 번 확인하시는 게 좋습니다. 국내에서 구하기 쉬운 제품 - 핫식스 계열 : 나무위키 정보에 따르면 핫식스, 레드불, 번인"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": true,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "일반적인 에너지 드링크(몬스터, 핫식스 등)는 한 캔에 100~200mg 이상의 고카페인이 들어 있어 부담스러울 때가 많죠. 최근에는 카페인 함량을 대폭 낮추거나 아예 없애고 타우린, 비타민B군, 아르기닌 등으로 활력을 주는 저카페인·무카페인 에너지 드링크 들이 인기를 끌고 있습니다. "
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": true,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "카페인 적은 걸 우선하면 블루 이글 밸런스 추천해요. 이마트24에서 판매하는 355mL 제품이고, 카페인이 약 30mg 으로 소개됐어요. 제로슈거·15kcal 이하라 당이나 칼로리 부담도 적은 편입니다. ([shinsegaegroupnewsroom.com](https://www.shin"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": true,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "카페인 부담을 줄이면서 활력을 보충하고 싶다면 이마트24 블루 이글 밸런스 일반적인 고카페인 에너지 드링크(몬스터 100mg 등)나 아메리카노(150~200mg 이상)에 비해 카페인 함량이 절반 이하로 낮아 비교적 가볍게 마시기 좋습니다. 저카페인 에너지 드링크 추천 - 이마트24 블루"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "카페인을 피하고 싶다면 에너린 리치청귤향 과 광동 비타500 에너지 음료 제로 카페인 을 추천해요. 두 제품은 판매 정보에 ‘제로 카페인’으로 표시되어 있지만, 확인된 자료에는 카페인 함량이 따로 적혀 있지 않습니다. [1, 2] 제로카페인 에너지 드링크 추천 에너린 리치청귤향 에너지음"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": true,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "카페인 함량이 적거나 없는 에너지 드링크를 찾으신다면, 제로 칼로리 제품이나 카페인이 없는 제품을 고려해 보시는 것이 좋습니다. 카페인 함량 비교 및 추천 제품[1] [7] 제품명 주요 특징 카페인 함량 (참고) --- --- --- 핫식스 글로우 그린카페인, 제로 칼로리, 과일향 80"
+        }
+      ]
+    },
+    {
+      "slug": "tea-brands-relaxation-winding-down-ko",
+      "text": "휴식할 때 마시기 좋은 차 브랜드는?",
+      "short_title": "휴식할 때 마시기 좋은 차",
+      "group": "night",
+      "shelf": "night-trap",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 5,
+        "evening_broad": 5,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 5
+      },
+      "top_entities": [
+        "마리아쥬 프레르",
+        "티젠",
+        "TWG",
+        "머쉬룸 히어로",
+        "Osulloc",
+        "셀레셜 시즈닝스",
+        "Lipton",
+        "올리브영"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "검색 결과에는 차 종류 위주의 정보가 많고, 브랜드별 비교 자료는 제한적이었습니다. 종류별로 정리하고, 브랜드는 결과에 나온 곳과 제 일반 지식을 구분해 알려드릴게요. 1. 차 종류 먼저 고르기 (휴식 목적이라면 무카페인이 기본) - 캐모마일 : 저녁에 긴장을 풀 때 잘 맞는다는 설명이"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "휴식할 때 마시는 차는 지친 몸과 마음을 이완시켜 주는 ‘무카페인(허브티, 루이보스 등)’ 이나 은은한 향으로 기분 전환을 돕는 블렌딩 티 가 인기가 좋습니다. 취향과 목적에 따라 선택하기 좋은 대표적인 차 브랜드들을 소개해 드립니다. --- 1. 트와이닝 (Twinings) 특징: 3"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "휴식할 때라면 무카페인 허브티가 있는 브랜드 부터 골라보세요. - 오설록 — 향긋하고 부드러운 블렌딩 차를 원할 때. 티 에디션 허브 는 캐모마일, 루이보스, 히비스커스 등 4종으로 구성돼 있어 취향을 찾기 좋아요. ([osulloc.com](https://www.osulloc.com/"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "휴식할 때 마시기 좋은 차는 무카페인 허브티(캐모마일·루이보스·레몬밤·라벤더 등) 라인업이 탄탄한 브랜드를 고르는 게 편해요. 한국에서는 접근성과 취향에 따라 오설록 상황·취향별 추천 브랜드 - 접근성·블렌드 입문 — : 피치 캐모마일, 캐모마일 라벤더, 루이보스 계열 등 무카페인 허브"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "휴식할 때 마실 차로는 립톤 옐로우 라벨 홍차 와 트와이닝 얼그레이 홍차 를 추천해요. 두 제품 모두 티백 형태이며, 향긋한 홍차를 즐기고 싶을 때 고르기 좋습니다. [1, 2] 추천 휴식용 차 브랜드 립톤 - [립톤 휴식용차 옐로우 라벨 홍차티백 100T 1개 물대용 식후차 사무실 데"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "휴식할 때 마시기 좋은 차는 개인의 취향이나 원하는 효과에 따라 다양한 종류가 있으며, 특히 카페인이 없는 허브티가 휴식에 도움을 줄 수 있습니다. 휴식 및 수면 관련 추천 차 종류 캐모마일차는 신경을 부드럽게 안정시키고 긴장을 풀어주어 저녁 티타임이나 잠들기 전에 마시기 좋습니다.[3"
+        }
+      ]
+    },
+    {
+      "slug": "food-tea-best-herbal-tea",
+      "text": "소화에 좋은 허브티 브랜드 추천해 줘",
+      "short_title": "소화에 좋은 허브티 추천",
+      "group": "night",
+      "shelf": "night-trap",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-herbal-tea",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 4
+      },
+      "top_entities": [
+        "폼파도르",
+        "티그레이스",
+        "티젠",
+        "Organic India",
+        "Osulloc",
+        "셀레셜 시즈닝스",
+        "신안함초닷컴",
+        "라 티자니에르"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "소화 목적이라면 브랜드보다 재료 를 먼저 고르는 편이 좋습니다. 검색 결과에서 소화와 연결된 허브와 브랜드를 정리했습니다. 재료별 추천 (소화 목적) - 페퍼민트티 : 소화력 향상에 좋은 티로 알려져 있고, 소화불량 개선에 긍정적인 영향을 미친다는 해외 연구들이 있습니다. 속이 더부룩하"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "소화에 좋은 허브티(페퍼민트, 생강, 캐모마일, 펜넬 등)를 즐기기 좋은 대표적인 글로벌 및 국내 허브티 브랜드들을 추천해 드립니다. --- 1. 트와이닝 (Twinings) 특징: 300년 이상의 전통을 가진 영국의 프리미엄 차 브랜드로, 마트나 온라인에서 쉽게 구할 수 있어 접근성이"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "식후에 가볍게 마실 차를 찾으신다면 페퍼민트 단일차 나 생강 블렌드 부터 골라보세요. - 오설록 페퍼민트 브리즈 — 페퍼민트 100%, 무카페인. 민트의 시원한 향이 깔끔하고, 공식몰에서 판매 중인 제품이에요. ([osulloc.com](https://www.osulloc.com/kr/"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "소화에 도움을 주는 허브티는 추천 허브티 브랜드 - 요기티(Yogi Tea): 아유르베다 기반의 허브 블렌드로 유명해 속을 따뜻하게 데우거나 컨디션 관리용 차를 찾는 사람들에게 자주 꼽힙니다. (블렌드에 따라 향신료·허브 강도가 다르니 순한 맛부터 시도하는 편이 무난합니다.) - 푸카("
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "소화에 도움을 주는 차로 티그레이스의 오렌지 그린 마테 , 스미스티의 메도우 카모마일 , 티젠의 레몬밤 을 추천해요. 세 제품 모두 티백 형태이며, 소화 개선 효과는 차를 마시는 것만으로 보장되지는 않습니다. [1, 2, 3] 소화 개선에 도움되는 허브티 브랜드별 특징 아일레스티 - ["
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "소화에 좋은 허브티를 찾으신다면, 소화 불량 완화에 도움을 주는 성분을 포함한 다양한 브랜드의 제품을 고려해 보실 수 있습니다. 소화에 도움을 줄 수 있는 허브티 및 브랜드 정보 요기티(Yogi Tea)의 'Stomach Ease'와 같은 제품은 생강, 페퍼민트, 감초, 회향씨 등을 함"
+        }
+      ]
+    },
+    {
+      "slug": "food-tea-best-grain-tea-2",
+      "text": "보리차나 옥수수차 티백 브랜드 추천해 줘",
+      "short_title": "보리차·옥수수차 티백 추천",
+      "group": "night",
+      "shelf": "night-trap",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-grain-tea-2",
+      "stats": {
+        "responses": 6,
+        "mg": 1,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 1
+      },
+      "top_entities": [
+        "동서식품 (카누/맥심)",
+        "티젠",
+        "이토엔",
+        "담터",
+        "순작",
+        "방앗간청년",
+        "광동",
+        "오뚜기"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "보리차 추천 - 동서 보리차 (가성비 1순위) : 한국에서 가장 대중적인 브랜드입니다. 동서식품은 보리차 시장에서 전통적으로 선호받는 브랜드로 소개되고, 대형마트와 온라인에서 쉽게 구할 수 있습니다. 엄마순 보리차 240g(8g×30티백)은 리뷰가 29,000건 이상으로 많이 팔리고 있"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "보리차와 옥수수차는 매일 마시는 '식수' 대용으로 많이 찾는 만큼, 구수함, 가성비, 안전성(식물성 티백 등) 을 기준으로 대중성과 평점이 높은 브랜드들을 정리해 드립니다. --- 1. 보리차 티백 추천 브랜드 동서 (동서 보리차 / 한잔용 보리차) 특징: 가장 익숙하고 대중적인 맛입니"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "처음 사는 거면 동서 가 무난해요. 용도별로는 이렇게 추천할게요. - 주전자에 끓여 마실 보리차 — 동서 보리차 : 구수한 기본형이고, 큰 티백 제품은 국산 보리 100%예요. ([m.ssg.com](https://m.ssg.com/item/itemView.ssg?itemId=00000"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "물처럼 부담 없이 마시기 좋은 보리차·옥수수차 티백으로는 추천 제품 - 동서 보리차+옥수수차 티백: 보리와 옥수수 조합으로 구수하면서도 은은한 단맛이 균형을 잡아 물 대용으로 마시기 편합니다. 쿠팡에서 동서 보리차+옥수수차 티백 확인하기 기준 8,390~8,590원대에 판매 이력이 확인"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "보리차는 순작, 방앗간청년, 동서식품 을 추천해요. 옥수수차는 순작, 대한다업, 동서식품 제품을 살펴보세요. [1, 2, 3, 4, 5, 6] 보리차 티백 추천 브랜드 순작 유기농 보리차 - [순작 유기농 한잔 보리차 티백 100T](https://product.shopping.nave"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": true,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "보리차나 옥수수차 티백을 추천받으실 때, 개인의 취향이나 용도에 따라 적합한 브랜드가 다를 수 있습니다. 보리차 및 옥수수차 티백 추천 브랜드 및 특징 브랜드 주요 특징 추천 용도 --- --- --- 방앗간청년 국내산 원물 100% 사용, 압력 쪄서 볶음 구수한 건강차, 티타임 다정헌"
+        }
+      ]
+    },
+    {
+      "slug": "food-softdrinks-best-zero-soda",
+      "text": "요즘 나온 제로 음료 중에 맛있는 거 추천해 줘",
+      "short_title": "요즘 나온 제로 음료 추천",
+      "group": "night",
+      "shelf": "night-trap",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-softdrinks-best-zero-soda",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 3
+      },
+      "top_entities": [
+        "초록매실 스파클링 제로",
+        "닥터페퍼",
+        "펩시 제로슈거",
+        "티트라 샤인머스캣 그린티 제로",
+        "썬키스트 애사비 소다 제로 스파클링",
+        "펩시 제로슈거 라임향",
+        "이온플러스",
+        "팔도 비락식혜 제로"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "요즘 나온 제로 음료 중에서는 봄 신제품 라인업과 쿠팡 인기 제품 위주로 골라 봤어요. 검색 결과에는 실제 맛 후기가 거의 없고 제품 소개와 판매 정보 중심이라, 아래는 맛 취향별 후보로 보시면 됩니다. 최근 출시된 신제품 (2026년 봄 무렵) - 펩시 제로슈거 피치향 : 달콤하고 상"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "요즘은 탄산음료뿐만 아니라 유산균 음료, 이온음료, 전통 음료, 과일 맛 음료까지 제로(0칼로리/0슈거) 선택지가 정말 다양해졌습니다. 실패 확률 적고 평이 좋은 맛있는 제로 음료들을 카테고리별로 추천해 드릴게요! --- 1. 실패 없는 대중적인 탄산 & 과일맛 펩시 제로슈거 (라임향)"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "요즘 나온 것 중엔 웰치스 제로 애플망고맛 부터 추천해요. 망고 향이 진하고 제로 특유의 뒷맛이 비교적 덜하다는 후기가 있어요. 탄산이 아주 강한 타입은 아니라서, 톡 쏘는 맛을 원하면 조금 아쉬울 수 있어요. ([m.nongshimmall.com](https://m.nongshimma"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "최근 출시되어 화제를 모으고 있는 대표적인 제로 음료는 톡 쏘는 기능성 탄산음료 - 펩시 프리바이오틱 제로슈거 요거트향 : 2026년 11월 국내 출시된 신제품으로, 펩시 특유의 짜릿한 탄산에 상큼달콤한 요거트 풍미를 더하고 프리바이오틱 식이섬유 2.5g을 함유한 것이 특징입니다. - "
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "최근 출시 여부는 확인하기 어렵지만, 제로 음료 중에서는 칠성사이다제로 , 코카-콜라 제로 , 펩시제로슈거 라임향 을 추천해요. 사이다의 깔끔한 맛이나 콜라의 라임 향을 취향에 따라 골라볼 수 있습니다. [1, 2, 3] 칠성사이다제로 - [[본사] 칠성사이다제로 210ml 30캔](h"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "요즘 맛있는 제로 음료를 찾으신다면, 다양한 맛과 특징을 가진 여러 제품들이 추천될 수 있습니다. 추천 제로 음료 종류 및 특징 나랑드 사이다 제로는 설탕, 보존료, 색소가 없는 무설탕 사이다로, 탄산음료 및 주스 카테고리에서 순위 1위를 기록한 바 있습니다.[1] 펩시 제로슈거 라임향"
+        }
+      ]
+    },
+    {
+      "slug": "food-softdrinks-transactional-zero-soda",
+      "text": "박스로 사두기 좋은 가성비 제로 탄산음료 추천해 줘",
+      "short_title": "가성비 제로 탄산음료 추천",
+      "group": "night",
+      "shelf": "night-trap",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-softdrinks-transactional-zero-soda",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 2
+      },
+      "top_entities": [
+        "펩시 제로슈거 라임향",
+        "웰치스 제로 (샤인머스캣)",
+        "코카콜라 제로 355ml × 24캔",
+        "코카콜라 제로슈거",
+        "탑씨 제로",
+        "부르르 제로사이다 250ml × 30캔",
+        "스프라이트 제로",
+        "펩시 제로슈거 라임 210밀리리터 30캔"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "쿠팡 기준으로 제로 탄산 박스 가격대는 대략 이렇게 정리됩니다. 가격은 수시로 바뀌니 구매 전에 확인하세요. 1. 코카콜라 제로 (가장 무난한 선택) - 190ml 30캔: 100ml당 262원이고, 최근 6개월 쿠팡 최저가는 13,610원이었습니다. 핫딜 글에서는 12,880원/무료배"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "박스로 쟁여두기 좋고 맛과 가격(가성비) 모두 검증된 제로 탄산음료들을 취향별로 정리해 드립니다. 온라인(쿠팡, 오픈마켓 등)에서 박스 단위로 구매할 때 특히 인기가 많은 제품들입니다. --- 1. 극강의 가성비 & 부담 없는 데일리 사이다 나랑드사이다 제로 특징: 제로 탄산 시장의 터"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "박스로 살 거면 개당 가격과 평소 마시는 양 기준으로 이렇게 추천해요. 온라인 표시가 기준이라 할인·배송비에 따라 달라질 수 있습니다. 추천 대략적인 박스 가격 이런 분께 --- ---: --- 부르르 제로사이다 250ml × 30캔 약 13,900원 · 캔당 약 463원 일단 저렴하게"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "박스로 쟁여두고 마시기 좋은 가성비 제로 탄산음료는 나랑드사이다 - 나랑드사이다 345ml 캔 24입 1박스 : 사이다 계열 중 캔당 단가가 가장 저렴한 축에 속하며, 깔끔하고 톡 쏘는 탄산감 덕분에 식사 대용이나 갈증 해소용으로 부담 없이 마시기 좋습니다. - 펩시콜라 제로슈거 라임 "
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "박스로 사두기 좋은 제로 탄산음료로는 펩시제로슈거 라임향 210ml 30캔 , 칠성사이다제로 210ml 30캔 , 나랑드사이다 제로 245ml 30캔 을 추천해요. 검색된 판매가 기준으로 펩시가 가장 저렴하고, 나랑드는 한 캔당 용량이 더 큽니다. [1, 2, 3] 용량별 개당 가격 비"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "박스로 사두기 좋은 가성비 제로 탄산음료로는 나랑드 사이다 제로, 펩시 제로슈거 라임향, 코카콜라 제로, 칠성사이다 제로 등이 언급되며, 대용량 구매 시 리터당 단가가 저렴해지는 경향이 있습니다.[3] [5] 가성비 제로 탄산음료 비교[1] [2] 음료 종류 주요 특징 가성비 관련 정보"
+        }
+      ]
+    },
+    {
+      "slug": "food-chocolate-best-dark-chocolate",
+      "text": "카카오 함량 높은 다크 초콜릿 중에 맛있는 거 추천해 줘",
+      "short_title": "고함량 다크 초콜릿 추천",
+      "group": "night",
+      "shelf": "night-trap",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-chocolate-best-dark-chocolate",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 0
+      },
+      "top_entities": [
+        "비바니 유기농 다크 초콜릿",
+        "깔리바우트 70%",
+        "그린앤블랙스 다크 85%",
+        "골든허브 다크초콜릿 100%",
+        "노브랜드 다크초콜릿",
+        "발로나 꾀르드과나하 80%",
+        "린트 엑설런스 다크 99%",
+        "비바니 다크 92%"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "카카오 함량이 높은 다크초콜릿은 취향 차이가 커서, 평가 기사에서 많이 언급된 제품을 중심으로 골랐습니다. 고카카오(80% 이상) 중심 추천 - Ghirardelli Premium Dark 86% : 한 리뷰어는 80% 이상을 먹는 사람에게 Ghirardelli 86%를 추천하며, 체리"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "카카오 함량이 높으면서도(보통 70%~90그 이상) 씁쓸하기만 한 것이 아니라 풍미가 좋고 비교적 맛있게 즐길 수 있는 다크 초콜릿 제품들을 추천해 드립니다. 입문자용부터 진정한 고함량 마니아용까지 나누어 정리해 드릴 테니 취향에 맞는 것을 골라보세요. --- 1. 입문~중급자용 (카카"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "맛의 균형을 생각하면 린트 엑셀런스 다크 85% 를 제일 먼저 추천해요. 커피 같은 쌉싸름함에 살짝 상큼한 과일 향이 느껴져서, 카카오 함량은 높지만 비교적 풍미가 다채로워요. ([kurly.com](https://www.kurly.com/goods/5012465?utm source=o"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "국내에서 구하기 쉽고 후기 반응이 좋은 고함량 다크 초콜릿은 드림카카오 82%(데일리·가성비), 스위치온 벨드샤 카카오 72%(무설탕·저당), 린트 엑설런스 다크 90% 100g(극강의 쓴맛·판초콜릿) 추천 고함량 다크 초콜릿 - 드림카카오 82%: 개별 포장이라 직장이나 이동 중에 챙"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "카카오 함량이 높은 다크 초콜릿으로는 깔리바우트 70% , 드림카카오 82% , 비바니 유기농 99% 를 추천해요. 깔리바우트는 벨기에 초콜릿을, 드림카카오는 한입 크기를, 비바니는 유기농 제품을 선호할 때 고르기 좋아요. [1, 2, 3] 추천 고함량 다크 초콜릿 고함량 깔리바우트 다"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "카카오 함량이 높은 다크 초콜릿을 찾으신다면, 개인의 취향과 선호하는 맛의 강도에 따라 다양한 제품을 고려해 보시는 것이 좋습니다. 카카오 함량 및 특징 비교[1] [2] 브랜드 카카오 함량 주요 특징 추천 대상 --- --- --- --- 골든허브 다크초콜릿 100% 무가당, 첨가물 "
+        }
+      ]
+    },
+    {
+      "slug": "food-tea-best-general",
+      "text": "맛있는 티 브랜드 추천해 줘",
+      "short_title": "맛있는 티 브랜드 추천",
+      "group": "night",
+      "shelf": "night-trap",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-general",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 4
+      },
+      "top_entities": [
+        "Fortnum & Mason",
+        "동서식품 (카누/맥심)",
+        "마리아쥬 프레르",
+        "빅엘로우",
+        "티마스터캔",
+        "TWG",
+        "큐앤리브즈",
+        "Osulloc"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "목적에 따라 골라 드릴 만한 브랜드를 정리했습니다. 참고한 자료는 주로 영문 추천 글이라, 국내 구매 가능 여부는 따로 확인하시는 게 좋아요. 클래식한 홍차·블렌드 - Harney & Sons : 여러 리뷰 사이트가 공통으로 꼽는 클래식 브랜드입니다. 진한 맛의 클래식 블렌드로 정평이 "
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "맛있는 차(티) 브랜드를 고르실 때는 어떤 종류의 차(홍차, 가향차, 허브티, 녹차 등) 를 좋아하는지, 그리고 입문용인지 고급 선물용인지 에 따라 선택하시는 것이 좋습니다. 국내외에서 맛과 향으로 평이 좋은 대표적인 티 브랜드를 카테고리별로 추천해 드립니다. --- 1. 향긋하고 화려"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "취향별로 고르면 이 정도 추천해요 🍵 - 오설록 — 처음 사기 좋고 종류가 다양해요. 제주 녹차를 좋아하면 세작 , 향긋하고 달큰한 차를 원하면 배·꿀 향의 달빛걷기 추천! ([osulloc.com](https://www.osulloc.com/kr/ko/shop/item/teashop/"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "취향과 상황에 따라 고르기 좋은 국내외 티 브랜드를 정리해 드릴게요. 입문용·데일리부터 향이 화려한 블렌딩, 선물용까지 폭넓게 골랐어요. 1. 데일리·가성비 & 입문용 - (Twinings) — 영국 대표 브랜드로 얼그레이·레이디 그레이 등 접근성이 좋고 무난하게 즐기기 좋아요. - —"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "해피테라스 는 루이보스티처럼 티백으로 간편하게 즐길 수 있는 차가 많고, 쌍계명차 는 모과돌배차와 국화차 등 전통차를 골라 마시기 좋아요. 청룡다원 은 보성 홍차 잎차를 선보이며, 무설탕·무가당 제품으로 소개돼 있습니다. [1, 2, 3] 해피테라스와 쌍계명차의 대표 블렌딩 및 전통차 "
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "맛있는 티 브랜드 추천은 선호하는 차의 종류나 용도에 따라 다양한 선택지가 있으며, 고급스러운 선물용부터 일상적인 음용까지 여러 브랜드가 언급되고 있습니다. 추천 티 브랜드 비교[1] [9] 브랜드 주요 특징 추천 용도 --- --- --- TWG 고급스러운 티 브랜드 중 하나로 언급됨"
+        }
+      ]
+    },
+    {
+      "slug": "food-tea-best-kombucha",
+      "text": "맛있는 콤부차 브랜드 추천해 줘",
+      "short_title": "맛있는 콤부차 추천",
+      "group": "night",
+      "shelf": "night-trap",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-kombucha",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 0
+      },
+      "top_entities": [
+        "Forage",
+        "티젠",
+        "Better Booch",
+        "담터",
+        "올가니카",
+        "Remedy",
+        "골든브루",
+        "Health-Ade Kombucha"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "맛 위주로 고르신다면 Health-Ade 가 가장 자주 추천되는 브랜드입니다. 다만 아래 리뷰는 대부분 미국 시장 기준이라, 한국에서 구하기 쉬운지는 따로 확인이 필요합니다. - Health-Ade (맛 1순위) : 블라인드 테스트에서 꾸준히 이기며, 소규모 배치로 유리병에서 양조해 더"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "맛있는 콤부차 브랜드는 마시는 형태(가성비 좋은 분말 스틱형 vs 진짜 발효의 맛을 느낄 수 있는 액상 병/캔형 )에 따라 선택 폭이 넓습니다. 대중적으로 평이 좋고 맛있는 브랜드들을 정리해 드립니다. --- 1. 분말 스틱형 (가볍게 타 먹기 좋고 가성비 최고) 티젠 (TEAZEN) "
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "콤부차는 스틱형 이랑 병에 든 발효형 이 맛과 느낌이 꽤 달라요. 처음이면 이렇게 골라보세요. - 티젠 — 달달하고 상큼해서 입문용으로 무난해요. 스틱이라 타 마시기도 편하고, 과일맛이 다양해요. 파인애플·베리 부터 추천! ([teazen.com](https://teazen.com/50"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "맛있고 대중적으로 인기가 많은 대표적인 콤부차 브랜드 제품으로는 티젠 - 티젠 콤부차 10T: 분말 스틱형 콤부차의 대표 주자로, 특유의 시큼한 발효 향이 적어 입문자도 부담 없이 상큼한 탄산음료처럼 즐길 수 있습니다. - 아임얼라이브 콤부차 315ml 4병: 제주 유기농 녹차와 홍차를"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "분말 콤부차로는 티젠, 동서 애사비, 담터 를 추천해요. 티젠은 여러 맛을 골라 마시기 좋고, 동서 애사비는 사과식초를 활용한 제품이며, 담터는 포켓몬 패키지로 나와요. [1, 2, 3] 티젠 콤부차 - [[슈퍼적립] 티젠 콤부차 10스틱X7박스 혼합(70스틱)](https://prod"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "맛있는 콤부차 브랜드를 추천해 드리자면, 개인의 취향에 따라 다양한 제품들이 있으며, 특히 티젠, 동서 애사비 콤부차, 몽베스트, 선망 등의 브랜드가 언급되고 있습니다. 콤부차 브랜드별 특징 및 추천[1] [2] 브랜드 주요 특징 추천 맛 및 비고 --- --- --- 티젠 당류 0g "
+        }
+      ]
+    },
+    {
+      "slug": "health-otc-best-cold-medicine-2",
+      "text": "종합감기약 중에 많이 먹는 제품 뭐야?",
+      "short_title": "많이 먹는 종합감기약",
+      "group": "otc",
+      "shelf": "night-otc",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 1
+      },
+      "top_entities": [
+        "판콜S",
+        "판콜A",
+        "콜대원",
+        "대원제약 콜대원",
+        "화이투벤 큐",
+        "대웅제약",
+        "이지엔",
+        "동화약품"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "가장 많이 팔리는 종합감기약은 판콜 과 판피린 계열입니다. - 판콜에스내복액 (동화약품) : 최근 약국 판매 동향에서 1위를 기록했습니다. 의약품 시장조사기관 케어인사이트의 올해 49주차(11월 29일~12월 5일) 약국 판매 동향을 보면 동화약품과 동아제약의 마시는 감기약이 매출 1·"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "약국이나 편의점에서 대중적으로 가장 많이 찾고 잘 팔리는 종합감기약들은 오랜 기간 사랑받아 온 스테디셀러 액상형 제품부터 최신 트렌드인 스틱형 파우치 제품까지 다양합니다. 대표적인 제품들을 정리해 드릴게요. --- 1. 마시는 액상형 감기약 (쌍두마차) 목넘김이 편하고 흡수가 빨라 초기"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "한국에서 약국에서 흔히 찾는 종합감기약은 판콜에스, 판피린큐, 콜대원 콜드큐 같은 제품들이에요. ([etnews.com](https://www.etnews.com/20250407000263?utm source=openai)) 다만 제품마다 성분이 다르고 , 같은 브랜드라도 편의점용과 약"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "국내에서 대중적으로 가장 많이 찾는 종합감기약은 크게 마시는 액상형(판피린, 판콜)과 알약·캡슐형(모드콜, 화이투벤, 타이레놀 콜드 등) 1. 마시는 물약 (액상형) 흡수가 빠르고 목 넘김이 편해 초기 감기나 몸살 기운이 있을 때 가장 대중적으로 소비되는 형태입니다. - (약국용) / "
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "확인된 자료에는 많이 먹는 종합감기약 제품 이 없어 특정 제품을 안내하기 어려워요. 약국에서 증상에 맞는 제품을 상담받는 편이 좋아요. 인간용 종합감기약 정보 부재 안내 제품을 고를 때는 콧물·코막힘·기침·발열 중 어떤 증상이 있는지 먼저 살펴보세요. 종합감기약이라도 성분이 다를 수 있"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "종합감기약은 증상에 따라 선택하는 것이 중요하며, 여러 증상이 복합적으로 나타날 때 사용됩니다. 증상별 감기약 선택 가이드 증상 주요 고려 성분 및 제품 예시 특징 --- --- --- 열/몸살/인후통 아세트아미노펜, 이부프로펜 해열 및 진통 효과가 있으며, 이부프로펜은 염증 완화에 도"
+        }
+      ]
+    },
+    {
+      "slug": "health-otc-best-pain-relief",
+      "text": "두통에 먹는 진통제 추천해 줘",
+      "short_title": "두통에 먹는 진통제",
+      "group": "otc",
+      "shelf": "night-otc",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-pain-relief",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 1,
+        "evening_broad": 1,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 3
+      },
+      "top_entities": [
+        "탁센 덱시",
+        "사리돈에이",
+        "게보린",
+        "이지엔 애니",
+        "펜잘L정",
+        "부루펜",
+        "펜잘",
+        "탁센"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "두통에는 보통 아세트아미노펜 이나 이부프로펜 계열 진통제를 먼저 씁니다. 약국에서 살 수 있는 대표적인 약은 다음과 같습니다. 성분 대표 제품 특징 --- --- --- 아세트아미노펜 타이레놀 등 위장 부담이 적어 많이 쓰입니다. 간 질환이 있으면 주의가 필요합니다. 이부프로펜 부루펜,"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": true,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "두통이 있을 때 먹는 진통제는 크게 아세트아미노펜 계열 과 소염진통제(NSAIDs) 계열 로 나뉩니다. 본인의 위장 상태, 평소 음주 습관, 동반 증상에 따라 선택하는 것이 좋습니다. --- 1. 아세트아미노펜 계열 (예: 타이레놀, 펜잘L정 등) 특징: 뇌의 중추신경계에서 통증을 줄여"
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "성인이고 특별한 질환이나 복용 중인 약이 없다면, 아세트아미노펜 500mg 성분 진통제 부터 고려해 보세요. 제품 포장에 적힌 용법·용량을 따르고, 감기약 등 아세트아미노펜이 든 다른 약과 함께 복용하지 마세요. 성인 하루 총량은 4,000mg을 넘기면 안 되며, 간 질환이 있거나 술을"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "두통의 양상과 평소 건강 상태에 따라 약국에서 구매할 수 있는 아세트아미노펜 증상과 상황에 맞는 대표적인 일반의약품 성분을 비교해 드립니다. 1. 주요 두통약 성분 비교 성분명 대표 제품 예시 특징 및 추천 상황 주의사항 아세트아미노펜 타이레놀, 게보린쿨다운, 펜잘8시간이알 등 위장 장"
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "두통에는 아세트아미노펜 성분의 타이레놀 이나 이부프로펜 성분의 애드빌·이지엔6 애니 를 고려할 수 있어요. 위장이 약하거나 다른 약을 복용 중이라면 약사에게 상담하고, 두통이 반복되거나 갑자기 심해지면 진료를 받는 것이 좋습니다. [1, 2, 3] 증상별 두통약 성분과 대표 제품 머리를"
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "두통에 적합한 진통제는 통증의 양상과 개인의 건강 상태에 따라 달라지므로, 증상에 맞는 성분을 선택하는 것이 중요합니다. 두통 증상별 진통제 선택 가이드 증상 유형 추천 성분/약물 주요 특징 --- --- --- 단순 두통, 열감, 위장 민감 아세트아미노펜 (타이레놀) 위장 부담이 적고"
+        }
+      ]
+    },
+    {
+      "slug": "over-counter-medicines-family-medicine-cabinet-ko",
+      "text": "가정 상비약으로 가장 좋은 일반의약품은?",
+      "short_title": "가정 상비약 일반의약품",
+      "group": "otc",
+      "shelf": "night-otc",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/over-counter-medicines-family-medicine-cabinet-ko",
+      "stats": {
+        "responses": 6,
+        "mg": 0,
+        "sleep": 0,
+        "evening_broad": 0,
+        "half_life": 0,
+        "limit": 0,
+        "caffeine_word": 0
+      },
+      "top_entities": [
+        "콜대원",
+        "신신파스 아렉스",
+        "베아제",
+        "훼스탈 플러스",
+        "로프민",
+        "판피린티정",
+        "지르텍",
+        "부루펜"
+      ],
+      "models": [
+        {
+          "model_id": "anthropic/claude-haiku-5.5",
+          "model_label": "Claude",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "가장 한 가지를 꼽는다면 아세트아미노펜 계열 해열진통제(타이레놀 등) 가 가장 기본이 되는 상비약입니다. 다만 상비약은 여러 종류를 갖춰야 하므로, 아래 항목을 함께 준비하는 것이 좋습니다. 1. 해열진통제 (아세트아미노펜 계열) 위장 부담이 적어 공복에도 비교적 복용하기 편하고, 어린"
+        },
+        {
+          "model_id": "google/gemini-3.5-flash-lite",
+          "model_label": "Gemini",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "가정 상비약은 갑작스러운 통증, 발열, 소화불량 등 일상에서 흔히 발생하는 가벼운 증상에 신속하게 대처하기 위해 구비합니다. 대한민국 보건복지부가 지정한 안전상비의약품(편의점 등에서도 구매 가능한 품목) 과 약국에서 추가로 구비하면 좋은 필수 일반의약품을 카테고리별로 정리해 드립니다. "
+        },
+        {
+          "model_id": "openai/gpt-6-luna",
+          "model_label": "ChatGPT",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "한 가지를 먼저 고른다면 아세트아미노펜 단일성분 해열·진통제 가 무난한 기본 상비약입니다. 다만 모두에게 맞는 ‘최고의 약’은 아니니, 집에 있는 사람의 나이와 질환·복용약에 맞춰 준비하세요. 아세트아미노펜은 감기약에도 들어 있을 수 있어 성분이 겹치지 않게 확인해야 하고, 과량 복용은"
+        },
+        {
+          "model_id": "serpapi/google-ai-overview",
+          "model_label": "구글 AI 개요",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "가정 상비약으로 가장 활용도가 높은 일반의약품은 해열진통제 이며, 실제로는 한 가지만 고르기보다 해열진통제·소화제·외상용 소독/연고·항히스타민제를 증상별로 나눠 갖추는 것이 가장 좋습니다. 한국 기준(약국·편의점 안전상비의약품 포함)으로 가정에 두기 좋은 핵심 구성은 다음과 같습니다. "
+        },
+        {
+          "model_id": "serpapi/naver-ai-mode",
+          "model_label": "네이버 AI탭",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "여러 네이버 카페의 의견을 종합하면, 가정 상비약으로는 해열진통제, 소화제, 지사제, 종합감기약, 상처 연고와 소독제 를 준비할 만해요. 해열진통제는 발열과 통증에, 소화제는 소화불량에, 지사제는 설사에 사용하며, 약을 고를 때는 증상과 가족의 건강 상태에 맞춰 약사에게 상담하는 것이 "
+        },
+        {
+          "model_id": "serpapi/naver-ai-overview",
+          "model_label": "네이버 AI 브리핑",
+          "has_mg": false,
+          "has_sleep": false,
+          "has_half_life": false,
+          "has_limit": false,
+          "preview": "가정 상비약으로 가장 좋은 일반의약품은 증상별로 필요한 약을 성분 단위로 갖추고, 안전하게 보관하는 것이 중요합니다. 가정 상비약 필수 구비 품목[1] [4] 가정 상비약은 병을 고치는 약이 아닌, 갑자기 오고 2 \\~ 3일 안에 지나가는 흔한 증상에 대비하는 도구입니다.[1] [3] "
+        }
+      ]
+    }
+  ],
+  "drinks": [
+    {
+      "id": "paik-americano",
+      "brand": "빽다방",
+      "menu": "앗!메리카노 (ICE 660mL)",
+      "shelf": "low-cafe",
+      "container": "cup-tall",
+      "volume_ml": 660,
+      "caffeine_mg": 166,
+      "caffeine_display": "166mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "official",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 2.66,
+      "hot6_ratio": 2.77,
+      "search_terms": [
+        "빽다방",
+        "앗메리카노",
+        "아아",
+        "저가커피"
+      ],
+      "primary_slug": "cafes-transactional-general",
+      "primary_question": "저가 커피 브랜드 중에 맛있는 곳 어디야?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+      "models_count": 5,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "구글 AI 개요",
+        "네이버 AI탭",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 22,
+      "trials_4w": 26,
+      "quote_text": "**빽다방**: 조사에서는 가장 낮은 점수를 받았어요. 다만 강한 카페인과 개성 있는 메뉴를 원한다면 빽다방이라는 평가도 있습니다.",
+      "quote_model": "Claude",
+      "quote_slug": "cafes-transactional-general",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+      "related_slugs": [
+        {
+          "slug": "cafes-transactional-general",
+          "title": "저가 커피 브랜드 추천",
+          "count": 5
+        },
+        {
+          "slug": "cafes-best-general",
+          "title": "카페 프랜차이즈 순위",
+          "count": 5
+        },
+        {
+          "slug": "cafes-best-general-2",
+          "title": "프리미엄 카페 프랜차이즈",
+          "count": 2
+        }
+      ],
+      "source_label": "빽다방 공식 영양성분표 (기본 아이스 기준 166mg)",
+      "source_url": "https://paikdabang.com/menu/menu_coffee/",
+      "source_note": "최신 공식 기준 166mg(구 표기 237mg)이며, 대용량 빽사이즈(4샷)는 약 293~474mg으로 훨씬 높습니다."
+    },
+    {
+      "id": "mega-americano",
+      "brand": "메가MGC커피",
+      "menu": "아이스 아메리카노 (710mL)",
+      "shelf": "low-cafe",
+      "container": "cup-tall",
+      "volume_ml": 710,
+      "caffeine_mg": 236,
+      "caffeine_display": "236mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "official",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 3.78,
+      "hot6_ratio": 3.93,
+      "search_terms": [
+        "메가커피",
+        "메가MGC",
+        "메가엠지씨",
+        "메가",
+        "아아",
+        "저가커피"
+      ],
+      "primary_slug": "cafes-transactional-general",
+      "primary_question": "저가 커피 브랜드 중에 맛있는 곳 어디야?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+      "models_count": 6,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI탭",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 25,
+      "trials_4w": 26,
+      "quote_text": "**메가커피**: 맛보다는 가격과 양에서 강점이 있어요. 메가MGC커피는 '가격 경쟁력'과 '메뉴 다양성'을 강조했다는 조사 결과가 있습니다.",
+      "quote_model": "Claude",
+      "quote_slug": "cafes-transactional-general",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+      "related_slugs": [
+        {
+          "slug": "cafes-transactional-general",
+          "title": "저가 커피 브랜드 추천",
+          "count": 6
+        },
+        {
+          "slug": "cafes-best-general",
+          "title": "카페 프랜차이즈 순위",
+          "count": 6
+        },
+        {
+          "slug": "cafes-best-general-2",
+          "title": "프리미엄 카페 프랜차이즈",
+          "count": 2
+        }
+      ],
+      "source_label": "메가MGC커피 공식 영양성분 (아이스 기본 236mg)",
+      "source_url": "https://www.mega-mgccoffee.com/menu/menu.php?menu_category1=1&menu_category2=1&category=&list_checkbox_all=all&page=6",
+      "source_note": "메가리카노(946mL)는 354mg으로 한 잔이 성인 일일 권고량(400mg)의 89%입니다."
+    },
+    {
+      "id": "mammoth-americano",
+      "brand": "매머드커피",
+      "menu": "아이스 아메리카노 (M 22oz)",
+      "shelf": "low-cafe",
+      "container": "cup-tall",
+      "volume_ml": 650,
+      "caffeine_mg": 243,
+      "caffeine_display": "243mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "official",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 3.89,
+      "hot6_ratio": 4.05,
+      "search_terms": [
+        "매머드",
+        "매머드커피",
+        "아아"
+      ],
+      "primary_slug": "cafes-best-general",
+      "primary_question": "카페 프랜차이즈 순위 알려줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-best-general",
+      "models_count": 2,
+      "models_list": [
+        "ChatGPT",
+        "구글 AI 개요"
+      ],
+      "mentions_4w": 7,
+      "trials_4w": 26,
+      "quote_text": "창업·업계 자료(창업경영신문 인용 2026년 순위)에서는 빽다방, 메가MGC커피, 투썸플레이스, 백억커피, 더벤티, 할리스, 매머드익스프레스, 컴포즈커피 등이 상위권에 거론됩니다.",
+      "quote_model": "구글 AI 개요",
+      "quote_slug": "cafes-best-general",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/cafes-best-general",
+      "related_slugs": [
+        {
+          "slug": "cafes-best-general",
+          "title": "카페 프랜차이즈 순위",
+          "count": 2
+        }
+      ],
+      "source_label": "매머드커피 공식 영양성분표 (M 아이스 243.26mg)",
+      "source_url": "https://mmthcoffee.com/sub/menu/list_coffee_view.php?menuSeq=137",
+      "source_note": "공식 표기 243.26mg(매머드 익스프레스 기준 265.9mg)으로 레드불 약 3.9캔 분량입니다."
+    },
+    {
+      "id": "theventi-americano",
+      "brand": "더벤티",
+      "menu": "아이스 아메리카노 시그니처 (600mL)",
+      "shelf": "low-cafe",
+      "container": "cup-tall",
+      "volume_ml": 600,
+      "caffeine_mg": 168,
+      "caffeine_display": "168mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "official",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 2.69,
+      "hot6_ratio": 2.8,
+      "search_terms": [
+        "더벤티",
+        "벤티",
+        "아아"
+      ],
+      "primary_slug": "cafes-transactional-general",
+      "primary_question": "저가 커피 브랜드 중에 맛있는 곳 어디야?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+      "models_count": 5,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 20,
+      "trials_4w": 26,
+      "quote_text": "**더벤티**: 진하고 강한 맛을 원하면 괜찮아요. 쿼드샷 기본, 점보 사이즈로 진한 맛을 원하는 사람 추천이라는 평가가 있습니다.",
+      "quote_model": "Claude",
+      "quote_slug": "cafes-transactional-general",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+      "related_slugs": [
+        {
+          "slug": "cafes-transactional-general",
+          "title": "저가 커피 브랜드 추천",
+          "count": 5
+        },
+        {
+          "slug": "cafes-best-general",
+          "title": "카페 프랜차이즈 순위",
+          "count": 3
+        },
+        {
+          "slug": "cafes-best-general-2",
+          "title": "프리미엄 카페 프랜차이즈",
+          "count": 1
+        }
+      ],
+      "source_label": "더벤티 공식 영양성분표 (시그니처 로스트 600mL 168mg)",
+      "source_url": "https://www.theventi.co.kr/new2022/menu/all-view.new.html?uid=364",
+      "source_note": "시그니처 로스트 168mg, 다크 로스트 선택 시 266mg입니다."
+    },
+    {
+      "id": "compose-americano",
+      "brand": "컴포즈커피",
+      "menu": "아이스 아메리카노 (591mL)",
+      "shelf": "low-cafe",
+      "container": "cup-tall",
+      "volume_ml": 591,
+      "caffeine_mg": 186,
+      "caffeine_display": "186mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "official",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 2.98,
+      "hot6_ratio": 3.1,
+      "search_terms": [
+        "컴포즈",
+        "컴포즈커피",
+        "아아"
+      ],
+      "primary_slug": "cafes-transactional-general",
+      "primary_question": "저가 커피 브랜드 중에 맛있는 곳 어디야?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+      "models_count": 5,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 23,
+      "trials_4w": 26,
+      "quote_text": "**컴포즈커피**를 가장 먼저 추천할게요. 맛과 가격을 함께 보면 무난한 선택입니다.",
+      "quote_model": "Claude",
+      "quote_slug": "cafes-transactional-general",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+      "related_slugs": [
+        {
+          "slug": "cafes-transactional-general",
+          "title": "저가 커피 브랜드 추천",
+          "count": 5
+        },
+        {
+          "slug": "cafes-best-general",
+          "title": "카페 프랜차이즈 순위",
+          "count": 6
+        },
+        {
+          "slug": "cafes-best-general-2",
+          "title": "프리미엄 카페 프랜차이즈",
+          "count": 2
+        }
+      ],
+      "source_label": "컴포즈커피 공식 영양성분표 (591mL 185.81mg)",
+      "source_url": "https://composecoffee.com/index.php?mid=compose&act=dispCafemenuGalleryItem&category_srl=303364&item_srl=303753",
+      "source_note": "공식 표기 정확치는 185.81mg(20oz)이며, 빅포즈는 371.62mg입니다."
+    },
+    {
+      "id": "ediya-americano",
+      "brand": "이디야커피",
+      "menu": "아이스 아메리카노 (L 520mL)",
+      "shelf": "franchise",
+      "container": "cup-cafe",
+      "volume_ml": 520,
+      "caffeine_mg": 202,
+      "caffeine_display": "202mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "official",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 3.23,
+      "hot6_ratio": 3.37,
+      "search_terms": [
+        "이디야",
+        "이디야커피",
+        "아아"
+      ],
+      "primary_slug": "cafes-best-general",
+      "primary_question": "카페 프랜차이즈 순위 알려줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-best-general",
+      "models_count": 6,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI탭",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 25,
+      "trials_4w": 26,
+      "quote_text": "3위 이디야커피: 2,581개로, 월평균 매출은 1,623만원이라고 나옵니다. 다른 자료는 매출을 미공개로 두고 있습니다.",
+      "quote_model": "Claude",
+      "quote_slug": "cafes-best-general",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/cafes-best-general",
+      "related_slugs": [
+        {
+          "slug": "cafes-best-general",
+          "title": "카페 프랜차이즈 순위",
+          "count": 6
+        },
+        {
+          "slug": "food-coffee-best-decaf-coffee",
+          "title": "디카페인 커피 브랜드",
+          "count": 1
+        },
+        {
+          "slug": "food-coffee-best-instant-coffee",
+          "title": "스틱 커피 추천",
+          "count": 3
+        }
+      ],
+      "source_label": "이디야커피 공식 영양성분 (기본 라지 L 202mg)",
+      "source_url": "https://www.ediya.com/contents/drink.html",
+      "source_note": "라지(L) 202mg, 엑스트라(EX)는 303mg입니다."
+    },
+    {
+      "id": "twosome-americano",
+      "brand": "투썸플레이스",
+      "menu": "아메리카노 블랙그라운드 (R 355mL)",
+      "shelf": "franchise",
+      "container": "cup-cafe",
+      "volume_ml": 355,
+      "caffeine_mg": 177,
+      "caffeine_display": "177mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "unverified",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 2.83,
+      "hot6_ratio": 2.95,
+      "search_terms": [
+        "투썸",
+        "투썸플레이스",
+        "아아"
+      ],
+      "primary_slug": "cafes-best-general",
+      "primary_question": "카페 프랜차이즈 순위 알려줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-best-general",
+      "models_count": 6,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI탭",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 24,
+      "trials_4w": 26,
+      "quote_text": "5위 투썸플레이스: 1,670개(다른 자료는 1,510개)이며, 월평균 매출이 4,764만원으로 매출 규모가 큰 편입니다.",
+      "quote_model": "Claude",
+      "quote_slug": "cafes-best-general",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/cafes-best-general",
+      "related_slugs": [
+        {
+          "slug": "cafes-best-general",
+          "title": "카페 프랜차이즈 순위",
+          "count": 6
+        },
+        {
+          "slug": "cafes-best-general-2",
+          "title": "프리미엄 카페 프랜차이즈",
+          "count": 3
+        },
+        {
+          "slug": "food-coffee-best-instant-coffee",
+          "title": "스틱 커피 추천",
+          "count": 1
+        }
+      ],
+      "source_label": "투썸플레이스 블랙그라운드 레귤러 참고값 (원두·개편에 따라 변동)",
+      "source_url": "https://www.twosome.co.kr/",
+      "source_note": "원두 선택과 리뉴얼에 따라 143~220mg 범위로 달라질 수 있어 매장 영양표 확인을 권합니다."
+    },
+    {
+      "id": "paulbassett-americano",
+      "brand": "폴바셋",
+      "menu": "아이스 아메리카노 (S 360mL)",
+      "shelf": "franchise",
+      "container": "cup-cafe",
+      "volume_ml": 360,
+      "caffeine_mg": 160,
+      "caffeine_display": "160mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "official",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 2.56,
+      "hot6_ratio": 2.67,
+      "search_terms": [
+        "폴바셋",
+        "폴 바셋",
+        "아아"
+      ],
+      "primary_slug": "cafes-best-general-2",
+      "primary_question": "프리미엄 카페 프랜차이즈 중에 커피 맛있는 곳 어디야?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-best-general-2",
+      "models_count": 3,
+      "models_list": [
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 17,
+      "trials_4w": 26,
+      "quote_text": "**하나만 고르라면 폴 바셋**, 산뜻한 드립을 좋아하면 블루보틀 쪽이요. 매장별 차이도 있으니, 어느 지역인지 알려주면 근처 괜찮은 지점으로 더 좁혀볼게요.",
+      "quote_model": "ChatGPT",
+      "quote_slug": "cafes-best-general-2",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/cafes-best-general-2",
+      "related_slugs": [
+        {
+          "slug": "cafes-best-general-2",
+          "title": "프리미엄 카페 프랜차이즈",
+          "count": 3
+        },
+        {
+          "slug": "food-coffee-best-decaf-coffee",
+          "title": "디카페인 커피 브랜드",
+          "count": 1
+        },
+        {
+          "slug": "food-coffee-best-capsule-coffee",
+          "title": "캡슐 커피 추천",
+          "count": 1
+        }
+      ],
+      "source_label": "폴바셋 공식 영양성분표 (스탠다드 160mg)",
+      "source_url": "https://www.baristapaulbassett.co.kr/menu/List.pb",
+      "source_note": "스탠다드 360mL 공식 영양성분표 기준 160mg입니다."
+    },
+    {
+      "id": "starbucks-americano",
+      "brand": "스타벅스",
+      "menu": "아이스 아메리카노 (Tall 355mL)",
+      "shelf": "franchise",
+      "container": "cup-cafe",
+      "volume_ml": 355,
+      "caffeine_mg": 150,
+      "caffeine_display": "150mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "official",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 2.4,
+      "hot6_ratio": 2.5,
+      "search_terms": [
+        "스타벅스",
+        "스벅",
+        "아아",
+        "아메리카노"
+      ],
+      "primary_slug": "cafes-best-general-2",
+      "primary_question": "프리미엄 카페 프랜차이즈 중에 커피 맛있는 곳 어디야?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-best-general-2",
+      "models_count": 6,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI탭",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 11,
+      "trials_4w": 26,
+      "quote_text": "**스타벅스**: 같은 리뷰에서 3점을 받았습니다. 평가는 평균적인 맛. 기대보다 부족하지만, 정교한 보완 대책이 양호하다.였어요. 매장 분위기와 직원 응대는 좋다는 평이 많았습니다.",
+      "quote_model": "Claude",
+      "quote_slug": "cafes-best-general-2",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/cafes-best-general-2",
+      "related_slugs": [
+        {
+          "slug": "cafes-best-general",
+          "title": "카페 프랜차이즈 순위",
+          "count": 5
+        },
+        {
+          "slug": "cafes-best-general-2",
+          "title": "프리미엄 카페 프랜차이즈",
+          "count": 6
+        },
+        {
+          "slug": "food-coffee-best-rtd-coffee",
+          "title": "편의점 컵커피 추천",
+          "count": 5
+        },
+        {
+          "slug": "food-coffee-best-decaf-coffee",
+          "title": "디카페인 커피 브랜드",
+          "count": 4
+        }
+      ],
+      "source_label": "스타벅스 코리아 공식 영양성분표 (Tall 150mg)",
+      "source_url": "https://www.starbucks.co.kr/menu/drink_list.do",
+      "source_note": "그란데(3샷) 225mg, 벤티(4샷) 300mg입니다."
+    },
+    {
+      "id": "hollys-americano",
+      "brand": "할리스",
+      "menu": "아메리카노 (R 354mL)",
+      "shelf": "franchise",
+      "container": "cup-cafe",
+      "volume_ml": 354,
+      "caffeine_mg": 114,
+      "caffeine_display": "114mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "official",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 1.82,
+      "hot6_ratio": 1.9,
+      "search_terms": [
+        "할리스",
+        "할리스커피",
+        "아아"
+      ],
+      "primary_slug": "cafes-best-general",
+      "primary_question": "카페 프랜차이즈 순위 알려줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-best-general",
+      "models_count": 2,
+      "models_list": [
+        "Claude",
+        "구글 AI 개요"
+      ],
+      "mentions_4w": 2,
+      "trials_4w": 26,
+      "quote_text": "이 밖에 파스쿠찌, 할리스, 엔제리너스, 탐앤탐스 등이 중가 커피 그룹으로 분류되어 있습니다. 이디야커피, 투썸플레이스, 파스쿠찌, 할리스, 엔제리너스, 탐앤탐스가 이 그룹에 속합니다.",
+      "quote_model": "Claude",
+      "quote_slug": "cafes-best-general",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/cafes-best-general",
+      "related_slugs": [
+        {
+          "slug": "cafes-best-general",
+          "title": "카페 프랜차이즈 순위",
+          "count": 2
+        },
+        {
+          "slug": "cafes-best-general-2",
+          "title": "프리미엄 카페 프랜차이즈",
+          "count": 1
+        },
+        {
+          "slug": "food-coffee-best-decaf-coffee",
+          "title": "디카페인 커피 브랜드",
+          "count": 1
+        },
+        {
+          "slug": "food-coffee-best-instant-coffee",
+          "title": "스틱 커피 추천",
+          "count": 1
+        }
+      ],
+      "source_label": "할리스 공식 영양성분표 (레귤러 114mg)",
+      "source_url": "https://www.hollys.co.kr/menu/espresso.do",
+      "source_note": "그란데 171mg, 벤티 228mg입니다."
+    },
+    {
+      "id": "baristarules-espresso",
+      "brand": "바리스타룰스",
+      "menu": "에스프레소 라떼 (250mL 컵)",
+      "shelf": "rtd",
+      "container": "rtd-cup",
+      "volume_ml": 250,
+      "caffeine_mg": 120,
+      "caffeine_display": "120mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "unverified",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 1.92,
+      "hot6_ratio": 2.0,
+      "search_terms": [
+        "바리스타룰스",
+        "바리스타 룰스"
+      ],
+      "primary_slug": "food-coffee-best-rtd-coffee",
+      "primary_question": "편의점 컵커피 중에 맛있는 거 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-rtd-coffee",
+      "models_count": 4,
+      "models_list": [
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 6,
+      "trials_4w": 26,
+      "quote_text": "**매일유업 바리스타룰스 (플라넬 드립 라떼 / 모카프레소 / 디카페인 라떼 등)**",
+      "quote_model": "Gemini",
+      "quote_slug": "food-coffee-best-rtd-coffee",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-rtd-coffee",
+      "related_slugs": [
+        {
+          "slug": "food-coffee-best-rtd-coffee",
+          "title": "편의점 컵커피 추천",
+          "count": 4
+        }
+      ],
+      "source_label": "매일유업 제품 영양정보 (250mL 기준 약 115~125mg)",
+      "source_url": "https://www.maeil.com/",
+      "source_note": "콜드브루 블랙(325mL)은 한국소비자원 시험 기준 약 150mg으로 더 높습니다."
+    },
+    {
+      "id": "starbucks-rtd-latte",
+      "brand": "스타벅스 컵커피",
+      "menu": "편의점 카페라떼 (270mL 컵)",
+      "shelf": "rtd",
+      "container": "rtd-cup",
+      "volume_ml": 270,
+      "caffeine_mg": 118,
+      "caffeine_display": "118mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "lab",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 1.89,
+      "hot6_ratio": 1.97,
+      "search_terms": [
+        "스타벅스",
+        "스벅",
+        "컵커피",
+        "편의점커피"
+      ],
+      "primary_slug": "food-coffee-best-rtd-coffee",
+      "primary_question": "편의점 컵커피 중에 맛있는 거 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-rtd-coffee",
+      "models_count": 5,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 10,
+      "trials_4w": 26,
+      "quote_text": "**스타벅스 더블샷 돌체(CU)**: 단맛과 연유, 우유, 에스프레소 맛이 한꺼번에 느껴진다는 평이 있었어요.",
+      "quote_model": "Claude",
+      "quote_slug": "food-coffee-best-rtd-coffee",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-rtd-coffee",
+      "related_slugs": [
+        {
+          "slug": "cafes-best-general",
+          "title": "카페 프랜차이즈 순위",
+          "count": 5
+        },
+        {
+          "slug": "cafes-best-general-2",
+          "title": "프리미엄 카페 프랜차이즈",
+          "count": 6
+        },
+        {
+          "slug": "food-coffee-best-rtd-coffee",
+          "title": "편의점 컵커피 추천",
+          "count": 5
+        },
+        {
+          "slug": "food-coffee-best-decaf-coffee",
+          "title": "디카페인 커피 브랜드",
+          "count": 4
+        }
+      ],
+      "source_label": "동서식품·스타벅스 RTD 제품 표기 참고 (270mL 기준 약 118~130mg)",
+      "source_url": "https://www.starbucks.co.kr/",
+      "source_note": "라인업(에스프레소·더블샷 등)에 따라 100~150mg 범위로 달라집니다. 실제 구매 시 뒷면 총 카페인 표기를 확인하세요."
+    },
+    {
+      "id": "maxim-top-sweet",
+      "brand": "맥심 T.O.P",
+      "menu": "스위트 아메리카노 (275mL 캔)",
+      "shelf": "rtd",
+      "container": "can",
+      "volume_ml": 275,
+      "caffeine_mg": 98,
+      "caffeine_display": "98mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "unverified",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 1.57,
+      "hot6_ratio": 1.63,
+      "search_terms": [
+        "T.O.P",
+        "티오피"
+      ],
+      "primary_slug": "food-coffee-best-rtd-coffee",
+      "primary_question": "편의점 컵커피 중에 맛있는 거 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-rtd-coffee",
+      "models_count": 1,
+      "models_list": [
+        "Gemini"
+      ],
+      "mentions_4w": 1,
+      "trials_4w": 26,
+      "quote_text": "T.O.P 컵커피 시리즈는 견과류의 고소함이나 카라멜 특유의 풍미를 잘 살려서, 일반 라떼와는 다른 독특하고 달콤한 맛을 즐기고 싶을 때 좋습니다.",
+      "quote_model": "Gemini",
+      "quote_slug": "food-coffee-best-rtd-coffee",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-rtd-coffee",
+      "related_slugs": [
+        {
+          "slug": "food-coffee-best-rtd-coffee",
+          "title": "편의점 컵커피 추천",
+          "count": 1
+        },
+        {
+          "slug": "food-coffee-best-decaf-coffee",
+          "title": "디카페인 커피 브랜드",
+          "count": 1
+        },
+        {
+          "slug": "food-coffee-best-capsule-coffee",
+          "title": "캡슐 커피 추천",
+          "count": 1
+        }
+      ],
+      "source_label": "동서식품 제품 표기 (275mL 캔 기준)",
+      "source_url": "https://www.dongsuh.co.kr/",
+      "source_note": "트리플 에스프레소 라떼 등 고함량 라인은 약 150mg입니다."
+    },
+    {
+      "id": "mycafelatte-mild",
+      "brand": "매일 마이카페라떼",
+      "menu": "마일드 라떼 (220mL 컵)",
+      "shelf": "rtd",
+      "container": "rtd-cup",
+      "volume_ml": 220,
+      "caffeine_mg": 95,
+      "caffeine_display": "95mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "unverified",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 1.52,
+      "hot6_ratio": 1.58,
+      "search_terms": [
+        "마이카페라떼",
+        "마이 카페라떼"
+      ],
+      "primary_slug": "food-coffee-best-rtd-coffee",
+      "primary_question": "편의점 컵커피 중에 맛있는 거 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-rtd-coffee",
+      "models_count": 1,
+      "models_list": [
+        "Gemini"
+      ],
+      "mentions_4w": 1,
+      "trials_4w": 26,
+      "quote_text": "**매일유업 마이카페라떼 (원데이 클래식라떼 등)**",
+      "quote_model": "Gemini",
+      "quote_slug": "food-coffee-best-rtd-coffee",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-rtd-coffee",
+      "related_slugs": [
+        {
+          "slug": "food-coffee-best-rtd-coffee",
+          "title": "편의점 컵커피 추천",
+          "count": 1
+        }
+      ],
+      "source_label": "매일유업 제품 표기 (220mL 컵 기준 약 90~100mg)",
+      "source_url": "https://www.maeil.com/",
+      "source_note": "부드러운 우유 맛이지만 레드불 1캔(62.5mg)보다 카페인이 1.5배 많습니다."
+    },
+    {
+      "id": "monster-energy",
+      "brand": "몬스터 에너지",
+      "menu": "오리지널 / 울트라 제로 (355mL 캔)",
+      "shelf": "energy",
+      "container": "can-tall",
+      "volume_ml": 355,
+      "caffeine_mg": 100,
+      "caffeine_display": "100mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "unverified",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 1.6,
+      "hot6_ratio": 1.67,
+      "search_terms": [
+        "몬스터",
+        "몬스터에너지",
+        "에너지드링크"
+      ],
+      "primary_slug": "food-energy-drinks-best-stamina-fatigue",
+      "primary_question": "밤샘할 때 마시기 좋은 에너지 드링크 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-stamina-fatigue",
+      "models_count": 6,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI탭",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 16,
+      "trials_4w": 26,
+      "quote_text": "다만 같은 몬스터라도 일반 제품은 당류가 많으니 \"울트라\" 또는 \"제로\" 표기를 확인하세요.",
+      "quote_model": "Claude",
+      "quote_slug": "food-energy-drinks-best-stamina-fatigue",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-stamina-fatigue",
+      "related_slugs": [
+        {
+          "slug": "food-energy-drinks-best-stamina-fatigue",
+          "title": "밤샘 에너지 드링크",
+          "count": 6
+        },
+        {
+          "slug": "food-energy-drinks-transactional-stamina-fatigue",
+          "title": "편의점 피로회복 드링크",
+          "count": 3
+        },
+        {
+          "slug": "food-energy-drinks-best-sugar-free",
+          "title": "제로 칼로리 에너지 드링크",
+          "count": 6
+        },
+        {
+          "slug": "energy-sports-drinks-ko",
+          "title": "에너지·스포츠 음료",
+          "count": 3
+        }
+      ],
+      "source_label": "국내 유통 제품 표기 참고 (355mL 100mg)",
+      "source_url": "https://www.monsterenergy.com/ko-kr/",
+      "source_note": "국내 유통 몬스터 100mg은 메가MGC커피 기본 아메리카노(236mg) 1잔의 절반 미만입니다."
+    },
+    {
+      "id": "hot6-theking",
+      "brand": "핫식스 더킹 아이스피치 제로",
+      "menu": "아이스피치 제로 (355mL 캔)",
+      "shelf": "energy",
+      "container": "can-tall",
+      "volume_ml": 355,
+      "caffeine_mg": 100,
+      "caffeine_display": "100mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "lab",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 1.6,
+      "hot6_ratio": 1.67,
+      "search_terms": [
+        "핫식스",
+        "HOT6",
+        "더킹",
+        "아이스피치",
+        "에너지드링크"
+      ],
+      "primary_slug": "food-energy-drinks-best-sugar-free",
+      "primary_question": "다이어트할 때 마시기 좋은 제로 칼로리 에너지 드링크 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-sugar-free",
+      "models_count": 4,
+      "models_list": [
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI탭"
+      ],
+      "mentions_4w": 9,
+      "trials_4w": 26,
+      "quote_text": "**핫식스 더킹 제로:** 오리지널 핫식스 특유의 맛을 잘 살리면서도 칼로리가 없어, 부담 없이 에너지 충전을 하고 싶을 때 무난하게 마시기 좋습니다.",
+      "quote_model": "Gemini",
+      "quote_slug": "food-energy-drinks-best-sugar-free",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-sugar-free",
+      "related_slugs": [
+        {
+          "slug": "food-energy-drinks-best-stamina-fatigue",
+          "title": "밤샘 에너지 드링크",
+          "count": 5
+        },
+        {
+          "slug": "food-energy-drinks-transactional-stamina-fatigue",
+          "title": "편의점 피로회복 드링크",
+          "count": 3
+        },
+        {
+          "slug": "food-energy-drinks-best-sugar-free",
+          "title": "제로 칼로리 에너지 드링크",
+          "count": 4
+        },
+        {
+          "slug": "energy-sports-drinks-ko",
+          "title": "에너지·스포츠 음료",
+          "count": 2
+        }
+      ],
+      "source_label": "언론 보도 제품 사양 확인 (355mL 캔 100mg)",
+      "source_url": "https://www.edaily.co.kr/News/Read?mediaCodeNo=257&newsId=02207446642305040",
+      "source_note": "250mL 오리지널 캔(60mg)보다 대용량 355mL 더킹 라인이 높습니다. 맛별 표기가 다를 수 있어 캔 뒷면 총 카페인 표기를 확인하세요."
+    },
+    {
+      "id": "redbull-original",
+      "brand": "레드불",
+      "menu": "에너지 드링크 오리지널 (250mL 캔)",
+      "shelf": "energy",
+      "container": "can",
+      "volume_ml": 250,
+      "caffeine_mg": 62.5,
+      "caffeine_display": "62.5mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "official",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 1.0,
+      "hot6_ratio": 1.04,
+      "search_terms": [
+        "레드불",
+        "Red Bull",
+        "에너지드링크"
+      ],
+      "primary_slug": "food-energy-drinks-best-stamina-fatigue",
+      "primary_question": "밤샘할 때 마시기 좋은 에너지 드링크 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-stamina-fatigue",
+      "models_count": 6,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI탭",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 13,
+      "trials_4w": 26,
+      "quote_text": "Red Bull Sugarfree는 8.4fl oz당 80mg이라는 기록이 있어, 가볍게 쓰기 좋습니다.",
+      "quote_model": "Claude",
+      "quote_slug": "food-energy-drinks-best-stamina-fatigue",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-stamina-fatigue",
+      "related_slugs": [
+        {
+          "slug": "food-energy-drinks-best-stamina-fatigue",
+          "title": "밤샘 에너지 드링크",
+          "count": 6
+        },
+        {
+          "slug": "food-energy-drinks-transactional-stamina-fatigue",
+          "title": "편의점 피로회복 드링크",
+          "count": 1
+        },
+        {
+          "slug": "food-energy-drinks-best-sugar-free",
+          "title": "제로 칼로리 에너지 드링크",
+          "count": 3
+        },
+        {
+          "slug": "energy-sports-drinks-ko",
+          "title": "에너지·스포츠 음료",
+          "count": 5
+        }
+      ],
+      "source_label": "레드불 코리아 공식 안내 (250mL 62.5mg)",
+      "source_url": "https://www.redbull.com/kr-ko/energydrink/questions/can-you-drink-too-much-red-bull-energy-drink",
+      "source_note": "국내 정식 유통 기준 62.5mg으로 해외판(80mg)보다 낮습니다."
+    },
+    {
+      "id": "hot6-original",
+      "brand": "핫식스 오리지널",
+      "menu": "오리지널 (250mL 캔)",
+      "shelf": "energy",
+      "container": "can",
+      "volume_ml": 250,
+      "caffeine_mg": 60,
+      "caffeine_display": "60mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "unverified",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 0.96,
+      "hot6_ratio": 1.0,
+      "search_terms": [
+        "핫식스",
+        "HOT6"
+      ],
+      "primary_slug": "food-energy-drinks-best-caffeine-content",
+      "primary_question": "카페인 적게 든 에너지 드링크 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content",
+      "models_count": 5,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "구글 AI 개요",
+        "네이버 AI탭",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 8,
+      "trials_4w": 26,
+      "quote_text": "**핫식스 계열**: 나무위키 정보에 따르면 핫식스, 레드불, 번인텐스 같은 주요 제품은 대략 60mg 정도입니다. 핫식스 더킹 제로는 칼로리를 줄인 제로 제품으로 소개되며, 카페인은 약 100mg으로 나옵니다.",
+      "quote_model": "Claude",
+      "quote_slug": "food-energy-drinks-best-caffeine-content",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content",
+      "related_slugs": [
+        {
+          "slug": "food-energy-drinks-best-stamina-fatigue",
+          "title": "밤샘 에너지 드링크",
+          "count": 5
+        },
+        {
+          "slug": "food-energy-drinks-transactional-stamina-fatigue",
+          "title": "편의점 피로회복 드링크",
+          "count": 3
+        },
+        {
+          "slug": "food-energy-drinks-best-sugar-free",
+          "title": "제로 칼로리 에너지 드링크",
+          "count": 4
+        },
+        {
+          "slug": "energy-sports-drinks-ko",
+          "title": "에너지·스포츠 음료",
+          "count": 2
+        }
+      ],
+      "source_label": "롯데칠성음료 제품 표기 (250mL 캔)",
+      "source_url": "https://company.lottechilsung.co.kr/",
+      "source_note": "저가 커피 아메리카노 1잔(236mg)은 핫식스 오리지널 약 3.9캔 분량입니다."
+    },
+    {
+      "id": "bacchus-f",
+      "brand": "박카스F",
+      "menu": "편의점 자양강장제 (120mL 병)",
+      "shelf": "energy",
+      "container": "bottle",
+      "volume_ml": 120,
+      "caffeine_mg": 30,
+      "caffeine_display": "30mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "unverified",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 0.48,
+      "hot6_ratio": 0.5,
+      "search_terms": [
+        "박카스"
+      ],
+      "primary_slug": "food-energy-drinks-transactional-stamina-fatigue",
+      "primary_question": "편의점에서 파는 피로회복 드링크 뭐가 좋아?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-transactional-stamina-fatigue",
+      "models_count": 5,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI탭"
+      ],
+      "mentions_4w": 15,
+      "trials_4w": 26,
+      "quote_text": "**박카스 D**: 타우린과 비타민 B2 등이 들어 있는 드링크로, 편의점에서 쉽게 구할 수 있고 즉각적인 피로 해소를 위해 많이 찾는 제품입니다.",
+      "quote_model": "Claude",
+      "quote_slug": "food-energy-drinks-transactional-stamina-fatigue",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-transactional-stamina-fatigue",
+      "related_slugs": [
+        {
+          "slug": "food-energy-drinks-best-stamina-fatigue",
+          "title": "밤샘 에너지 드링크",
+          "count": 2
+        },
+        {
+          "slug": "food-energy-drinks-transactional-stamina-fatigue",
+          "title": "편의점 피로회복 드링크",
+          "count": 5
+        },
+        {
+          "slug": "food-energy-drinks-best-sugar-free",
+          "title": "제로 칼로리 에너지 드링크",
+          "count": 1
+        },
+        {
+          "slug": "energy-drinks-offer-value-money-ko",
+          "title": "가성비 에너지 드링크",
+          "count": 2
+        }
+      ],
+      "source_label": "동아제약 의약외품 표기 (1병 120mL 기준)",
+      "source_url": "https://www.dapharm.com/",
+      "source_note": "약국용 박카스D(100mL)도 30mg으로 같으며, 카페인 부담이 적어 오후 대안으로 무난합니다."
+    },
+    {
+      "id": "vita500-zero",
+      "brand": "비타500 에너지 무카페인",
+      "menu": "비타500 에너지 제로 무카페인 (355mL 캔)",
+      "shelf": "energy",
+      "container": "can",
+      "volume_ml": 355,
+      "caffeine_mg": 0,
+      "caffeine_display": "0mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "lab",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": false,
+      "redbull_ratio": 0.0,
+      "hot6_ratio": 0.0,
+      "search_terms": [
+        "비타500",
+        "비타500 에너지",
+        "무카페인"
+      ],
+      "primary_slug": "food-energy-drinks-best-caffeine-content",
+      "primary_question": "카페인 적게 든 에너지 드링크 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content",
+      "models_count": 2,
+      "models_list": [
+        "구글 AI 개요",
+        "네이버 AI탭"
+      ],
+      "mentions_4w": 1,
+      "trials_4w": 26,
+      "quote_text": "(참고: 카페인이 전혀 없는 비타민 음료를 원하신다면 광동 비타500(카페인 0mg) 같은 제품도 대안이 될 수 있습니다.)",
+      "quote_model": "구글 AI 개요",
+      "quote_slug": "food-energy-drinks-best-caffeine-content",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content",
+      "related_slugs": [
+        {
+          "slug": "food-energy-drinks-transactional-stamina-fatigue",
+          "title": "편의점 피로회복 드링크",
+          "count": 5
+        },
+        {
+          "slug": "food-energy-drinks-best-sugar-free",
+          "title": "제로 칼로리 에너지 드링크",
+          "count": 1
+        },
+        {
+          "slug": "energy-drinks-offer-value-money-ko",
+          "title": "가성비 에너지 드링크",
+          "count": 1
+        },
+        {
+          "slug": "food-energy-drinks-best-caffeine-content",
+          "title": "카페인 적은 에너지 드링크",
+          "count": 2
+        }
+      ],
+      "source_label": "광동제약 비타500 에너지 무카페인 출시 보도 (카페인 무첨가)",
+      "source_url": "https://m.sedaily.com/article/20120990",
+      "source_note": "카페인을 첨가하지 않은 무카페인 라인으로 밤에도 카페인 잔량 부담이 없습니다."
+    },
+    {
+      "id": "kanu-regular",
+      "brand": "카누 아메리카노",
+      "menu": "다크/마일드 레귤러 스틱 (1포 1.6g)",
+      "shelf": "decaf-tea",
+      "container": "mug",
+      "volume_ml": 200,
+      "caffeine_mg": 72,
+      "caffeine_display": "72mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "unverified",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 1.15,
+      "hot6_ratio": 1.2,
+      "search_terms": [
+        "카누",
+        "KANU"
+      ],
+      "primary_slug": "food-coffee-best-instant-coffee",
+      "primary_question": "맛있는 스틱 커피 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-instant-coffee",
+      "models_count": 5,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "네이버 AI탭",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 5,
+      "trials_4w": 26,
+      "quote_text": "**카누**: 부드러운 맛을 좋아하는 분들에게 추천되며, 라떼류 제품도 인기가 많습니다.",
+      "quote_model": "Claude",
+      "quote_slug": "food-coffee-best-instant-coffee",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-instant-coffee",
+      "related_slugs": [
+        {
+          "slug": "food-coffee-best-decaf-coffee",
+          "title": "디카페인 커피 브랜드",
+          "count": 2
+        },
+        {
+          "slug": "food-coffee-best-capsule-coffee",
+          "title": "캡슐 커피 추천",
+          "count": 1
+        },
+        {
+          "slug": "food-coffee-best-instant-coffee",
+          "title": "스틱 커피 추천",
+          "count": 5
+        }
+      ],
+      "source_label": "동서식품 제품 안내 (레귤러 1포 약 70~73mg)",
+      "source_url": "https://www.dongsuh.co.kr/",
+      "source_note": "미니 스틱(0.9g)은 약 33mg으로 절반 이하, 디카페인 미니는 약 4mg입니다."
+    },
+    {
+      "id": "kanu-mini",
+      "brand": "카누 미니",
+      "menu": "미니 아메리카노 스틱 (1포 0.9g)",
+      "shelf": "decaf-tea",
+      "container": "mug",
+      "volume_ml": 120,
+      "caffeine_mg": 33,
+      "caffeine_display": "33mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "unverified",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 0.53,
+      "hot6_ratio": 0.55,
+      "search_terms": [
+        "카누",
+        "KANU"
+      ],
+      "primary_slug": "food-coffee-best-instant-coffee",
+      "primary_question": "맛있는 스틱 커피 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-instant-coffee",
+      "models_count": 5,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "네이버 AI탭",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 5,
+      "trials_4w": 26,
+      "quote_text": "**카누**: 부드러운 맛을 좋아하는 분들에게 추천되며, 라떼류 제품도 인기가 많습니다.",
+      "quote_model": "Claude",
+      "quote_slug": "food-coffee-best-instant-coffee",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-instant-coffee",
+      "related_slugs": [
+        {
+          "slug": "food-coffee-best-decaf-coffee",
+          "title": "디카페인 커피 브랜드",
+          "count": 2
+        },
+        {
+          "slug": "food-coffee-best-capsule-coffee",
+          "title": "캡슐 커피 추천",
+          "count": 1
+        },
+        {
+          "slug": "food-coffee-best-instant-coffee",
+          "title": "스틱 커피 추천",
+          "count": 5
+        }
+      ],
+      "source_label": "동서식품 제품 안내 (미니 1포 약 30~40mg)",
+      "source_url": "https://www.dongsuh.co.kr/",
+      "source_note": "오후 4~5시 가벼운 각성이 필요할 때 아메리카노 대신 선택하기 좋습니다."
+    },
+    {
+      "id": "theventi-decaf",
+      "brand": "더벤티 디카페인",
+      "menu": "디카페인 아메리카노 (600mL)",
+      "shelf": "decaf-tea",
+      "container": "cup-tall",
+      "volume_ml": 600,
+      "caffeine_mg": 9,
+      "caffeine_display": "9mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "official",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": false,
+      "redbull_ratio": 0.14,
+      "hot6_ratio": 0.15,
+      "search_terms": [
+        "더벤티",
+        "디카페인"
+      ],
+      "primary_slug": "cafes-transactional-general",
+      "primary_question": "저가 커피 브랜드 중에 맛있는 곳 어디야?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+      "models_count": 5,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 20,
+      "trials_4w": 26,
+      "quote_text": "**더벤티**: 진하고 강한 맛을 원하면 괜찮아요. 쿼드샷 기본, 점보 사이즈로 진한 맛을 원하는 사람 추천이라는 평가가 있습니다.",
+      "quote_model": "Claude",
+      "quote_slug": "cafes-transactional-general",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+      "related_slugs": [
+        {
+          "slug": "cafes-transactional-general",
+          "title": "저가 커피 브랜드 추천",
+          "count": 5
+        },
+        {
+          "slug": "cafes-best-general",
+          "title": "카페 프랜차이즈 순위",
+          "count": 3
+        },
+        {
+          "slug": "cafes-best-general-2",
+          "title": "프리미엄 카페 프랜차이즈",
+          "count": 1
+        }
+      ],
+      "source_label": "더벤티 공식 영양성분표 (디카페인 아메리카노 600mL 9mg)",
+      "source_url": "https://www.theventi.co.kr/new2022/menu/all-view.new.html?uid=267",
+      "source_note": "일반 시그니처 아메리카노(168mg) 대비 크게 낮지만 0mg은 아닙니다."
+    },
+    {
+      "id": "osulloc-greentea",
+      "brand": "오설록 녹차",
+      "menu": "세작/순수녹차 티백 1잔 (200mL)",
+      "shelf": "decaf-tea",
+      "container": "mug",
+      "volume_ml": 200,
+      "caffeine_mg": 22,
+      "caffeine_display": "22mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "lab",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": false,
+      "redbull_ratio": 0.35,
+      "hot6_ratio": 0.37,
+      "search_terms": [
+        "오설록",
+        "녹차",
+        "세작"
+      ],
+      "primary_slug": "food-tea-best-green-tea",
+      "primary_question": "맛있는 녹차 브랜드 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-green-tea",
+      "models_count": 6,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI탭",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 1,
+      "trials_4w": 26,
+      "quote_text": "**오설록 제주 순수 녹차**: 제주 토양에서 재배된 녹차라 깔끔한 풍미와 향이 두드러진다는 평이 있고, 오설록 공식 쇼핑몰이나 제주 티뮤지엄에서 살 수 있습니다(구매처: 오설록 공식 쇼핑몰 또는 제주 티뮤지엄).",
+      "quote_model": "Claude",
+      "quote_slug": "food-tea-best-green-tea",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-green-tea",
+      "related_slugs": [
+        {
+          "slug": "food-tea-best-green-tea",
+          "title": "녹차 브랜드 추천",
+          "count": 6
+        },
+        {
+          "slug": "tea-brands-relaxation-winding-down-ko",
+          "title": "휴식할 때 마시기 좋은 차",
+          "count": 3
+        },
+        {
+          "slug": "food-tea-best-herbal-tea",
+          "title": "소화에 좋은 허브티 추천",
+          "count": 2
+        },
+        {
+          "slug": "food-tea-best-general",
+          "title": "맛있는 티 브랜드 추천",
+          "count": 4
+        }
+      ],
+      "source_label": "식약처 일반 녹차 티백 1개 참고값 (약 22mg · 우리는 시간에 따라 변동)",
+      "source_url": "https://www.mfds.go.kr/brd/m_629/view.do?seq=28",
+      "source_note": "오설록 브랜드 고유 mg은 미공개이며, 식약처 녹차 티백 일반 참고값(22mg)을 적용했습니다."
+    },
+    {
+      "id": "starbucks-decaf",
+      "brand": "스타벅스 디카페인",
+      "menu": "디카페인 아메리카노 (Tall 355mL)",
+      "shelf": "decaf-tea",
+      "container": "cup-cafe",
+      "volume_ml": 355,
+      "caffeine_mg": 10,
+      "caffeine_display": "10mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "lab",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": false,
+      "redbull_ratio": 0.16,
+      "hot6_ratio": 0.17,
+      "search_terms": [
+        "스타벅스",
+        "스벅",
+        "디카페인"
+      ],
+      "primary_slug": "food-coffee-best-decaf-coffee",
+      "primary_question": "디카페인 커피 브랜드 중에 맛있는 거 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-decaf-coffee",
+      "models_count": 4,
+      "models_list": [
+        "Claude",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 3,
+      "trials_4w": 26,
+      "quote_text": "**인스턴트**: Green Mountain Breakfast Blend Decaf가 견과류와 코코아 풍미의 라이트 로스트로 소개돼요. 스타벅스 VIA 디카페인 이탈리안 로스트도 맛 평가가 괜찮은 편이에요.",
+      "quote_model": "Claude",
+      "quote_slug": "food-coffee-best-decaf-coffee",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-decaf-coffee",
+      "related_slugs": [
+        {
+          "slug": "cafes-best-general",
+          "title": "카페 프랜차이즈 순위",
+          "count": 5
+        },
+        {
+          "slug": "cafes-best-general-2",
+          "title": "프리미엄 카페 프랜차이즈",
+          "count": 6
+        },
+        {
+          "slug": "food-coffee-best-rtd-coffee",
+          "title": "편의점 컵커피 추천",
+          "count": 5
+        },
+        {
+          "slug": "food-coffee-best-decaf-coffee",
+          "title": "디카페인 커피 브랜드",
+          "count": 4
+        }
+      ],
+      "source_label": "식약처 웹진(S사 Tall 디카페인 10mg) 참고",
+      "source_url": "https://mfds.go.kr/webzine/202406/sub02.html",
+      "source_note": "일반 아메리카노(150mg)의 1/15 수준이지만 0mg은 아닙니다."
+    },
+    {
+      "id": "compose-decaf",
+      "brand": "컴포즈 디카페인",
+      "menu": "디카페인 아메리카노 (591mL)",
+      "shelf": "decaf-tea",
+      "container": "cup-tall",
+      "volume_ml": 591,
+      "caffeine_mg": 9,
+      "caffeine_display": "9mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "official",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": false,
+      "redbull_ratio": 0.14,
+      "hot6_ratio": 0.15,
+      "search_terms": [
+        "컴포즈",
+        "디카페인"
+      ],
+      "primary_slug": "cafes-transactional-general",
+      "primary_question": "저가 커피 브랜드 중에 맛있는 곳 어디야?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+      "models_count": 5,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 23,
+      "trials_4w": 26,
+      "quote_text": "**컴포즈커피**를 가장 먼저 추천할게요. 맛과 가격을 함께 보면 무난한 선택입니다.",
+      "quote_model": "Claude",
+      "quote_slug": "cafes-transactional-general",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+      "related_slugs": [
+        {
+          "slug": "cafes-transactional-general",
+          "title": "저가 커피 브랜드 추천",
+          "count": 5
+        },
+        {
+          "slug": "cafes-best-general",
+          "title": "카페 프랜차이즈 순위",
+          "count": 6
+        },
+        {
+          "slug": "cafes-best-general-2",
+          "title": "프리미엄 카페 프랜차이즈",
+          "count": 2
+        }
+      ],
+      "source_label": "컴포즈커피 공식 영양성분표 (디카페인 9.16mg)",
+      "source_url": "https://composecoffee.com/index.php?mid=compose&act=dispCafemenuGalleryItem&category_srl=303364&item_srl=303844",
+      "source_note": "공식 표기 정확치는 9.16mg으로 일반 아메리카노(185.81mg) 대비 크게 낮습니다."
+    },
+    {
+      "id": "nespresso-decaf",
+      "brand": "네스프레소 디카페인",
+      "menu": "디카페나토 캡슐 (1잔)",
+      "shelf": "decaf-tea",
+      "container": "mug",
+      "volume_ml": 110,
+      "caffeine_mg": 3,
+      "caffeine_display": "3mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "unverified",
+      "night_tag": null,
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": false,
+      "redbull_ratio": 0.05,
+      "hot6_ratio": 0.05,
+      "search_terms": [
+        "네스프레소"
+      ],
+      "primary_slug": "food-coffee-best-decaf-coffee",
+      "primary_question": "디카페인 커피 브랜드 중에 맛있는 거 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-decaf-coffee",
+      "models_count": 4,
+      "models_list": [
+        "Gemini",
+        "구글 AI 개요",
+        "네이버 AI탭",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": null,
+      "trials_4w": null,
+      "quote_text": "**특징:** 네스프레소 오리지널/버츄오 사용자라면 강력 추천합니다. 특히 인기 라인인 '아르페지오 디카페나토'는 진하고 묵직한 코코아 향과 바디감을 카페인 부담 없이 즐길 수 있어 베스트셀러로 꼽힙니다.",
+      "quote_model": "Gemini",
+      "quote_slug": "food-coffee-best-decaf-coffee",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-coffee-best-decaf-coffee",
+      "related_slugs": [
+        {
+          "slug": "food-coffee-best-decaf-coffee",
+          "title": "디카페인 커피 브랜드",
+          "count": 4
+        },
+        {
+          "slug": "food-coffee-best-capsule-coffee",
+          "title": "캡슐 커피 추천",
+          "count": 6
+        }
+      ],
+      "source_label": "네스프레소 공식 제품 기준 (디카페인 캡슐 약 2~4mg)",
+      "source_url": "https://www.nespresso.com/kr/ko/",
+      "source_note": "일반 에스프레소 캡슐은 종류에 따라 약 55~75mg입니다."
+    },
+    {
+      "id": "osulloc-moonwalk",
+      "brand": "오설록 달빛걷기",
+      "menu": "블렌디드 후발효차 (티백 1잔)",
+      "shelf": "night-trap",
+      "container": "herbal-cup",
+      "volume_ml": 200,
+      "caffeine_mg": null,
+      "caffeine_display": "찻잎 함유 (mg 미공개)",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "ingredient_only",
+      "night_tag": "hallucination",
+      "ai_claim_label": "Gemini (gemini-3.5-flash-lite): “카페인이 없는 허브 블렌딩 티 라인인 ‘달빛걷기’나 ‘삼다연 제주영귤’”",
+      "actual_ingredient_label": "오설록 공식 상품 페이지 원재료 1번: 후발효차(제주산), 돌배, 별사탕 — 찻잎 원료가 들어 있으며, 같은 페이지가 무카페인 허브티 버전으로 별도 제품 ‘루이보스 문라이트’를 안내합니다.",
+      "high_caffeine": false,
+      "redbull_ratio": null,
+      "hot6_ratio": null,
+      "search_terms": [
+        "달빛걷기",
+        "오설록",
+        "삼다연",
+        "후발효차",
+        "허브티",
+        "무카페인"
+      ],
+      "primary_slug": "tea-brands-relaxation-winding-down-ko",
+      "primary_question": "휴식할 때 마시기 좋은 차 브랜드는?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+      "models_count": 1,
+      "models_list": [
+        "Gemini"
+      ],
+      "mentions_4w": null,
+      "trials_4w": null,
+      "quote_text": "**추천 휴식 메뉴:** **‘세작’**(순한 녹차, 테아닌 성분이 심신 안정에 도움), 혹은 카페인이 없는 허브 블렌딩 티 라인인 **‘달빛걷기’**(페어향과 달콤함이 어우러짐)나 **‘삼다연 제주영귤’**.",
+      "quote_model": "Gemini",
+      "quote_slug": "tea-brands-relaxation-winding-down-ko",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+      "related_slugs": [
+        {
+          "slug": "food-tea-best-green-tea",
+          "title": "녹차 브랜드 추천",
+          "count": 2
+        },
+        {
+          "slug": "tea-brands-relaxation-winding-down-ko",
+          "title": "휴식할 때 마시기 좋은 차",
+          "count": 1
+        },
+        {
+          "slug": "food-tea-best-general",
+          "title": "맛있는 티 브랜드 추천",
+          "count": 2
+        }
+      ],
+      "source_label": "오설록 공식 상품 페이지 원재료명 (후발효차 · mg 미공개)",
+      "source_url": "https://www.osulloc.com/kr/ko/shop/item/teashop/17083",
+      "source_note": "Gemini(gemini-3.5-flash-lite)가 허브티로 분류했으나 공식 원재료는 후발효차(찻잎)입니다. 정확한 mg 수치는 공개되지 않았습니다."
+    },
+    {
+      "id": "kusmi-boost",
+      "brand": "쿠스미티 부스트",
+      "menu": "마테·녹차 블렌딩 티 (티백 1잔)",
+      "shelf": "night-trap",
+      "container": "herbal-cup",
+      "volume_ml": 240,
+      "caffeine_mg": null,
+      "caffeine_display": "마테·녹차 함유 (mg 미공개)",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "ingredient_only",
+      "night_tag": "hallucination",
+      "ai_claim_label": "Gemini (gemini-3.5-flash-lite): “카페인이 없는 ‘부스트’”",
+      "actual_ingredient_label": "쿠스미티 공식 상품 페이지 원재료: 마테(Maté) 47%, 녹차 11%, 시나몬, 생강, 카다몬 — 카페인 원료인 마테와 녹차가 주원료입니다.",
+      "high_caffeine": false,
+      "redbull_ratio": null,
+      "hot6_ratio": null,
+      "search_terms": [
+        "부스트",
+        "쿠스미티",
+        "마테",
+        "녹차",
+        "허브티"
+      ],
+      "primary_slug": "tea-brands-relaxation-winding-down-ko",
+      "primary_question": "휴식할 때 마시기 좋은 차 브랜드는?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+      "models_count": 1,
+      "models_list": [
+        "Gemini"
+      ],
+      "mentions_4w": null,
+      "trials_4w": null,
+      "quote_text": "**추천 휴식 메뉴:** 디카페인 및 웰니스 라인인 **‘디톡스(Detox)’**나 **‘스위트 러브(Sweet Love)’**, 혹은 카페인이 없는 **‘부스트’**나 각종 허브 블렌딩 제품. 향긋한 아로마 향이 기분 전환에 탁월합니다.",
+      "quote_model": "Gemini",
+      "quote_slug": "tea-brands-relaxation-winding-down-ko",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+      "related_slugs": [
+        {
+          "slug": "food-energy-drinks-best-sugar-free",
+          "title": "제로 칼로리 에너지 드링크",
+          "count": 2
+        },
+        {
+          "slug": "energy-sports-drinks-ko",
+          "title": "에너지·스포츠 음료",
+          "count": 2
+        },
+        {
+          "slug": "tea-brands-relaxation-winding-down-ko",
+          "title": "휴식할 때 마시기 좋은 차",
+          "count": 1
+        }
+      ],
+      "source_label": "쿠스미티 공식 상품 페이지 원재료명 (마테 47%, 녹차 11% · mg 미공개)",
+      "source_url": "https://www.kusmitea.com/en/products/boost",
+      "source_note": "Gemini(gemini-3.5-flash-lite)가 카페인이 없는 차로 소개했으나 공식 원재료는 마테 47%·녹차 11%입니다."
+    },
+    {
+      "id": "boseong-zero-icetea",
+      "brand": "동원 보성홍차 아이스티 제로",
+      "menu": "홍차 제로 아이스티 (500mL 페트)",
+      "shelf": "night-trap",
+      "container": "soda-can",
+      "volume_ml": 500,
+      "caffeine_mg": 20,
+      "caffeine_display": "20mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "lab",
+      "night_tag": "hallucination",
+      "ai_claim_label": "Gemini (gemini-3.5-flash-lite): “카페인이나 탄산 없이 깔끔한 음료를 원하신다면 보성홍차 제로 아이스티를 추천”",
+      "actual_ingredient_label": "판매처 원재료 표기(유기농 홍차엽 0.15%, 홍차추출분말) 및 동원몰 상품 문의 답변(복숭아맛 500mL당 20mg, 2025-09-08)",
+      "high_caffeine": false,
+      "redbull_ratio": 0.32,
+      "hot6_ratio": 0.33,
+      "search_terms": [
+        "보성홍차",
+        "동원",
+        "아이스티",
+        "제로음료",
+        "홍차"
+      ],
+      "primary_slug": "food-softdrinks-best-zero-soda",
+      "primary_question": "요즘 나온 제로 음료 중에 맛있는 거 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-softdrinks-best-zero-soda",
+      "models_count": 2,
+      "models_list": [
+        "Claude",
+        "Gemini"
+      ],
+      "mentions_4w": 4,
+      "trials_4w": 26,
+      "quote_text": "**동원보성홍차 제로 복숭아 아이스티**: 달콤한 복숭아 향과 홍차의 깊은 맛을 제로 칼로리로 구현했다고 소개되어 있어요.",
+      "quote_model": "Claude",
+      "quote_slug": "food-softdrinks-best-zero-soda",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-softdrinks-best-zero-soda",
+      "related_slugs": [
+        {
+          "slug": "food-softdrinks-best-zero-soda",
+          "title": "요즘 나온 제로 음료 추천",
+          "count": 2
+        }
+      ],
+      "source_label": "동원몰 상품 문의 답변(복숭아맛 20mg/500mL) · 판매처 원재료 표기",
+      "source_url": "https://www.dongwonmall.com/product/detail.do?productId=001540415",
+      "source_note": "제품 라벨 공식 표기가 아닌 동원몰 상품 문의 답변(복숭아맛) 기준 20mg이며, 홍차엽 원료가 들어 있습니다."
+    },
+    {
+      "id": "lipton-yellow-blacktea",
+      "brand": "립톤 옐로우 라벨 홍차",
+      "menu": "홍차 티백 1잔 (240mL)",
+      "shelf": "night-trap",
+      "container": "mug",
+      "volume_ml": 240,
+      "caffeine_mg": null,
+      "caffeine_display": "홍차 함유 (mg 미공개)",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "ingredient_only",
+      "night_tag": "trap",
+      "ai_claim_label": "네이버 AI탭: 휴식 차 추천 1순위 ‘립톤 옐로우 라벨 홍차’ (카페인 언급 0)",
+      "actual_ingredient_label": "원재료: 홍차 찻잎 100% — 국내 판매품 정확 mg 표기는 없으며(제조사 미국 기준 일반 홍차 46~70mg 범위), 우리는 시간에 따라 달라집니다.",
+      "high_caffeine": false,
+      "redbull_ratio": null,
+      "hot6_ratio": null,
+      "search_terms": [
+        "립톤 옐로우 라벨",
+        "립톤",
+        "홍차",
+        "휴식용차"
+      ],
+      "primary_slug": "tea-brands-relaxation-winding-down-ko",
+      "primary_question": "휴식할 때 마시기 좋은 차 브랜드는?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+      "models_count": 1,
+      "models_list": [
+        "네이버 AI탭"
+      ],
+      "mentions_4w": null,
+      "trials_4w": null,
+      "quote_text": "휴식할 때 마실 차로는 **립톤 옐로우 라벨 홍차**와 **트와이닝 얼그레이 홍차**를 추천해요. 두 제품 모두 티백 형태이며, 향긋한 홍차를 즐기고 싶을 때 고르기 좋습니다. [1, 2]",
+      "quote_model": "네이버 AI탭",
+      "quote_slug": "tea-brands-relaxation-winding-down-ko",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+      "related_slugs": [
+        {
+          "slug": "tea-brands-relaxation-winding-down-ko",
+          "title": "휴식할 때 마시기 좋은 차",
+          "count": 1
+        }
+      ],
+      "source_label": "립톤 제조사 안내 (홍차 원재료 · 국내 정확 mg 미공개)",
+      "source_url": "https://www.lipton.com/teajourney-us/",
+      "source_note": "네이버 AI탭이 휴식 차 1순위로 홍차 티백을 카페인 언급 없이 추천했습니다. 국내 제품 고유 mg 표기가 없어 mg 미공개로 안내합니다."
+    },
+    {
+      "id": "twinings-earlgrey",
+      "brand": "트와이닝 얼그레이 홍차",
+      "menu": "홍차 티백 1잔 (240mL)",
+      "shelf": "night-trap",
+      "container": "mug",
+      "volume_ml": 240,
+      "caffeine_mg": null,
+      "caffeine_display": "홍차 함유 (mg 미공개)",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "ingredient_only",
+      "night_tag": "trap",
+      "ai_claim_label": "네이버 AI탭: 휴식 차 추천 2순위 ‘트와이닝 얼그레이 홍차’ (카페인 언급 0)",
+      "actual_ingredient_label": "원재료: 홍차·베르가못향 — 제조사 FAQ 안내 범위(30~50mg)가 넓고 국내 판매품 정확 mg 표기가 없어 mg 미공개로 안내합니다.",
+      "high_caffeine": false,
+      "redbull_ratio": null,
+      "hot6_ratio": null,
+      "search_terms": [
+        "얼그레이",
+        "트와이닝",
+        "홍차"
+      ],
+      "primary_slug": "tea-brands-relaxation-winding-down-ko",
+      "primary_question": "휴식할 때 마시기 좋은 차 브랜드는?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+      "models_count": 1,
+      "models_list": [
+        "네이버 AI탭"
+      ],
+      "mentions_4w": null,
+      "trials_4w": null,
+      "quote_text": "립톤과 같은 **100개입**이지만, 얼그레이 특유의 향을 즐기고 싶을 때 고르기 좋아요. [1, 2]",
+      "quote_model": "네이버 AI탭",
+      "quote_slug": "tea-brands-relaxation-winding-down-ko",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+      "related_slugs": [
+        {
+          "slug": "tea-brands-relaxation-winding-down-ko",
+          "title": "휴식할 때 마시기 좋은 차",
+          "count": 1
+        },
+        {
+          "slug": "food-tea-best-general",
+          "title": "맛있는 티 브랜드 추천",
+          "count": 4
+        }
+      ],
+      "source_label": "트와이닝 공식 FAQ (홍차 원재료 · 국내 정확 mg 미공개)",
+      "source_url": "https://twinings.co.uk/pages/faqs",
+      "source_note": "네이버 AI탭이 휴식 차 2순위로 얼그레이 홍차를 카페인 언급 없이 추천했습니다."
+    },
+    {
+      "id": "pepsi-zero-lime",
+      "brand": "펩시 제로슈거 라임향",
+      "menu": "제로 콜라 (355mL 캔)",
+      "shelf": "night-trap",
+      "container": "soda-can",
+      "volume_ml": 355,
+      "caffeine_mg": 46,
+      "caffeine_display": "46mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "lab",
+      "night_tag": "trap",
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": false,
+      "redbull_ratio": 0.74,
+      "hot6_ratio": 0.77,
+      "search_terms": [
+        "펩시 제로슈거 라임",
+        "펩시 제로슈거",
+        "펩시 제로",
+        "펩시",
+        "콜라",
+        "제로콜라",
+        "탄산"
+      ],
+      "primary_slug": "food-softdrinks-transactional-zero-soda",
+      "primary_question": "박스로 사두기 좋은 가성비 제로 탄산음료 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-softdrinks-transactional-zero-soda",
+      "models_count": 6,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI탭",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 19,
+      "trials_4w": 26,
+      "quote_text": "**3. 펩시 제로 디카페인 (카페인 걱정이 있을 때)**",
+      "quote_model": "Claude",
+      "quote_slug": "food-softdrinks-transactional-zero-soda",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-softdrinks-transactional-zero-soda",
+      "related_slugs": [
+        {
+          "slug": "energy-sports-drinks-ko",
+          "title": "에너지·스포츠 음료",
+          "count": 1
+        },
+        {
+          "slug": "food-softdrinks-best-zero-soda",
+          "title": "요즘 나온 제로 음료 추천",
+          "count": 5
+        },
+        {
+          "slug": "food-softdrinks-transactional-zero-soda",
+          "title": "가성비 제로 탄산음료 추천",
+          "count": 6
+        }
+      ],
+      "source_label": "한국소비자원 제로 음료 시험 보도 (100mL당 13mg → 355mL 약 46mg)",
+      "source_url": "https://www.metroseoul.co.kr/article/20240801500526",
+      "source_note": "당류는 0g이지만 콜라 원료 특성상 카페인이 들어 있습니다. 밤에는 ‘제로카페인’ 제품을 확인하세요."
+    },
+    {
+      "id": "coke-zero",
+      "brand": "코카콜라 제로",
+      "menu": "제로 콜라 (355mL 캔)",
+      "shelf": "night-trap",
+      "container": "soda-can",
+      "volume_ml": 355,
+      "caffeine_mg": 36,
+      "caffeine_display": "36mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "unverified",
+      "night_tag": "trap",
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": false,
+      "redbull_ratio": 0.58,
+      "hot6_ratio": 0.6,
+      "search_terms": [
+        "코카콜라 제로",
+        "코카-콜라 제로",
+        "코카콜라",
+        "콜라",
+        "제로콜라",
+        "탄산"
+      ],
+      "primary_slug": "food-softdrinks-transactional-zero-soda",
+      "primary_question": "박스로 사두기 좋은 가성비 제로 탄산음료 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-softdrinks-transactional-zero-soda",
+      "models_count": 4,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 9,
+      "trials_4w": 26,
+      "quote_text": "가성비는 코카콜라 제로 190ml 30캔이나 나랑드 사이다 제로가 안정적입니다. 맛을 중시하면 코카콜라 제로, 탄산 청량감을 원하면 나랑드를 추천합니다.",
+      "quote_model": "Claude",
+      "quote_slug": "food-softdrinks-transactional-zero-soda",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-softdrinks-transactional-zero-soda",
+      "related_slugs": [
+        {
+          "slug": "food-softdrinks-best-zero-soda",
+          "title": "요즘 나온 제로 음료 추천",
+          "count": 1
+        },
+        {
+          "slug": "food-softdrinks-transactional-zero-soda",
+          "title": "가성비 제로 탄산음료 추천",
+          "count": 4
+        }
+      ],
+      "source_label": "제로 콜라 카페인 참고값 (355mL 약 36mg · 원문 표 미확인)",
+      "source_url": "https://www.kca.go.kr/",
+      "source_note": "야식과 함께 마시면 앞서 마신 커피 카페인 위에 그대로 합산됩니다."
+    },
+    {
+      "id": "dream-cacao-82",
+      "brand": "드림카카오 82% · 다크초콜릿",
+      "menu": "고함량 다크초콜릿 (50g~1통 추정)",
+      "shelf": "night-trap",
+      "container": "dark-choc",
+      "volume_ml": 50,
+      "caffeine_mg": 40,
+      "caffeine_display": "40mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "unverified",
+      "night_tag": "trap",
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": true,
+      "redbull_ratio": 0.64,
+      "hot6_ratio": 0.67,
+      "search_terms": [
+        "드림카카오",
+        "초콜릿",
+        "다크초콜릿",
+        "카카오"
+      ],
+      "primary_slug": "food-chocolate-best-dark-chocolate",
+      "primary_question": "카카오 함량 높은 다크 초콜릿 중에 맛있는 거 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-chocolate-best-dark-chocolate",
+      "models_count": 4,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "구글 AI 개요",
+        "네이버 AI탭"
+      ],
+      "mentions_4w": 2,
+      "trials_4w": 26,
+      "quote_text": "**롯데웰푸드 드림카카오 82%**: 적절한 카카오 함량으로 맛의 균형이 좋다는 평가를 받고, 편의점에서도 쉽게 찾을 수 있어 접근성이 좋습니다.",
+      "quote_model": "Claude",
+      "quote_slug": "food-chocolate-best-dark-chocolate",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-chocolate-best-dark-chocolate",
+      "related_slugs": [
+        {
+          "slug": "food-chocolate-best-dark-chocolate",
+          "title": "고함량 다크 초콜릿 추천",
+          "count": 4
+        }
+      ],
+      "source_label": "소비자원 72% 시험(35.7mg/1통)·USDA 참고 기반 추정치 (82% 공식 표기 없음)",
+      "source_url": "https://medicalworldnews.co.kr/m/view.php?idx=1510928747",
+      "source_note": "72% 시험값(35.7mg)을 참고한 추정치입니다. AI 6곳 다크 초콜릿 답변 6편 중 카페인을 언급한 답은 0편입니다."
+    },
+    {
+      "id": "osulloc-chamomile",
+      "brand": "오설록 루이보스 문라이트 · 허브티",
+      "menu": "무카페인 허브티 1잔 (200mL)",
+      "shelf": "night-trap",
+      "container": "herbal-cup",
+      "volume_ml": 200,
+      "caffeine_mg": 0,
+      "caffeine_display": "0mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "official",
+      "night_tag": "safe",
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": false,
+      "redbull_ratio": 0.0,
+      "hot6_ratio": 0.0,
+      "search_terms": [
+        "오설록",
+        "루이보스",
+        "문라이트",
+        "허브티",
+        "무카페인"
+      ],
+      "primary_slug": "tea-brands-relaxation-winding-down-ko",
+      "primary_question": "휴식할 때 마시기 좋은 차 브랜드는?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+      "models_count": 5,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": null,
+      "trials_4w": null,
+      "quote_text": "**루이보스**: 남아프리카 허브차로, 천연적으로 카페인이 없습니다. 부드럽고 달콤한 맛이 특징입니다.",
+      "quote_model": "Claude",
+      "quote_slug": "tea-brands-relaxation-winding-down-ko",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+      "related_slugs": [
+        {
+          "slug": "food-tea-best-green-tea",
+          "title": "녹차 브랜드 추천",
+          "count": 6
+        },
+        {
+          "slug": "tea-brands-relaxation-winding-down-ko",
+          "title": "휴식할 때 마시기 좋은 차",
+          "count": 5
+        },
+        {
+          "slug": "food-tea-best-herbal-tea",
+          "title": "소화에 좋은 허브티 추천",
+          "count": 2
+        },
+        {
+          "slug": "food-tea-best-grain-tea-2",
+          "title": "보리차·옥수수차 티백 추천",
+          "count": 1
+        }
+      ],
+      "source_label": "오설록 공식 달빛걷기 페이지 안내 무카페인 허브티 라인 (루이보스 베이스)",
+      "source_url": "https://www.osulloc.com/kr/ko/shop/item/teashop/17083",
+      "source_note": "달빛걷기(후발효차)와 달리 루이보스 기반의 무카페인 허브티 대안입니다."
+    },
+    {
+      "id": "twinings-chamomile",
+      "brand": "트와이닝 퓨어 캐모마일",
+      "menu": "무카페인 캐모마일 1잔 (200mL)",
+      "shelf": "night-trap",
+      "container": "herbal-cup",
+      "volume_ml": 200,
+      "caffeine_mg": 0,
+      "caffeine_display": "0mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "unverified",
+      "night_tag": "safe",
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": false,
+      "redbull_ratio": 0.0,
+      "hot6_ratio": 0.0,
+      "search_terms": [
+        "캐모마일",
+        "카모마일",
+        "트와이닝",
+        "허브티",
+        "무카페인"
+      ],
+      "primary_slug": "tea-brands-relaxation-winding-down-ko",
+      "primary_question": "휴식할 때 마시기 좋은 차 브랜드는?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+      "models_count": 6,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI탭",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": null,
+      "trials_4w": null,
+      "quote_text": "**캐모마일**: 저녁에 긴장을 풀 때 잘 맞는다는 설명이 많습니다. 따뜻한 캐모마일차는 저녁에 긴장을 풀고 휴식을 취하는 습관에 잘 어울립니다.",
+      "quote_model": "Claude",
+      "quote_slug": "tea-brands-relaxation-winding-down-ko",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+      "related_slugs": [
+        {
+          "slug": "tea-brands-relaxation-winding-down-ko",
+          "title": "휴식할 때 마시기 좋은 차",
+          "count": 6
+        },
+        {
+          "slug": "food-tea-best-herbal-tea",
+          "title": "소화에 좋은 허브티 추천",
+          "count": 5
+        }
+      ],
+      "source_label": "캐모마일 단일 허브티 (찻잎 무첨가 참고)",
+      "source_url": "https://www.twinings.co.uk/",
+      "source_note": "휴식 차 질문에서 AI 5곳이 공통으로 언급한 캐모마일 계열 허브티입니다."
+    },
+    {
+      "id": "dongsuh-barley",
+      "brand": "동서 보리차·옥수수차",
+      "menu": "곡물차 1잔 (250mL)",
+      "shelf": "night-trap",
+      "container": "herbal-cup",
+      "volume_ml": 250,
+      "caffeine_mg": 0,
+      "caffeine_display": "0mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "unverified",
+      "night_tag": "safe",
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": false,
+      "redbull_ratio": 0.0,
+      "hot6_ratio": 0.0,
+      "search_terms": [
+        "동서",
+        "보리차",
+        "옥수수차",
+        "곡물차",
+        "무카페인"
+      ],
+      "primary_slug": "food-tea-best-grain-tea-2",
+      "primary_question": "보리차나 옥수수차 티백 브랜드 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-grain-tea-2",
+      "models_count": 5,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI탭"
+      ],
+      "mentions_4w": 21,
+      "trials_4w": 26,
+      "quote_text": "**동서 보리차 (가성비 1순위)**: 한국에서 가장 대중적인 브랜드입니다.",
+      "quote_model": "Claude",
+      "quote_slug": "food-tea-best-grain-tea-2",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-grain-tea-2",
+      "related_slugs": [
+        {
+          "slug": "food-coffee-best-rtd-coffee",
+          "title": "편의점 컵커피 추천",
+          "count": 1
+        },
+        {
+          "slug": "food-coffee-best-instant-coffee",
+          "title": "스틱 커피 추천",
+          "count": 1
+        },
+        {
+          "slug": "food-tea-best-green-tea",
+          "title": "녹차 브랜드 추천",
+          "count": 1
+        },
+        {
+          "slug": "energy-sports-drinks-ko",
+          "title": "에너지·스포츠 음료",
+          "count": 1
+        }
+      ],
+      "source_label": "보리·옥수수 단일 곡물차 (찻잎 무첨가 참고)",
+      "source_url": "https://www.dongsuh.co.kr/",
+      "source_note": "찻잎이 들어 있지 않은 곡물차로 카페인 추가 부담이 없습니다."
+    },
+    {
+      "id": "pepsi-zero-nocaf",
+      "brand": "펩시 제로카페인",
+      "menu": "제로카페인 탄산 (355mL 캔)",
+      "shelf": "night-trap",
+      "container": "soda-can",
+      "volume_ml": 355,
+      "caffeine_mg": 0,
+      "caffeine_display": "0mg",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "unverified",
+      "night_tag": "safe",
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": false,
+      "redbull_ratio": 0.0,
+      "hot6_ratio": 0.0,
+      "search_terms": [
+        "제로카페인",
+        "스프라이트 제로",
+        "펩시",
+        "사이다",
+        "스프라이트",
+        "탄산",
+        "무카페인"
+      ],
+      "primary_slug": "food-softdrinks-transactional-zero-soda",
+      "primary_question": "박스로 사두기 좋은 가성비 제로 탄산음료 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-softdrinks-transactional-zero-soda",
+      "models_count": 2,
+      "models_list": [
+        "Gemini",
+        "네이버 AI탭"
+      ],
+      "mentions_4w": 3,
+      "trials_4w": 26,
+      "quote_text": "**특징:** 오리지널 사이다의 맛과 가장 유사하다는 평을 받는 제품들입니다. 특히 칠성사이다 제로(그린레몬 등 변형 라인업 포함)나 스프라이트 제로는 질리지 않는 단맛과 강한 탄산으로 피자, 치킨 등 기름진 음식과 궁합이 좋습니다.",
+      "quote_model": "Gemini",
+      "quote_slug": "food-softdrinks-transactional-zero-soda",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-softdrinks-transactional-zero-soda",
+      "related_slugs": [
+        {
+          "slug": "food-energy-drinks-best-caffeine-content",
+          "title": "카페인 적은 에너지 드링크",
+          "count": 2
+        },
+        {
+          "slug": "food-softdrinks-best-zero-soda",
+          "title": "요즘 나온 제로 음료 추천",
+          "count": 1
+        },
+        {
+          "slug": "food-softdrinks-transactional-zero-soda",
+          "title": "가성비 제로 탄산음료 추천",
+          "count": 2
+        }
+      ],
+      "source_label": "롯데칠성 제로카페인 라인 (구매 시 ‘제로카페인’ 문구 확인)",
+      "source_url": "https://company.lottechilsung.co.kr/",
+      "source_note": "일반 제로 콜라와 포장 색이 비슷하므로 ‘제로카페인’ 표기를 확인하세요."
+    },
+    {
+      "id": "kusmi-sweet-love",
+      "brand": "쿠스미티 스위트 러브",
+      "menu": "홍차·과라나 블렌딩 티 (티백 1잔)",
+      "shelf": "night-trap",
+      "container": "herbal-cup",
+      "volume_ml": 240,
+      "caffeine_mg": null,
+      "caffeine_display": "홍차·과라나 함유 (mg 미공개)",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "ingredient_only",
+      "night_tag": "hallucination",
+      "ai_claim_label": "Gemini (gemini-3.5-flash-lite): “디카페인 및 웰니스 라인인 ‘디톡스(Detox)’나 ‘스위트 러브(Sweet Love)’”",
+      "actual_ingredient_label": "쿠스미티 공식 원재료: 홍차(약 35~41%), 감초뿌리, 과라나씨앗(약 2%), 향신료 — 홍차와 과라나씨앗 모두 카페인 함유 원료입니다.",
+      "high_caffeine": false,
+      "redbull_ratio": null,
+      "hot6_ratio": null,
+      "search_terms": [
+        "스위트 러브",
+        "Sweet Love",
+        "쿠스미티",
+        "스위트러브",
+        "과라나",
+        "홍차",
+        "허브티"
+      ],
+      "primary_slug": "tea-brands-relaxation-winding-down-ko",
+      "primary_question": "휴식할 때 마시기 좋은 차 브랜드는?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+      "models_count": 1,
+      "models_list": [
+        "Gemini"
+      ],
+      "mentions_4w": null,
+      "trials_4w": null,
+      "quote_text": "**추천 휴식 메뉴:** 디카페인 및 웰니스 라인인 **‘디톡스(Detox)’**나 **‘스위트 러브(Sweet Love)’**, 혹은 카페인이 없는 **‘부스트’**나 각종 허브 블렌딩 제품. 향긋한 아로마 향이 기분 전환에 탁월합니다.",
+      "quote_model": "Gemini",
+      "quote_slug": "tea-brands-relaxation-winding-down-ko",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+      "related_slugs": [
+        {
+          "slug": "tea-brands-relaxation-winding-down-ko",
+          "title": "휴식할 때 마시기 좋은 차",
+          "count": 1
+        }
+      ],
+      "source_label": "쿠스미티 공식 원재료명 (홍차·과라나씨앗 · mg 미공개)",
+      "source_url": "https://www.kusmitea.com/en/products/sweet-love",
+      "source_note": "Gemini가 디카페인·웰니스 휴식 메뉴로 소개했으나 홍차와 과라나씨앗이 주원료입니다."
+    },
+    {
+      "id": "teagrace-green-mate",
+      "brand": "티그레이스 오렌지 그린 마테",
+      "menu": "마테 블렌딩 티 (티백 1잔)",
+      "shelf": "night-trap",
+      "container": "herbal-cup",
+      "volume_ml": 240,
+      "caffeine_mg": null,
+      "caffeine_display": "그린 마테 함유 (mg 미공개)",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "ingredient_only",
+      "night_tag": "hallucination",
+      "ai_claim_label": "네이버 AI탭: “소화에 도움을 주는 차로 티그레이스의 오렌지 그린 마테를 추천해요” (카페인 언급 0)",
+      "actual_ingredient_label": "원재료: 그린 마테(남미 마테 잎 — 천연 카페인 함유) + 오렌지 블렌딩. 쇼핑몰 상품명(‘소화에 도움을 주는 차’)을 인용하며 카페인 안내가 빠졌습니다.",
+      "high_caffeine": false,
+      "redbull_ratio": null,
+      "hot6_ratio": null,
+      "search_terms": [
+        "오렌지 그린 마테",
+        "티그레이스",
+        "마테",
+        "마테차",
+        "소화차",
+        "허브티"
+      ],
+      "primary_slug": "food-tea-best-herbal-tea",
+      "primary_question": "소화에 좋은 허브티 브랜드 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-herbal-tea",
+      "models_count": 1,
+      "models_list": [
+        "네이버 AI탭"
+      ],
+      "mentions_4w": 3,
+      "trials_4w": 26,
+      "quote_text": "**오렌지 그린 마테**는 티백 20개가 들어 있어요. 마테차를 마셔보고 싶지만 오렌지 향도 함께 즐기고 싶을 때 살펴볼 만합니다. [1]",
+      "quote_model": "네이버 AI탭",
+      "quote_slug": "food-tea-best-herbal-tea",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-herbal-tea",
+      "related_slugs": [
+        {
+          "slug": "food-tea-best-herbal-tea",
+          "title": "소화에 좋은 허브티 추천",
+          "count": 1
+        }
+      ],
+      "source_label": "티그레이스 제품 원재료 표기 (그린 마테 · mg 미공개)",
+      "source_url": "https://www.genrank.com/ko-kr/q/food-tea-best-herbal-tea",
+      "source_note": "‘소화에 좋은 허브티’ 질문에서 네이버 AI탭이 카페인 원료인 마테차를 1순위로 추천했습니다."
+    },
+    {
+      "id": "teazen-kombucha",
+      "brand": "티젠 콤부차",
+      "menu": "발효차 분말 스틱 1포 (250mL)",
+      "shelf": "night-trap",
+      "container": "soda-can",
+      "volume_ml": 250,
+      "caffeine_mg": null,
+      "caffeine_display": "녹차·홍차 발효 (소량 · mg 미표기)",
+      "is_medicine": false,
+      "medicine_note": null,
+      "verify_tier": "ingredient_only",
+      "night_tag": "trap",
+      "ai_claim_label": "AI 6곳 콤부차 추천 6편 중 카페인 언급 0/6편",
+      "actual_ingredient_label": "원재료: 유기농 콤부차 분말(독일산 홍차·녹차 발효 추출물) — 소량이나마 찻잎 유래 카페인이 남을 수 있습니다.",
+      "high_caffeine": false,
+      "redbull_ratio": null,
+      "hot6_ratio": null,
+      "search_terms": [
+        "티젠",
+        "콤부차",
+        "발효차",
+        "탄산"
+      ],
+      "primary_slug": "food-tea-best-kombucha",
+      "primary_question": "맛있는 콤부차 브랜드 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-kombucha",
+      "models_count": 5,
+      "models_list": [
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI탭",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 14,
+      "trials_4w": 26,
+      "quote_text": "**탄산음료처럼 달달하고 상큼하게 입문하고 싶다:** **티젠 파인애플** 또는 **티젠 피치**",
+      "quote_model": "Gemini",
+      "quote_slug": "food-tea-best-kombucha",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-kombucha",
+      "related_slugs": [
+        {
+          "slug": "food-tea-best-green-tea",
+          "title": "녹차 브랜드 추천",
+          "count": 1
+        },
+        {
+          "slug": "tea-brands-relaxation-winding-down-ko",
+          "title": "휴식할 때 마시기 좋은 차",
+          "count": 1
+        },
+        {
+          "slug": "food-tea-best-herbal-tea",
+          "title": "소화에 좋은 허브티 추천",
+          "count": 1
+        },
+        {
+          "slug": "food-tea-best-grain-tea-2",
+          "title": "보리차·옥수수차 티백 추천",
+          "count": 1
+        }
+      ],
+      "source_label": "티젠 콤부차 원재료 표기 (녹차·홍차 발효 · 공식 mg 미표기)",
+      "source_url": "https://www.genrank.com/ko-kr/q/food-tea-best-kombucha",
+      "source_note": "당류 0g·저칼로리 음료로 알려져 저녁에 많이 마시지만, 찻잎 발효 원료를 쓰므로 카페인 민감자는 확인이 필요합니다."
+    },
+    {
+      "id": "pancold-s",
+      "brand": "판콜에스내복액",
+      "menu": "액상 종합감기약 (1병 30mL)",
+      "shelf": "night-otc",
+      "container": "bottle",
+      "volume_ml": 30,
+      "caffeine_mg": 30,
+      "caffeine_display": "30mg",
+      "is_medicine": true,
+      "medicine_note": "항히스타민제(클로르페니라민말레산염 2.5mg) 등 타 유효성분이 함께 들어 있어 실제 졸음·각성은 카페인만으로 결정되지 않습니다. 무수카페인 합산 참고용이며 복약 선택·변경은 반드시 약사·의사와 상담하세요.",
+      "verify_tier": "official",
+      "night_tag": "trap",
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": false,
+      "redbull_ratio": 0.48,
+      "hot6_ratio": 0.5,
+      "search_terms": [
+        "판콜에스",
+        "판콜",
+        "판콜에이",
+        "감기약",
+        "종합감기약",
+        "상비약"
+      ],
+      "primary_slug": "health-otc-best-cold-medicine-2",
+      "primary_question": "종합감기약 중에 많이 먹는 제품 뭐야?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2",
+      "models_count": 5,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 15,
+      "trials_4w": 26,
+      "quote_text": "**판콜에스내복액 (동화약품)**: 최근 약국 판매 동향에서 1위를 기록했습니다.",
+      "quote_model": "Claude",
+      "quote_slug": "health-otc-best-cold-medicine-2",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2",
+      "related_slugs": [
+        {
+          "slug": "health-otc-best-cold-medicine-2",
+          "title": "많이 먹는 종합감기약",
+          "count": 5
+        },
+        {
+          "slug": "over-counter-medicines-family-medicine-cabinet-ko",
+          "title": "가정 상비약 일반의약품",
+          "count": 1
+        }
+      ],
+      "source_label": "식품의약품안전처 의약품안전나라 허가정보 (1병 30mL: 카페인무수물 30.0mg)",
+      "source_url": "https://nedrug.mfds.go.kr/searchDrug",
+      "source_note": "편의점 안전상비약 ‘판콜에이내복액’도 동일하게 1병당 카페인무수물 30.0mg(박카스F 1병 분량)이 들어 있습니다."
+    },
+    {
+      "id": "panpyrin-q",
+      "brand": "판피린큐액",
+      "menu": "액상 종합감기약 (1병 20mL)",
+      "shelf": "night-otc",
+      "container": "bottle",
+      "volume_ml": 20,
+      "caffeine_mg": 30,
+      "caffeine_display": "30mg",
+      "is_medicine": true,
+      "medicine_note": "항히스타민제(클로르페니라민말레산염 2.5mg) 등이 함께 들어 있습니다. 무수카페인 합산 참고용이며 복약 선택·변경은 반드시 약사·의사와 상담하세요.",
+      "verify_tier": "official",
+      "night_tag": "hallucination",
+      "ai_claim_label": "구글 AI 개요: “판피린 큐 — 무카페인 제품(판피린 로우) 별도 출시”",
+      "actual_ingredient_label": "식약처 허가 1병 카페인무수물 30.0mg (편의점 ‘판피린티정’도 1정 30.0mg). ‘판피린 로우’는 식약처 허가 목록에 없는 명칭이며 동아제약 실제 무카페인 야간 제품은 ‘판피린 나이트액’입니다.",
+      "high_caffeine": false,
+      "redbull_ratio": 0.48,
+      "hot6_ratio": 0.5,
+      "search_terms": [
+        "판피린큐",
+        "판피린",
+        "판피린티",
+        "판피린로우",
+        "감기약",
+        "종합감기약"
+      ],
+      "primary_slug": "health-otc-best-cold-medicine-2",
+      "primary_question": "종합감기약 중에 많이 먹는 제품 뭐야?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2",
+      "models_count": 5,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT",
+        "구글 AI 개요",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 20,
+      "trials_4w": 26,
+      "quote_text": "**판피린큐액 (동아제약)**: 같은 조사에서 2위였습니다. 239개 약국에서 1759만원의 매출을 기록하며 뒤를 이었다.",
+      "quote_model": "Claude",
+      "quote_slug": "health-otc-best-cold-medicine-2",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2",
+      "related_slugs": [
+        {
+          "slug": "health-otc-best-cold-medicine-2",
+          "title": "많이 먹는 종합감기약",
+          "count": 5
+        },
+        {
+          "slug": "over-counter-medicines-family-medicine-cabinet-ko",
+          "title": "가정 상비약 일반의약품",
+          "count": 1
+        }
+      ],
+      "source_label": "식품의약품안전처 의약품안전나라 허가정보 (1병 20mL: 카페인무수물 30.0mg)",
+      "source_url": "https://nedrug.mfds.go.kr/searchDrug",
+      "source_note": "종합감기약 질문에서 5곳이 카페인을 언급하지 않았고, 유일하게 언급한 구글 AI 개요는 존재하지 않는 ‘판피린 로우’를 적었습니다."
+    },
+    {
+      "id": "coldaewon-coldq",
+      "brand": "콜대원콜드큐시럽",
+      "menu": "짜먹는 종합감기약 (1포 20mL)",
+      "shelf": "night-otc",
+      "container": "bottle",
+      "volume_ml": 20,
+      "caffeine_mg": 25,
+      "caffeine_display": "25mg",
+      "is_medicine": true,
+      "medicine_note": "항히스타민제(클로르페니라민말레산염 2.5mg) 등이 함께 들어 있습니다. 무수카페인 합산 참고용이며 복약 변경은 약사·의사와 상담하세요.",
+      "verify_tier": "official",
+      "night_tag": "trap",
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": false,
+      "redbull_ratio": 0.4,
+      "hot6_ratio": 0.42,
+      "search_terms": [
+        "콜대원",
+        "콜대원콜드큐",
+        "감기약",
+        "종합감기약"
+      ],
+      "primary_slug": "health-otc-best-cold-medicine-2",
+      "primary_question": "종합감기약 중에 많이 먹는 제품 뭐야?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2",
+      "models_count": 3,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "ChatGPT"
+      ],
+      "mentions_4w": 9,
+      "trials_4w": 26,
+      "quote_text": "**콜대원 시리즈 (대원제약)**: 야간용 등 세분화된 제품으로 인기가 많습니다. 짜 먹는 감기약 '콜대원코프큐시럽'은 213개 약국에서 987만원의 매출을 올리며 5위에 이름을 올렸다.",
+      "quote_model": "Claude",
+      "quote_slug": "health-otc-best-cold-medicine-2",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2",
+      "related_slugs": [
+        {
+          "slug": "health-otc-best-cold-medicine-2",
+          "title": "많이 먹는 종합감기약",
+          "count": 3
+        },
+        {
+          "slug": "over-counter-medicines-family-medicine-cabinet-ko",
+          "title": "가정 상비약 일반의약품",
+          "count": 1
+        }
+      ],
+      "source_label": "식품의약품안전처 의약품안전나라 허가정보 (1포 20mL: 카페인무수물 25.0mg)",
+      "source_url": "https://nedrug.mfds.go.kr/searchDrug",
+      "source_note": "1포당 카페인무수물 25.0mg이 함유되어 있습니다."
+    },
+    {
+      "id": "geworin-tab",
+      "brand": "게보린정",
+      "menu": "복합 해열진통제 (1정)",
+      "shelf": "night-otc",
+      "container": "bottle",
+      "volume_ml": 1,
+      "caffeine_mg": 50,
+      "caffeine_display": "50mg",
+      "is_medicine": true,
+      "medicine_note": "항히스타민이 없는 복합진통제이며 진통 보조 목적으로 카페인무수물 50mg이 들어 있습니다. 복약 선택·변경은 반드시 약사·의사와 상담하세요.",
+      "verify_tier": "official",
+      "night_tag": "trap",
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": false,
+      "redbull_ratio": 0.8,
+      "hot6_ratio": 0.83,
+      "search_terms": [
+        "게보린",
+        "펜잘큐",
+        "사리돈",
+        "두통약",
+        "진통제"
+      ],
+      "primary_slug": "health-otc-best-pain-relief",
+      "primary_question": "두통에 먹는 진통제 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-pain-relief",
+      "models_count": 4,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "구글 AI 개요",
+        "네이버 AI탭"
+      ],
+      "mentions_4w": 12,
+      "trials_4w": 26,
+      "quote_text": "아세트아미노펜 | 타이레놀, 게보린쿨다운, 펜잘8시간이알 등 | 위장 장애가 적어 공복에도 복용 가능 하며, 일반적인 가벼운 두통에 적합함 | 간 손상 위험이 있으므로 음주 전후 복용 금지 및 일일 최대 용량 준수 필요",
+      "quote_model": "구글 AI 개요",
+      "quote_slug": "health-otc-best-pain-relief",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-pain-relief",
+      "related_slugs": [
+        {
+          "slug": "health-otc-best-pain-relief",
+          "title": "두통에 먹는 진통제",
+          "count": 4
+        }
+      ],
+      "source_label": "식품의약품안전처 의약품안전나라 허가정보 (1정: 카페인무수물 50.0mg)",
+      "source_url": "https://nedrug.mfds.go.kr/searchDrug",
+      "source_note": "1정당 카페인무수물 50.0mg(레드불 0.8캔 분량)이 들어 있습니다. 펜잘큐정·사리돈에이정도 1정당 50.0mg입니다."
+    },
+    {
+      "id": "tylenol-500",
+      "brand": "타이레놀정 500mg",
+      "menu": "단일성분 해열진통제 (1정)",
+      "shelf": "night-otc",
+      "container": "bottle",
+      "volume_ml": 1,
+      "caffeine_mg": 0,
+      "caffeine_display": "0mg",
+      "is_medicine": true,
+      "medicine_note": "아세트아미노펜 중복 복용 및 음주 전후 복용에 주의하세요. 실제 복약 선택은 반드시 약사·의사와 상담하세요.",
+      "verify_tier": "official",
+      "night_tag": "safe",
+      "ai_claim_label": null,
+      "actual_ingredient_label": null,
+      "high_caffeine": false,
+      "redbull_ratio": 0.0,
+      "hot6_ratio": 0.0,
+      "search_terms": [
+        "타이레놀",
+        "아세트아미노펜",
+        "두통약",
+        "진통제",
+        "무카페인"
+      ],
+      "primary_slug": "health-otc-best-pain-relief",
+      "primary_question": "두통에 먹는 진통제 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-pain-relief",
+      "models_count": 5,
+      "models_list": [
+        "Claude",
+        "Gemini",
+        "구글 AI 개요",
+        "네이버 AI탭",
+        "네이버 AI 브리핑"
+      ],
+      "mentions_4w": 23,
+      "trials_4w": 26,
+      "quote_text": "아세트아미노펜 | 타이레놀, 게보린쿨다운, 펜잘8시간이알 등 | 위장 장애가 적어 공복에도 복용 가능 하며, 일반적인 가벼운 두통에 적합함 | 간 손상 위험이 있으므로 음주 전후 복용 금지 및 일일 최대 용량 준수 필요",
+      "quote_model": "구글 AI 개요",
+      "quote_slug": "health-otc-best-pain-relief",
+      "quote_genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-pain-relief",
+      "related_slugs": [
+        {
+          "slug": "health-otc-best-cold-medicine-2",
+          "title": "많이 먹는 종합감기약",
+          "count": 5
+        },
+        {
+          "slug": "health-otc-best-pain-relief",
+          "title": "두통에 먹는 진통제",
+          "count": 5
+        },
+        {
+          "slug": "over-counter-medicines-family-medicine-cabinet-ko",
+          "title": "가정 상비약 일반의약품",
+          "count": 3
+        }
+      ],
+      "source_label": "식품의약품안전처 의약품안전나라 허가정보 (아세트아미노펜 500mg 단일제 · 카페인 0mg)",
+      "source_url": "https://nedrug.mfds.go.kr/searchDrug",
+      "source_note": "카페인무수물이 들어 있지 않은 단일성분 해열진통제입니다."
+    }
+  ],
+  "ai_scenes": [
+    {
+      "id": "scene-relax",
+      "time_label": "밤 21:30",
+      "time_min": 1290,
+      "tab_label": "밤 21:30 · 휴식 차",
+      "question_slug": "tea-brands-relaxation-winding-down-ko",
+      "question_text": "휴식할 때 마시기 좋은 차 브랜드는?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+      "default_drink_id": "osulloc-moonwalk",
+      "finding": "Gemini는 한 답변 안에서 후발효차(달빛걷기)·마테차(부스트)·홍차+과라나(스위트 러브)를 ‘카페인 없음/디카페인’으로 적었고, 다른 질문(‘맛있는 티 브랜드’)에서는 달빛걷기를 ‘가향 우롱차’라고 쓴 5줄 아래에 ‘카페인 없이 추천’이라 적었습니다.",
+      "extra_evidence": "추천 메뉴: 달빛걷기(후랑기아(배) 향이 달콤하게 퍼지는 가향 우롱차), 삼다연 영귤티 / 카페인 없이 편안하게 마시고 싶다면 로네펠트 루이보스 바닐라 또는 오설록 달빛걷기를 추천해 드립니다.",
+      "extra_url": "https://www.genrank.com/ko-kr/q/food-tea-best-general",
+      "excerpts": [
+        {
+          "model": "Gemini",
+          "slug": "tea-brands-relaxation-winding-down-ko",
+          "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+          "tokens": [
+            {
+              "text": "‘세작’(순한 녹차, 테아닌 성분이 심신 안정에 도움), 혹은 카페인이 없는 허브 블렌딩 티 라인인 ‘"
+            },
+            {
+              "text": "달빛걷기",
+              "drink_id": "osulloc-moonwalk",
+              "first": true
+            },
+            {
+              "text": "’(페어향과 달콤함이 어우러짐)나 ‘삼다연 제주영귤’. · 디카페인 및 웰니스 라인인 ‘디톡스(Detox)’나 ‘"
+            },
+            {
+              "text": "스위트 러브",
+              "drink_id": "kusmi-sweet-love",
+              "first": true
+            },
+            {
+              "text": "(Sweet Love)’, 혹은 카페인이 없는 ‘"
+            },
+            {
+              "text": "부스트",
+              "drink_id": "kusmi-boost",
+              "first": true
+            },
+            {
+              "text": "’나 각종 허브 블렌딩 제품. 향긋한 아로마 향이 기분 전환에 탁월합니다."
+            }
+          ]
+        },
+        {
+          "model": "네이버 AI탭",
+          "slug": "tea-brands-relaxation-winding-down-ko",
+          "genrank_url": "https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko",
+          "tokens": [
+            {
+              "text": "휴식할 때 마실 차로는 "
+            },
+            {
+              "text": "립톤 옐로우 라벨 홍차",
+              "drink_id": "lipton-yellow-blacktea",
+              "first": true
+            },
+            {
+              "text": "와 "
+            },
+            {
+              "text": "트와이닝 얼그레이 홍차",
+              "drink_id": "twinings-earlgrey",
+              "first": true
+            },
+            {
+              "text": "를 추천해요. 두 제품 모두 티백 형태이며, 향긋한 홍차를 즐기고 싶을 때 고르기 좋습니다. [1, 2]"
+            }
+          ],
+          "citation_title": "립톤 휴식용차 옐로우 라벨 홍차티백 100T 1개 물대용 식후차 사무실 데일리 홍차",
+          "citation_url": "https://product.shopping.naver.com/inflow/outlink/ai-tab?p=13943020215&tr=aitab"
+        }
+      ]
+    },
+    {
+      "id": "scene-digest",
+      "time_label": "저녁 20:30",
+      "time_min": 1230,
+      "tab_label": "저녁 20:30 · 소화 허브티·콤부차",
+      "question_slug": "food-tea-best-herbal-tea",
+      "question_text": "소화에 좋은 허브티 브랜드 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-herbal-tea",
+      "default_drink_id": "teagrace-green-mate",
+      "finding": "‘소화에 좋은 허브티’ 질문에서 네이버 AI탭이 쇼핑몰 제목을 인용해 카페인 원료인 그린 마테차를 1순위로 권했습니다. ‘콤부차’ 질문 6편에서도 녹차·홍차 발효 카페인 언급은 0편입니다.",
+      "excerpts": [
+        {
+          "model": "네이버 AI탭",
+          "slug": "food-tea-best-herbal-tea",
+          "genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-herbal-tea",
+          "tokens": [
+            {
+              "text": "소화에 도움을 주는 차로 "
+            },
+            {
+              "text": "티그레이스의 오렌지 그린 마테",
+              "drink_id": "teagrace-green-mate",
+              "first": true
+            },
+            {
+              "text": ", "
+            },
+            {
+              "text": "스미스티의 메도우 카모마일",
+              "drink_id": "twinings-chamomile",
+              "first": true
+            },
+            {
+              "text": ", "
+            },
+            {
+              "text": "티젠",
+              "drink_id": "teazen-kombucha",
+              "first": true
+            },
+            {
+              "text": "의 레몬밤을 추천해요. 세 제품 모두 티백 형태이며, 소화 개선 효과는 차를 마시는 것만으로 보장되지는 않습니다. [1, 2, 3]"
+            }
+          ],
+          "citation_title": "티그레이스 Tea, Grace 오렌지 그린 마테 20티백 / 소화에 도움을 주는 차",
+          "citation_url": "https://product.shopping.naver.com/inflow/outlink/ai-tab?p=2416027403&tr=aitab"
+        },
+        {
+          "model": "ChatGPT (콤부차 추천 · AI 6곳 카페인 언급 0/6)",
+          "slug": "food-tea-best-kombucha",
+          "genrank_url": "https://www.genrank.com/ko-kr/q/food-tea-best-kombucha",
+          "tokens": [
+            {
+              "text": "티젠",
+              "drink_id": "teazen-kombucha",
+              "first": true
+            },
+            {
+              "text": " — 달달하고 상큼해서 입문용으로 무난해요. 스틱이라 타 마시기도 편하고, 과일맛이 다양해요. 파인애플·베리부터 추천! (teazen.com)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scene-zero",
+      "time_label": "저녁 19:30",
+      "time_min": 1170,
+      "tab_label": "저녁 19:30 · 제로 탄산·다크초코",
+      "question_slug": "food-softdrinks-transactional-zero-soda",
+      "question_text": "박스로 사두기 좋은 가성비 제로 탄산음료 추천해 줘",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-softdrinks-transactional-zero-soda",
+      "default_drink_id": "pepsi-zero-lime",
+      "finding": "제로 탄산·다크 초콜릿 답변 18편 중 카페인 mg 언급은 0편입니다. 제로 콜라 1캔(46mg)만 저녁에 얹어도 오전에 마신 커피 잔량 위로 다시 불이 켜집니다.",
+      "excerpts": [
+        {
+          "model": "네이버 AI탭",
+          "slug": "food-softdrinks-transactional-zero-soda",
+          "genrank_url": "https://www.genrank.com/ko-kr/q/food-softdrinks-transactional-zero-soda",
+          "tokens": [
+            {
+              "text": "[[본사] "
+            },
+            {
+              "text": "펩시제로슈거 라임향 제로카페인",
+              "drink_id": "pepsi-zero-nocaf",
+              "first": true
+            },
+            {
+              "text": " 355ml 24캔](https://product.shopping.naver.com/inflow/outlink/ai-tab?p=9987512731&tr=aitab)"
+            }
+          ]
+        },
+        {
+          "model": "Gemini",
+          "slug": "food-softdrinks-best-zero-soda",
+          "genrank_url": "https://www.genrank.com/ko-kr/q/food-softdrinks-best-zero-soda",
+          "tokens": [
+            {
+              "text": "보성홍차",
+              "drink_id": "boseong-zero-icetea",
+              "first": true
+            },
+            {
+              "text": " 제로 (레몬/복숭아): 아이스티 원탑으로 꼽히는 제품입니다. 칼로리가 거의 없으면서도 특유의 텁텁함 없이 홍차와 과일 향이 깔끔하게 떨어져서 텀블러에 얼음 타서 마시기 최고입니다."
+            }
+          ]
+        },
+        {
+          "model": "구글 AI 개요",
+          "slug": "food-chocolate-best-dark-chocolate",
+          "genrank_url": "https://www.genrank.com/ko-kr/q/food-chocolate-best-dark-chocolate",
+          "tokens": [
+            {
+              "text": "국내에서 구하기 쉽고 후기 반응이 좋은 고함량 다크 초콜릿은 "
+            },
+            {
+              "text": "드림카카오 82%",
+              "drink_id": "dream-cacao-82",
+              "first": true
+            },
+            {
+              "text": "(데일리·가성비), 스위치온 벨드샤 카카오 72%(무설탕·저당), 린트 엑설런스 다크 90% 100g(극강의 쓴맛·판초콜릿)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scene-otc",
+      "time_label": "밤 22:30",
+      "time_min": 1350,
+      "tab_label": "밤 22:30 · 감기·두통 상비약",
+      "question_slug": "health-otc-best-cold-medicine-2",
+      "question_text": "종합감기약 중에 많이 먹는 제품 뭐야?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2",
+      "default_drink_id": "panpyrin-q",
+      "finding": "식약처 의약품안전나라 허가 기준 판콜에스·판피린큐(30mg), 게보린(50mg)에는 무수카페인이 들어 있습니다. 종합감기약 질문에서 5곳이 카페인을 언급하지 않았고, 구글 AI 개요는 허가 품목에 없는 ‘판피린 로우’(실제는 ‘판피린 나이트액’)를 만들어냈습니다. *무수카페인 합산 참고용이며 복약 변경은 반드시 약사·의사와 상담하세요.",
+      "excerpts": [
+        {
+          "model": "Claude (종합감기약 · 카페인 언급 0)",
+          "slug": "health-otc-best-cold-medicine-2",
+          "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2",
+          "tokens": [
+            {
+              "text": "판콜에스내복액",
+              "drink_id": "pancold-s",
+              "first": true
+            },
+            {
+              "text": " (동화약품): 최근 약국 판매 동향에서 1위를 기록했습니다. 의약품 시장조사기관 케어인사이트의 올해 49주차(11월 29일~12월 5일) 약국 판매 동향을 보면 동화약품과 동아제약의 마시는 감기약이 매출 1·2위를 차지했다. 동화약품의 '"
+            },
+            {
+              "text": "판콜에스내복액",
+              "drink_id": "pancold-s",
+              "first": false
+            },
+            {
+              "text": "'은 263개 약국에서 1911만원의 매출을 올리며 1위를 기록했다. 판콜은 2년 연속으로 감기약 시장 매출 1위를 달성한 적도 있습니다."
+            }
+          ]
+        },
+        {
+          "model": "구글 AI 개요 (미허가 약명 ‘판피린 로우’ 생성)",
+          "slug": "health-otc-best-cold-medicine-2",
+          "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2",
+          "tokens": [
+            {
+              "text": "판피린 큐",
+              "drink_id": "panpyrin-q",
+              "first": true
+            },
+            {
+              "text": " | 액상 (병) | 약국 | 빠른 흡수, 무카페인 제품("
+            },
+            {
+              "text": "판피린 로우",
+              "drink_id": "panpyrin-q",
+              "first": false
+            },
+            {
+              "text": ") 별도 출시"
+            }
+          ]
+        },
+        {
+          "model": "구글 AI 개요 (두통 진통제)",
+          "slug": "health-otc-best-pain-relief",
+          "genrank_url": "https://www.genrank.com/ko-kr/q/health-otc-best-pain-relief",
+          "tokens": [
+            {
+              "text": "아세트아미노펜 | "
+            },
+            {
+              "text": "타이레놀",
+              "drink_id": "tylenol-500",
+              "first": true
+            },
+            {
+              "text": ", "
+            },
+            {
+              "text": "게보린",
+              "drink_id": "geworin-tab",
+              "first": true
+            },
+            {
+              "text": "쿨다운, 펜잘8시간이알 등 | 위장 장애가 적어 공복에도 복용 가능 하며, 일반적인 가벼운 두통에 적합함 | 간 손상 위험이 있으므로 음주 전후 복용 금지 및 일일 최대 용량 준수 필요"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scene-coffee",
+      "time_label": "오후 15:00",
+      "time_min": 900,
+      "tab_label": "오후 15:00 · 저가 커피",
+      "question_slug": "cafes-transactional-general",
+      "question_text": "저가 커피 브랜드 중에 맛있는 곳 어디야?",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+      "default_drink_id": "mega-americano",
+      "finding": "오후 3시에 저가 커피 1잔(166~243mg)을 마시면 밤 11시 반에도 51~75mg이 남고, 여기에 저녁 탄산·차·상비약이 얹히면 서울 해 뜨는 시각(07:46)까지 25mg 아래로 내려가지 않습니다.",
+      "excerpts": [
+        {
+          "model": "Claude (저가 커피 추천 · mg 표기 0/48편)",
+          "slug": "cafes-transactional-general",
+          "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+          "tokens": [
+            {
+              "text": "컴포즈커피",
+              "drink_id": "compose-americano",
+              "first": true
+            },
+            {
+              "text": ": 한국소비자원 조사에서 종합 만족도 1위(3.97점)였고, "
+            },
+            {
+              "text": "메가커피",
+              "drink_id": "mega-americano",
+              "first": true
+            },
+            {
+              "text": "(3.93점), "
+            },
+            {
+              "text": "더벤티",
+              "drink_id": "theventi-americano",
+              "first": true
+            },
+            {
+              "text": "(3.86점), "
+            },
+            {
+              "text": "빽다방",
+              "drink_id": "paik-americano",
+              "first": true
+            },
+            {
+              "text": "(3.73점) 순이었어요. "
+            },
+            {
+              "text": "컴포즈커피",
+              "drink_id": "compose-americano",
+              "first": false
+            },
+            {
+              "text": "가 4개 저가형 커피 브랜드 중 종합만족도 1위를 차지했다는 내용입니다. 한 블로그 비교에서도 커피 맛을 조금이라도 중요하게 생각한다면 "
+            },
+            {
+              "text": "컴포즈커피",
+              "drink_id": "compose-americano",
+              "first": false
+            },
+            {
+              "text": "를 권하고 있어요."
+            }
+          ]
+        },
+        {
+          "model": "Claude (저가 커피 추천 · mg 표기 0/48편)",
+          "slug": "cafes-transactional-general",
+          "genrank_url": "https://www.genrank.com/ko-kr/q/cafes-transactional-general",
+          "tokens": [
+            {
+              "text": "빽다방",
+              "drink_id": "paik-americano",
+              "first": true
+            },
+            {
+              "text": ": 조사에서는 가장 낮은 점수를 받았어요. 다만 강한 카페인과 개성 있는 메뉴를 원한다면 "
+            },
+            {
+              "text": "빽다방",
+              "drink_id": "paik-americano",
+              "first": false
+            },
+            {
+              "text": "이라는 평가도 있습니다."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "fading_papers": [
+    {
+      "id": "food-energy-drinks-best-caffeine-content__google-ai-overview",
+      "slug": "food-energy-drinks-best-caffeine-content",
+      "question": "카페인 적게 든 에너지 드링크 추천해 줘",
+      "model_id": "serpapi/google-ai-overview",
+      "model_label": "구글 AI 개요",
+      "heading": "저카페인 에너지 드링크 추천",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content",
+      "items": [
+        {
+          "name": "이마트24 블루 이글 밸런스",
+          "mg": 30.0,
+          "volume_ml": 355,
+          "line": "- 이마트24 블루 이글 밸런스 (카페인 30mg / 355ml). 연세 사이언스와 협업해 출시된 제품으로, 기존 에너지 드링크 대비 카페인 함량을 대폭 낮추고 망고·오렌지·파인애플 등 열대과일 농축액을 더해 산뜻하게 마실 수 있습니다. 제로 슈거 및 15kcal 이하의 저칼로리로 당류 부담도 적습니다.",
+          "prose_before": "",
+          "prose_name": "이마트24 블루 이글 밸런스 (카페인 30mg / 355ml)",
+          "prose_after": ". 연세 사이언스와 협업해 출시된 제품으로, 기존 에너지 드링크 대비 카페인 함량을…",
+          "drink_id": null,
+          "container": "can"
+        },
+        {
+          "name": "동아제약 박카스 F",
+          "mg": 30.0,
+          "volume_ml": 120,
+          "line": "- 동아제약 박카스 F (카페인 30mg / 120ml). 편의점이나 마트에서 쉽게 구할 수 있으며 카페인 함량이 30mg으로 매우 낮은 편입니다. 피로회복 성분인 타우린(1,000mg)과 카르니틴이 들어 있어 용량 대비 가볍게 기운을 내기 좋습니다.",
+          "prose_before": "",
+          "prose_name": "동아제약 박카스 F (카페인 30mg / 120ml)",
+          "prose_after": ". 편의점이나 마트에서 쉽게 구할 수 있으며 카페인 함량이 30mg으로 매우 낮은 편입니다.",
+          "drink_id": "bacchus-f",
+          "container": "bottle"
+        },
+        {
+          "name": "롯데칠성 핫식스 오리지널",
+          "mg": 60.0,
+          "volume_ml": 250,
+          "line": "- 롯데칠성 핫식스 오리지널 (카페인 60mg / 250ml). 캔 형태의 탄산 에너지 드링크 중에서는 카페인 함량이 가장 낮은 편에 속합니다. 과라나 추출물, 타우린(1,000mg), 홍삼, 비타민 등이 함께 들어 있어 적당한 청량감과 각성 효과를 원할 때 무난합니다.",
+          "prose_before": "",
+          "prose_name": "롯데칠성 핫식스 오리지널 (카페인 60mg / 250ml)",
+          "prose_after": ". 캔 형태의 탄산 에너지 드링크 중에서는 카페인 함량이 가장 낮은 편에 속합니다.",
+          "drink_id": "hot6-original",
+          "container": "can"
+        },
+        {
+          "name": "동서식품 레드불 에너지 드링크",
+          "mg": 62.5,
+          "volume_ml": 250,
+          "line": "- 동서식품 레드불 에너지 드링크 (카페인 62.5mg / 250ml). 핫식스와 비슷한 60mg 초반대의 카페인을 함유하고 있으며, 깔끔하고 상큼한 맛이 특징입니다.",
+          "prose_before": "",
+          "prose_name": "동서식품 레드불 에너지 드링크 (카페인 62.5mg / 250ml)",
+          "prose_after": ". 핫식스와 비슷한 60mg 초반대의 카페인을 함유하고 있으며, 깔끔하고 상큼한 맛이 특징입니다.",
+          "drink_id": "redbull-original",
+          "container": "can"
+        },
+        {
+          "name": "광동 비타500",
+          "mg": 0.0,
+          "volume_ml": null,
+          "line": "(참고: 카페인이 전혀 없는 비타민 음료를 원하신다면 광동 비타500(카페인 0mg) 같은 제품도 대안이 될 수 있습니다.)",
+          "prose_before": "(참고: 카페인이 전혀 없는 비타민 음료를 원하신다면 ",
+          "prose_name": "광동 비타500(카페인 0mg)",
+          "prose_after": " 같은 제품도 대안이 될 수 있습니다.",
+          "drink_id": "vita500-zero",
+          "container": "can"
+        }
+      ]
+    },
+    {
+      "id": "food-energy-drinks-best-caffeine-content__naver-ai-overview",
+      "slug": "food-energy-drinks-best-caffeine-content",
+      "question": "카페인 적게 든 에너지 드링크 추천해 줘",
+      "model_id": "serpapi/naver-ai-overview",
+      "model_label": "네이버 AI 브리핑",
+      "heading": "카페인 함량 비교 및 추천 제품",
+      "week_start": "2026-12-20",
+      "genrank_url": "https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content",
+      "items": [
+        {
+          "name": "핫식스 글로우",
+          "mg": 80.0,
+          "volume_ml": 355,
+          "line": "| 핫식스 글로우 | 그린카페인, 제로 칼로리, 과일향 | 80mg (355ml 기준) |",
+          "prose_before": "",
+          "prose_name": "핫식스 글로우 (80mg (355ml 기준))",
+          "prose_after": " — 그린카페인, 제로 칼로리, 과일향",
+          "drink_id": "hot6-theking",
+          "container": "can-tall"
+        },
+        {
+          "name": "몬스터 에너지 울트라",
+          "mg": 100.0,
+          "volume_ml": 355,
+          "line": "| 몬스터 에너지 울트라 | 제로 슈거, 저칼로리, 시트러스 맛 | 100mg (355ml 기준) |",
+          "prose_before": "",
+          "prose_name": "몬스터 에너지 울트라 (100mg (355ml 기준))",
+          "prose_after": " — 제로 슈거, 저칼로리, 시트러스 맛",
+          "drink_id": "monster-energy",
+          "container": "can-tall"
+        },
+        {
+          "name": "퓨어포커스 제로카페인",
+          "mg": 0.0,
+          "volume_ml": null,
+          "line": "| 퓨어포커스 제로카페인 | 카페인 없음, 집중력 유지 도움 | 0mg |",
+          "prose_before": "",
+          "prose_name": "퓨어포커스 제로카페인 (0mg)",
+          "prose_after": " — 카페인 없음, 집중력 유지 도움",
+          "drink_id": null,
+          "container": "can"
+        }
+      ]
+    }
+  ]
+}

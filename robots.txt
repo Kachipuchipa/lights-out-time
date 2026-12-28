@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://kachipuchipa.github.io/lights-out-time/sitemap.xml
