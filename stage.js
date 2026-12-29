@@ -203,7 +203,7 @@
       });
 
       if (Array.isArray(nightstandItems)) {
-        curNightstand = nightstandItems.slice(-4);
+        curNightstand = nightstandItems.slice(-11);
         curNightstand.forEach((it) => getThumbImg(it.container));
       }
       if (lineup !== undefined) {
@@ -398,17 +398,10 @@
       ctx.restore();
     }
 
-    // Cups already drunk stand behind the clock; the one being looked at stands between the clock and the lamp
+    // The table fills from the middle to the right, four in a row. The drink being looked at stands in the next free place at the same size, so drinking it leaves it where it is
     function drawNightstandItems(rect, w, b, now) {
       const unit = clockRect.h;
       const baseY = clockRect.y + clockRect.h;
-      const past = curNightstand.slice(-4);
-      if (past.length) {
-        const slot = clockRect.w / Math.max(past.length, 3);
-        past.forEach((it, i) => {
-          drawStanding(it.container, clockRect.x + slot * (i + 0.5), baseY - (curShowClock ? 5 : 0), slot * 0.95, unit * 1.5, b);
-        });
-      }
       if (curLineup) {
         const from = rect.dx + rect.dw * 0.4;
         const slot = (rect.dx + rect.dw * 0.75 - from) / curLineup.length;
@@ -417,14 +410,14 @@
           drawStanding(it.container, from + slot * (i + 0.5), baseY + 2, slot * 0.92, Math.max(unit * 1.25, slot * 2), it.now, 0.4 + 0.6 * Math.min(1, it.now * 2.4));
         });
       }
-      if (curDrink) {
-        // Narrow rooms: it steps partly behind the clock instead of shrinking away
-        const right = rect.dx + rect.dw * 0.745;
-        const left = Math.min(clockRect.x + clockRect.w + 8, right - unit * 0.95);
-        const p = reduced ? 1 : Math.min(1, (now - drinkSince) / 260);
-        const ease = 1 - Math.pow(1 - p, 3);
-        drawStanding(curDrink, (left + right) / 2, baseY + 7 - (1 - ease) * 14, right - left, unit * 1.75, b, ease);
-      }
+      const p = reduced ? 1 : Math.min(1, (now - drinkSince) / 260), ease = 1 - Math.pow(1 - p, 3);
+      const all = curDrink ? [...curNightstand, { container: curDrink, ease }] : curNightstand;
+      const slot = unit * 0.52, left = clockRect.x + clockRect.w + 8, mid = left + (rect.dx + rect.dw * 0.745 - left) / 2;
+      const deep = Math.min(unit * 0.26, rect.dy + rect.dh * 0.842 - baseY); // never past the edge of the table
+      all.forEach((it, i) => {
+        const row = Math.floor(i / 4), e = it.ease ?? 1;
+        drawStanding(it.container, mid + slot * ((i % 4) + (row === 1 ? 0.5 : row === 2 ? -0.25 : 0)), baseY + deep * [0.3, 0.65, 1][row] - (1 - e) * 14, unit * 0.9, unit * 1.3, b, e);
+      });
     }
 
     function drawDeskClock(t, b) {
@@ -699,6 +692,9 @@
 
     resize();
     window.addEventListener("resize", resize);
+    // 창 크기는 그대로인데 방 높이만 바뀔 때도(어젯밤 기록이 나온 아침) 그림이 눌리지 않게 다시 맞춘다
+    const watch = window.ResizeObserver && new ResizeObserver(() => { const r = canvas.getBoundingClientRect(); if (Math.abs(r.width - width) > 0.5 || Math.abs(r.height - height) > 0.5) resize(); });
+    if (watch) watch.observe(canvas);
     if (!reduced) {
       rafId = requestAnimationFrame(tick);
     }
@@ -712,6 +708,7 @@
       destroy() {
         cancelAnimationFrame(rafId);
         window.removeEventListener("resize", resize);
+        if (watch) watch.disconnect();
       },
     };
   }

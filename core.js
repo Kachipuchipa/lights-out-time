@@ -5,7 +5,7 @@
   "use strict";
   const Calc = window.CaffeineCalc, KEY = "lightsout_caffeine_v2";
   const $ = (id) => document.getElementById(id);
-  const S = { data: null, id: null, min: 0, bed: 1410, hl: 5, profile: "adult", kg: 60, tray: [], live: true, ml: null, justLogged: null, ready: false };
+  const S = { data: null, id: null, min: 0, bed: 1410, hl: 5, profile: "adult", kg: 60, tray: [], live: true, ml: null, justLogged: null, chosen: false, ready: false };
   const subs = [];
   const SHORT = { "mega-americano": "메가커피", "monster-energy": "몬스터", "hot6-theking": "핫식스 더킹", "hot6-original": "핫식스", "redbull-original": "레드불", "vita500-zero": "비타500", "pepsi-zero-lime": "펩시 제로", "pepsi-zero-nocaf": "무카페인 펩시", "coke-zero": "코카콜라 제로", "boseong-zero-icetea": "보성홍차 제로", "kanu-regular": "카누", "dream-cacao-82": "다크초콜릿", "twinings-chamomile": "캐모마일차", "osulloc-chamomile": "루이보스차", "dongsuh-barley": "보리차", "osulloc-greentea": "오설록 녹차", "maxim-top-sweet": "맥심 T.O.P", "mycafelatte-mild": "마이카페라떼", "starbucks-rtd-latte": "스벅 컵커피", "starbucks-decaf": "스벅 디카페인", "nespresso-decaf": "네스프레소 디카페인", "compose-americano": "컴포즈", "baristarules-espresso": "바리스타룰스", "bacchus-f": "박카스", "twosome-americano": "투썸" };
   const CAN = { "monster-energy": "b-monster", "redbull-original": "b-redbull", "hot6-original": "b-hot6", "hot6-theking": "b-theking", "pepsi-zero-lime": "b-pepsi", "coke-zero": "b-coke", "vita500-zero": "b-vita", "pepsi-zero-nocaf": "b-nocaf", "boseong-zero-icetea": "b-icetea", "kanu-regular": "b-coffeemug", "kanu-mini": "b-coffeemug", "nespresso-decaf": "b-coffeemug" };
@@ -17,6 +17,10 @@
   const hl = () => Calc.effectiveHalfLife(S.profile, S.hl);
   const unit = (d) => (d.container === "dark-choc" ? "g" : "mL");
   const one = (d) => (d.container === "dark-choc" ? "한 개" : /can/.test(d.container) ? "한 캔" : d.container === "bottle" ? "한 병" : "한 잔");
+  /** 초콜릿은 마시지 않고 먹는다 */
+  const EAT = { go: "먹기", when: "먹으면", whenPast: "먹었다면", ok: "먹어도", done: "먹었습니다", will: "먹을", past: "먹은", mark: "먹음" };
+  const DRINK = { go: "마시기", when: "마시면", whenPast: "마셨다면", ok: "마셔도", done: "마셨습니다", will: "마실", past: "마신", mark: "마심" };
+  const verb = (d) => (d?.container === "dark-choc" ? EAT : DRINK);
   const topic = (w) => w + (/[캔잔병g]$/.test(w) ? "은" : "는");
   const nowMin = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
   const t24 = Calc.formatTime24;
@@ -70,7 +74,7 @@
   function pick(id, { scroll = false } = {}) {
     const d = drink(id); if (!d) return;
     if (d.caffeine_mg === null) { location.href = `./drink/${id}/`; return; }
-    const away = id === S.id && !S.justLogged; // the same drink again puts it back; right after logging it means one more
+    const away = id === S.id && !S.justLogged && S.chosen; S.chosen = true; // a drink that was already there when the page opened stays on the first tap; the same drink again puts it back; right after logging it means one more
     S.id = away ? null : id; S.justLogged = null; S.ml = null; save(); changed();
     if (scroll && !away) $("now-panel").scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
@@ -99,9 +103,13 @@
   const minuteMs = (d) => Math.floor(d.getTime() / 60000) * 60000;
   function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3200); }
 
+  /** 막대를 지금보다 앞 시각에 두면 이미 마신 것이다: "아까 마셨다면", 자정을 넘겼으면 "어제 마셨다면" */
+  const drunkAt = () => Calc.drinkEpochMs(S.min, S.bed), isPast = () => !S.live && drunkAt() < minuteMs(new Date());
+  const whenSay = () => (S.live ? "지금 마시면" : isPast() ? `${Calc.dayDiff(drunkAt()) < 0 ? "어제" : "아까"} 마셨다면` : `${t24(S.min)}에 마시면`);
+
   /** 제목이 곧 결과다: 기록된 AI의 추천 가운데 지금 마시면 잠을 방해하는 답이 몇 편인가. */
   function headline() {
-    const a = answers(), big = Object.assign(document.createElement("b"), { textContent: `${a.lit}편` }), when = S.tray.length ? "한 잔 더 마시면" : S.live ? "지금 마시면" : `${t24(S.min)}에 마시면`;
+    const a = answers(), big = Object.assign(document.createElement("b"), { textContent: `${a.lit}편` }), when = S.tray.length ? "한 잔 더 마시면" : whenSay();
     $("headline").replaceChildren(...(a.lit ? [`AI의 음료 추천 ${a.all}편 중 `, big, "은"] : [`AI의 음료 추천 ${a.all}편 모두`]), document.createElement("br"), `${when} ${a.lit ? "잠을 방해합니다" : "밤에 잘 수 있습니다"}`);
   }
 
@@ -110,14 +118,14 @@
     headline();
     const d = drink(), j = judge(d, S.min, S.ml), amt = $("amount"); amt.hidden = !d || Boolean(S.justLogged); if (d) amt.textContent = `양 ${S.ml || d.volume_ml}${unit(d)}`;
     $("clock").textContent = t24(S.min); $("live").hidden = S.live; $("bed").textContent = t24(S.bed);
-    $("clock-note").textContent = S.live ? "지금, 마실 시각" : "마실 시각";
+    $("clock-note").textContent = S.live ? `지금, ${verb(d).will} 시각` : isPast() ? `${Calc.dayDiff(drunkAt()) < 0 ? "어제 " : ""}${verb(d).past} 시각` : `${verb(d).will} 시각`;
     const win = Calc.getScrubberWindow(S.bed), r = $("range"); r.min = win.min; r.max = win.max;
     r.max = Math.max(win.min + 60, win.bedAxis); win.max = +r.max;
     let v = S.min; while (v < win.min) v += 1440; while (v > win.max) v -= 1440; r.value = v < win.min ? win.max : v; r.setAttribute("aria-valuetext", t24(S.min));
     r.style.setProperty("--p", `${(100 * (r.value - win.min)) / (win.max - win.min)}%`);
     if (!d) { empty(j); return; }
     const L = S.justLogged, i = $("pick-img"); i.style.visibility = ""; $("pick-src").hidden = false; $("drink").disabled = false; if (i.dataset.id !== d.id) { i.dataset.id = d.id; i.src = img(d); }
-    $("pick-name").textContent = d.id === "monster-energy" ? "몬스터 (제로 포함)" : d.brand;
+    $("pick-name").textContent = d.id === "monster-energy" ? "몬스터 (제로 포함)" : d.brand.split(" · ")[0];
     const src = $("pick-src"), ai = $("ai-say"); src.href = d.say ? `https://www.genrank.com/ko-kr/q/${d.say.q}` : d.genrank_url;
     src.textContent = d.first_n ? `AI 답 ${d.first_n}편이 먼저 추천 ↗` : "GenRank 원문 ↗"; src.title = "GenRank에 기록된 답 원문";
     ai.hidden = !d.say; if (d.say) ai.textContent = `${d.say.m} “${d.say.t}”`;
@@ -126,7 +134,7 @@
     document.body.dataset.level = L ? Calc.lampStatus(j.had) : j.status;
     if (L) {
       const c = Calc.clearTime(S.tray, S.bed, hl(), Calc.SAFE_MG, new Date()), st = LEVEL[Calc.lampStatus(j.had)];
-      say.replaceChildren(S.reopened ? `지금까지 ${S.tray.length}잔, 잘 때 카페인 ` : `${L.loggedAtMs > Date.now() + 6e4 ? `${t24(L.timeMin)}에 마실 것으로 넣음. 잘 때` : "마셨습니다. 잘 때 카페인"} `, b(`${window.NightCurve.showMg(j.had)}mg ${st.word}`, st.cls));
+      say.replaceChildren(S.reopened ? `지금까지 ${S.tray.length}잔, 잘 때 카페인 ` : `${L.loggedAtMs > Date.now() + 6e4 ? `${t24(L.timeMin)}에 ${verb(d).will} 것으로 넣음. 잘 때` : `${verb(d).done}. 잘 때 카페인`} `, b(`${window.NightCurve.showMg(j.had)}mg ${st.word}`, st.cls));
       sub.textContent = c.alreadyClear ? "25mg 아래라 불을 꺼도 되는 상태입니다" : `불 꺼질 시간은 ${c.dayPrefix}${t24(c.clearMin)}입니다`;
       go.textContent = "내 해독 곡선 보기"; go.onclick = () => $("curve").scrollIntoView({ behavior: "smooth" });
       al.hidden = !canAlarm; al.textContent = `내일 ${t24(cut0.cutoffMin)} 마감 알림`; paintDay();
@@ -134,11 +142,11 @@
     }
     // The answer is the name of this work: the time my light goes out if I drink this
     const size = S.ml ? `${S.ml}${unit(d)}` : one(d), add = { mg: d.caffeine_mg * (S.ml ? S.ml / d.volume_ml : 1), timeMin: S.min }; add.loggedAtMs = S.live ? minuteMs(new Date()) : Calc.drinkEpochMs(S.min, S.bed);
-    const out = Calc.clearTime([...S.tray, add], S.bed, hl(), Calc.SAFE_MG, new Date()), lead = S.tray.length && j.had >= 1 ? `${size} 더 마시면 ` : `${size} 마시면 `;
-    if (out.alreadyClear) say.replaceChildren(`${size} 마셔도 `, b("불이 켜지지 않음", "ok")); else say.replaceChildren(lead, b(`${out.dayPrefix}${t24(out.clearMin)}`, j.cls), "에 불 꺼짐");
-    const when = S.live ? "지금은" : `${t24(S.min)}에는`, tail = j.over ? "하루 권고량을 넘습니다" : j.part ? `${when} ${j.part}${unit(d)}까지` : j.status === "off" ? (j.cut.alwaysSafe || S.ml ? "" : `${j.cut.label}까지 마셔도 됨`) : j.had >= Calc.SAFE_MG ? "이미 마신 것이 남아 있습니다" : "";
+    const out = Calc.clearTime([...S.tray, add], S.bed, hl(), Calc.SAFE_MG, new Date()), lead = S.tray.length && j.had >= 1 ? `${size} 더 ${isPast() ? verb(d).whenPast : verb(d).when} ` : `${size} ${isPast() ? verb(d).whenPast : verb(d).when} `;
+    if (out.alreadyClear) say.replaceChildren(`${size} ${verb(d).ok} `, b("불이 켜지지 않음", "ok")); else say.replaceChildren(lead, b(`${out.dayPrefix}${t24(out.clearMin)}`, j.cls), "에 불 꺼짐");
+    const when = S.live ? "지금은" : `${t24(S.min)}에는`, tail = j.over ? "하루 권고량을 넘습니다" : j.part ? `${when} ${j.part}${unit(d)}까지` : j.status === "off" ? (j.cut.alwaysSafe || S.ml ? "" : `${j.cut.label}까지 ${verb(d).ok} 됨`) : j.had >= Calc.SAFE_MG ? "이미 마신 것이 남아 있습니다" : "";
     sub.replaceChildren("잘 때 카페인 ", b(`${j.mg}mg ${j.word}`, j.cls), tail && `. ${tail}`);
-    go.textContent = "마시기"; go.onclick = log;
+    go.textContent = $("amount-drink").textContent = verb(d).go; go.onclick = log;
     al.hidden = !canAlarm; const whole = S.ml ? judge(d) : j; al.textContent = whole.minsLeft > 0 && S.live ? `${t24(whole.cut.cutoffMin)} 마감 알림` : `내일 ${t24(cut0.cutoffMin)} 마감 알림`;
     paintDay();
   }
@@ -166,7 +174,7 @@
     const mine = S.tray.length > 0, items = mine ? S.tray : [{ mg: d.caffeine_mg * (S.ml ? S.ml / d.volume_ml : 1), timeMin: S.min }];
     const key = JSON.stringify([items.map((i) => [i.mg, i.timeMin, i.loggedAtMs]), S.bed, hl(), innerWidth]); if (key === curveKey) return; curveKey = key;
     $("curve-title").textContent = mine ? `내 해독 곡선` : `${name(d)} ${S.ml ? `${S.ml}${unit(d)}` : one(d)}, 이렇게 빠집니다`;
-    $("curve-sub").textContent = mine ? "마신 것을 모두 더했습니다. 내일 아침에 열면 불 꺼진 시각이 맨 위에 나옵니다." : "마시기를 누르면 이 자리가 내 해독 곡선이 됩니다. 내일 아침에 열면 어젯밤 불 꺼진 시각이 맨 위에 나옵니다.";
+    $("curve-sub").textContent = mine ? "마신 것을 모두 더했습니다. 내일 아침에 열면 불 꺼진 시각이 맨 위에 나옵니다." : `${verb(d).go}를 누르면 이 자리가 내 해독 곡선이 됩니다. 내일 아침에 열면 어젯밤 불 꺼진 시각이 맨 위에 나옵니다.`;
     window.NightCurve.draw($("curve-host"), { items, bedMin: S.bed, halfLife: hl(), title: "" });
     $("cups-title").hidden = !mine; $("cups-title").textContent = `내가 마신 음료 ${S.tray.length}`;
     $("cups").replaceChildren(...S.tray.map((t, k) => {
@@ -219,5 +227,5 @@
   }
 
   load(); S.min = nowMin();
-  window.Night = { note: () => (S.tray.length ? "한 잔 더 마시면" : S.live ? "지금 마시면" : `${t24(S.min)}에 마시면`), S, on: (f) => { subs.push(f); if (S.ready) f(S, true); }, judge, answers, until, pick, log, setAmount(ml) { S.ml = ml; changed(); }, setMin, setBed(m) { S.bed = Calc.normClockMin(m); Calc.pinBedAfterDrink(S.min, S.bed); S.justLogged = null; save(); changed(); }, name, img, one, unit, drink, nowMin, level: LEVEL, hl, start, changed };
+  window.Night = { verb, note: () => (S.tray.length ? "한 잔 더 마시면" : whenSay()), S, on: (f) => { subs.push(f); if (S.ready) f(S, true); }, judge, answers, until, pick, log, setAmount(ml) { S.ml = ml; changed(); }, setMin, setBed(m) { S.bed = Calc.normClockMin(m); Calc.pinBedAfterDrink(S.min, S.bed); S.justLogged = null; save(); changed(); }, name, img, one, unit, drink, nowMin, level: LEVEL, hl, start, changed };
 })();
