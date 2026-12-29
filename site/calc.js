@@ -415,7 +415,7 @@
    * Reference display status (always judged on UNROUNDED exact mg!).
    */
   function lampStatus(remMg) {
-    if (remMg < SAFE_MG) return "off";
+    if (remMg < SAFE_MG + 1e-6) return "off"; // 마감 시각 정각은 딱 25mg이다. "13:30까지"와 판정이 같아야 한다
     if (remMg < CAUTION_MG) return "dim";
     return "on";
   }

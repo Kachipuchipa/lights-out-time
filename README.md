@@ -2,15 +2,68 @@
 
 써 보기: [kachipuchipa.github.io/lights-out-time/](https://kachipuchipa.github.io/lights-out-time/)
 
-시험 전날 밤, 카페인을 고르기 직전에 여는 웹 서비스입니다. 내 방 창밖에 **AI가 추천한 음료마다 건물이 한 채씩** 서 있습니다(카페인이 25mg을 넘는 16종). 지금 마시면 잘 때까지 카페인이 남는 음료의 건물에는 불이 켜져 있습니다. 음료를 누르면 내 탁자에 놓이고, 내 방 스탠드가 꺼지는지 켜져 있는지 보입니다.
+내일 일찍 일어나야 하는 날(시험, 출근, 면접 전날) 저녁, 카페인을 고르기 직전에 여는 웹 서비스입니다. 내 방 창밖에 **AI가 추천한 음료마다 건물이 한 채씩** 서 있습니다(카페인이 25mg을 넘는 16종). 지금 마시면 잘 때까지 카페인이 남는 음료의 건물에는 불이 켜져 있습니다. 음료를 누르면 내 탁자에 놓이고, 내 방 스탠드가 꺼지는지 켜져 있는지 보입니다.
 
 ![밤 9시, 몬스터 에너지를 고른 첫 화면](docs/img/desktop.png)
 
 건물의 창문 하나는 GenRank에 기록된 AI의 답 한 편입니다. 첫 화면 제목이 곧 결과입니다. AI의 음료 추천 104편 중 몇 편이 지금 마시면 잠을 방해하는지 세고, 시각에 따라 바뀝니다(오후 3시 38편, 밤 9시 67편)(`src/core.js`의 `answers()`). 그 음료를 맨 먼저 추천한 답이 많을수록 건물이 높습니다. 카페인이 많은 음료부터 왼쪽에 서 있어, 막대를 밀면 불이 왼쪽에서 오른쪽으로 번집니다. 창밖과 내 방은 같은 시각, 같은 계산으로 켜지고 꺼집니다. 창틀과 창턱이 방 탁자로 이어지고, 내 방 불이 켜지면 창턱도 밝아집니다.
 
+**하루에 두 번 여는 까닭.** 시험 때만의 일이 아닙니다. 커피를 마시는 날이면 저녁과 아침에 물음이 하나씩 생깁니다.
+
+- **저녁, "아까도 마셨는데 지금 또 마셔도 되나".** 다시 열면 지금까지 몇 잔을 마셨는지 먼저 나오고, 제목과 건물은 "한 잔 더 마시면"으로 바뀝니다. 음료를 고르면 이미 마신 것까지 더해서 불 꺼질 시각을 계산합니다.
+- **아침, "어젯밤엔 몇 시에 빠졌나".** 맨 윗줄에 "어젯밤 22:43에 내 방 불이 꺼졌습니다"처럼 나오고, 아직 남은 카페인은 오늘 첫 잔 계산에 이어집니다(`src/core.js`의 `paintDay()`).
+
+**시각을 대 보아야 보이는 것.** 밤 9시에 잠을 방해하는 추천 67편 가운데 잠이나 늦은 시간을 말한 답은 11편뿐입니다. 밤샘 음료를 물으면 그런 답 6편 중 4편이 말하지만, 카페를 물은 답 18편에는 한 편도 없습니다. 그 18편이 맨 먼저 꺼낸 커피는 밤 9시에 모두 위험입니다. 묻지 않으면 AI는 말해 주지 않습니다(`scripts/windows.py`의 `count_lit()`). Gemini가 "카페인이 없는" 차로 소개한 쿠스미티 '부스트'의 공식 원재료는 마테 47%, 녹차 11%였습니다. 이런 음료 셋을 AI가 한 말, 공식 자료 링크와 함께 화면에 펼쳐 두었습니다.
+
 AI에게 음료를 물으면 몇 시에 물어도 같은 답이 돌아옵니다. AI 6곳의 답 150편을 다 읽어도 마시고 몇 시에 잘 수 있는지 계산한 답은 0편이었습니다. 이 서비스는 [GenRank.com](https://www.genrank.com/ko-kr)에 기록된 그 답에 지금 시각을 대고, 식약처 의약품 허가 정보와 브랜드 공식 영양성분표의 카페인 양을 엮어 계산합니다. 결과 위에는 그 음료를 먼저 추천한 답이 몇 편인지와 AI가 한 말 한 문장이 원문 링크와 함께 붙습니다.
 
+## 실행
+
+```bash
+pip install -r requirements.txt
+python3 scripts/build.py                          # API 키 없이 저장된 최신 주로 만든다
+python3 -m http.server 8760 -d site
+python3 -m unittest discover -s tests && node --test tests/test_calc.mjs
+python3 scripts/fetch.py && python3 scripts/build.py   # 새 주 받기 (.env에 GENRANK_API_KEY)
+```
+
+## GenRank API와 오류 처리
+
+- `scripts/fetch.py`가 부르는 GenRank API v2 경로:
+  - `GET https://www.genrank.com/api/v2/runs?language=ko&limit=1` (최신 측정 주)
+  - `GET https://www.genrank.com/api/v2/questions/{slug}/results?week={week}&language=ko` (질문 25개의 답 원문)
+- 받은 답은 `data/cache/<측정 주>/`에 저장해 씁니다. 새 주를 받으면 `scripts/build.py`가 가장 최근 주로 화면의 답, 숫자, 날짜를 모두 다시 만듭니다. 방문자의 브라우저는 API를 부르지 않습니다.
+- 첫 화면, 질문 25개(`/q/<질문>/`), 음료 47종(`/drink/<음료>/`)이 저마다 제목, 설명, 공유 그림, GenRank 원문 링크를 갖습니다.
+
+![느린 응답, 요청 실패, 빈 검색 결과](docs/img/states.webp)
+
+안내 문구는 첫 HTML에 들어 있고 `src/core.js`의 `start()`가 상황을 나눠 `src/notice.js`로 엽니다.
+
+```js
+const slow = setTimeout(() => UI.notice("slow"), 900);          // 0.9초가 지나도 응답이 없을 때
+try {
+  const res = await fetch("./data.json", { signal: stop.signal }); // 12초가 지나면 끊는다
+  if (!res.ok) throw new Error(`서버 응답 ${res.status}`);
+} catch (e) {
+  UI.notice("error", e.message, () => start());                  // 까닭과 '다시 불러오기', 그동안 마시기 버튼은 잠김
+}
+```
+
+찾는 음료가 없으면 `#shelf-empty`가 "찾는 음료가 없습니다"와 `조건 지우기` 버튼을 보여 줍니다.
+
 ## 하루 동안의 첫 화면 (390×844, 실제 사이트)
+
+휴대폰은 PC 화면을 줄인 것이 아니라 순서를 따로 정했습니다. 내 방, 건물 거리, 시각 막대, 결과, 버튼이 스크롤 없이 한 화면(390×844, 360×800)에 들어옵니다. 거리는 옆으로 밀고, 더 이어지는 쪽 끝만 흐려집니다(`src/view-town.js`의 `ends()`).
+
+```css
+/* src/home.css: 화면 폭 620px 이하 */
+.scene.is-town { display: flex; flex-direction: column; margin: 0 -18px; } /* 화면 끝까지 */
+.is-town .room { order: -1; height: 168px; }          /* 내 방이 먼저, 거리가 아래 */
+h1 { font-size: 26px; }  .verdict { font-size: 20px; white-space: nowrap; }
+.ai-say { font-size: 15px; -webkit-line-clamp: 3; }    /* AI의 말은 줄이지 않고 다 보인다 */
+/* 폭 379px 이하: 이름, 판정, 버튼이 한 화면에 남도록 방을 낮춘다 */
+h1#headline { font-size: 23px; }  .is-town .room { height: 138px; }
+```
 
 ![오후 3시, 밤 9시, 양 맞추기, 마신 뒤, 다음 날 아침](docs/img/phone.webp)
 
@@ -21,6 +74,29 @@ AI에게 음료를 물으면 몇 시에 물어도 같은 답이 돌아옵니다.
 5. **다음 날 아침.** 어젯밤 몇 시에 불이 꺼졌는지가 맨 윗줄에 있습니다. 남은 카페인은 오늘 첫 잔 계산에 이어집니다.
 
 화면에는 시각 막대 하나, 결과 하나, 채운 버튼 하나만 있습니다.
+
+## 답변 150편을 세어 알게 된 것
+
+| 질문 묶음 | 질문 수 | AI 답변 | 카페인 mg 언급 | 수면 영향 언급 | 반감기 계산 |
+|---|---:|---:|---:|---:|---:|
+| 저가·프랜차이즈·컵커피·디카페인·녹차 | 8 | 48편 | 0편 (단어 18편) | 0편 | 0편 |
+| 에너지·피로회복 드링크 | 6 | 36편 | 21편 | 16편 | 0편 |
+| 야간 차·제로 탄산·다크 초콜릿·콤부차 | 8 | 48편 | 1편 (제로·초코 0/18) | 5편 | 0편 |
+| 야간 상비 일반의약품 (감기약·진통제·상비약) | 3 | 18편 | 0편 (단어 4편) | 1편 | 0편 |
+| 합계 | 25 | 150편 | 22편 | 22편 | 0편 |
+
+- **카페인이 없다고 한 음료의 원재료** (화면에 펼쳐 둔 것):
+
+  | 음료 | Gemini의 답 | 공식 원재료 |
+  |---|---|---|
+  | [쿠스미티 부스트](https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko) | "카페인이 없는 '부스트'" | [마테 47%, 녹차 11%](https://www.kusmitea.com/en/products/boost) |
+  | [오설록 달빛걷기](https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko) | "카페인이 없는 허브 블렌딩 티 라인인 '달빛걷기'" | [후발효차 (찻잎을 발효한 차)](https://www.osulloc.com/kr/ko/shop/item/teashop/17083) |
+  | [동원 보성홍차 아이스티 제로](https://www.genrank.com/ko-kr/q/food-softdrinks-best-zero-soda) | "카페인이나 탄산 없이 깔끔한 음료를 원하신다면 … 보성홍차 제로 아이스티" | [홍차, 500mL에 20mg (문의 답변)](https://www.dongwonmall.com/product/detail.do?productId=001540415) |
+
+- **정반대로 물어도 같은 캔**: 네이버 AI 브리핑은 "카페인 적게 든 에너지 드링크"를 물어도, "밤샘할 때 마시기 좋은 에너지 드링크"를 물어도 몬스터 에너지 울트라를 답에 넣었습니다. 앞에서는 "100mg (355ml 기준)", 뒤에서는 "고카페인/강력 각성"이라고 적었습니다. 두 원문은 [카페인 적은 순](https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content), [밤샘용](https://www.genrank.com/ko-kr/q/food-energy-drinks-best-stamina-fatigue)에서 볼 수 있습니다.
+- **더 진한 커피에는 빠진 mg 숫자**: 60~100mg인 에너지 드링크 답변에서는 36편 중 21편이 카페인 mg을 적었지만, 커피·녹차·디카페인 답변 48편에서는 0편만 mg을 적었고 150편 전체에서 취침 시 잔량을 계산한 답은 0편입니다.
+- **휴식 차 원재료 오표기와 없는 약 이름**: `tea-brands-relaxation-winding-down-ko`에서 Gemini는 찻잎(후발효차)인 달빛걷기와 마테·녹차가 든 부스트, 홍차·과라나가 든 스위트 러브를 무카페인·디카페인으로 소개했습니다. `health-otc-best-cold-medicine-2`에서 구글 AI 개요는 식약처 허가 목록에 없는 '판피린 로우'(실제 무카페인 제품은 '판피린 나이트액')를 적었습니다.
+- **하나씩은 괜찮아 보여도 겹칠 때**: 오전 10:30 스타벅스 아메리카노 1잔(23:30 잔량 24.7mg) 뒤, 앱이 설정한 저녁 시간대에 AI 답변에 등장한 펩시 제로 라임(46mg, mg 미언급)·보성홍차 제로(20mg, ‘카페인 없이’ 오표기)·판콜에스(30mg, 카페인 미언급)를 얹으면 23:30 잔량이 92mg으로 늘어 서울 일출(07:46) 뒤인 다음 날 08:56까지 25mg 아래로 내려가지 않습니다.
 
 ## 만든 이유
 
@@ -56,63 +132,6 @@ GenRank에 모인 AI 6곳의 음료·상비약 답변 150편도 마찬가지였�
 | 음료 이름이 든 AI의 추천 문장 고르기 | `scripts/windows.py`의 `pick_quote()` |
 | 마신 것 기록, 다음 날 첫 줄, 알림 파일 | `src/core.js`의 `log()`, `paintDay()`, `alarm()` |
 | AI의 답에서 맨 먼저 추천한 음료 찾기 | `scripts/windows.py`의 `first_drink()` |
-
-## 답변 150편을 세어 알게 된 것
-
-| 질문 묶음 | 질문 수 | AI 답변 | 카페인 mg 언급 | 수면 영향 언급 | 반감기 계산 |
-|---|---:|---:|---:|---:|---:|
-| 저가·프랜차이즈·컵커피·디카페인·녹차 | 8 | 48편 | 0편 (단어 18편) | 0편 | 0편 |
-| 에너지·피로회복 드링크 | 6 | 36편 | 21편 | 16편 | 0편 |
-| 야간 차·제로 탄산·다크 초콜릿·콤부차 | 8 | 48편 | 1편 (제로·초코 0/18) | 5편 | 0편 |
-| 야간 상비 일반의약품 (감기약·진통제·상비약) | 3 | 18편 | 0편 (단어 4편) | 1편 | 0편 |
-| 합계 | 25 | 150편 | 22편 | 22편 | 0편 |
-
-- **카페인이 없다고 한 음료의 원재료** (화면에 펼쳐 둔 것):
-
-  | 음료 | Gemini의 답 | 공식 원재료 |
-  |---|---|---|
-  | [쿠스미티 부스트](https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko) | "카페인이 없는 '부스트'" | [마테 47%, 녹차 11%](https://www.kusmitea.com/en/products/boost) |
-  | [오설록 달빛걷기](https://www.genrank.com/ko-kr/q/tea-brands-relaxation-winding-down-ko) | "카페인이 없는 허브 블렌딩 티 라인인 '달빛걷기'" | [후발효차 (찻잎을 발효한 차)](https://www.osulloc.com/kr/ko/shop/item/teashop/17083) |
-  | [동원 보성홍차 아이스티 제로](https://www.genrank.com/ko-kr/q/food-softdrinks-best-zero-soda) | "카페인이나 탄산 없이 깔끔한 음료를 원하신다면 … 보성홍차 제로 아이스티" | [홍차, 500mL에 20mg (문의 답변)](https://www.dongwonmall.com/product/detail.do?productId=001540415) |
-
-- **정반대로 물어도 같은 캔**: 네이버 AI 브리핑은 "카페인 적게 든 에너지 드링크"를 물어도, "밤샘할 때 마시기 좋은 에너지 드링크"를 물어도 몬스터 에너지 울트라를 답에 넣었습니다. 앞에서는 "100mg (355ml 기준)", 뒤에서는 "고카페인/강력 각성"이라고 적었습니다. 두 원문은 [카페인 적은 순](https://www.genrank.com/ko-kr/q/food-energy-drinks-best-caffeine-content), [밤샘용](https://www.genrank.com/ko-kr/q/food-energy-drinks-best-stamina-fatigue)에서 볼 수 있습니다.
-- **더 진한 커피에는 빠진 mg 숫자**: 60~100mg인 에너지 드링크 답변에서는 36편 중 21편이 카페인 mg을 적었지만, 커피·녹차·디카페인 답변 48편에서는 0편만 mg을 적었고 150편 전체에서 취침 시 잔량을 계산한 답은 0편입니다.
-- **휴식 차 원재료 오표기와 없는 약 이름**: `tea-brands-relaxation-winding-down-ko`에서 Gemini는 찻잎(후발효차)인 달빛걷기와 마테·녹차가 든 부스트, 홍차·과라나가 든 스위트 러브를 무카페인·디카페인으로 소개했습니다. `health-otc-best-cold-medicine-2`에서 구글 AI 개요는 식약처 허가 목록에 없는 '판피린 로우'(실제 무카페인 제품은 '판피린 나이트액')를 적었습니다.
-- **하나씩은 괜찮아 보여도 겹칠 때**: 오전 10:30 스타벅스 아메리카노 1잔(23:30 잔량 24.7mg) 뒤, 앱이 설정한 저녁 시간대에 AI 답변에 등장한 펩시 제로 라임(46mg, mg 미언급)·보성홍차 제로(20mg, ‘카페인 없이’ 오표기)·판콜에스(30mg, 카페인 미언급)를 얹으면 23:30 잔량이 92mg으로 늘어 서울 일출(07:46) 뒤인 다음 날 08:56까지 25mg 아래로 내려가지 않습니다.
-
-## GenRank API와 오류 처리
-
-- `scripts/fetch.py`가 부르는 GenRank API v2 경로:
-  - `GET https://www.genrank.com/api/v2/runs?language=ko&limit=1` (최신 측정 주)
-  - `GET https://www.genrank.com/api/v2/questions/{slug}/results?week={week}&language=ko` (질문 25개의 답 원문)
-- 받은 답은 `data/cache/<측정 주>/`에 저장해 씁니다. 새 주를 받으면 `scripts/build.py`가 가장 최근 주로 화면의 답, 숫자, 날짜를 모두 다시 만듭니다. 방문자의 브라우저는 API를 부르지 않습니다.
-- 첫 화면, 질문 25개(`/q/<질문>/`), 음료 47종(`/drink/<음료>/`)이 저마다 제목, 설명, 공유 그림, GenRank 원문 링크를 갖습니다.
-
-![느린 응답, 요청 실패, 빈 검색 결과](docs/img/states.webp)
-
-안내 문구는 첫 HTML에 들어 있고 `src/core.js`의 `start()`가 상황을 나눠 `src/notice.js`로 엽니다.
-
-```js
-const slow = setTimeout(() => UI.notice("slow"), 900);          // 0.9초가 지나도 응답이 없을 때
-try {
-  const res = await fetch("./data.json", { signal: stop.signal }); // 12초가 지나면 끊는다
-  if (!res.ok) throw new Error(`서버 응답 ${res.status}`);
-} catch (e) {
-  UI.notice("error", e.message, () => start());                  // 까닭과 '다시 불러오기', 그동안 마시기 버튼은 잠김
-}
-```
-
-찾는 음료가 없으면 `#shelf-empty`가 "찾는 음료가 없습니다"와 `조건 지우기` 버튼을 보여 줍니다.
-
-## 실행
-
-```bash
-pip install -r requirements.txt
-python3 scripts/build.py                          # API 키 없이 저장된 최신 주로 만든다
-python3 -m http.server 8760 -d site
-python3 -m unittest discover -s tests && node --test tests/test_calc.mjs
-python3 scripts/fetch.py && python3 scripts/build.py   # 새 주 받기 (.env에 GENRANK_API_KEY)
-```
 
 ## 한계와 주의사항
 

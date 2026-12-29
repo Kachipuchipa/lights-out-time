@@ -20,11 +20,11 @@
   <header class="top"><a class="brand" href="./"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="11.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 19.5h7M11.5 23h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="11.5" r="2.3" fill="currentColor"/></svg>불 꺼질 시간</a><a class="top-link" href="#curve">내 해독 곡선</a></header>
   <main>
     <div class="notice" id="notice" role="alert" hidden><span id="notice-text">AI의 답을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.</span> <button type="button" class="text-btn" id="notice-retry" onclick="location.reload()">다시 불러오기</button></div>
-    <noscript><p class="notice">자바스크립트가 꺼져 있어 시각에 따른 계산이 멈춰 있습니다. 아래 막차 시각은 23:30에 잘 때 기준입니다.</p></noscript>
+    <noscript><p class="notice">자바스크립트가 꺼져 있어 시각에 따른 계산이 멈춰 있습니다. 아래 시각은 23:30에 잘 때 기준입니다.</p></noscript>
     <p class="last-night" id="last-night" hidden></p>
     <section class="hero">
       <h1 id="headline">AI가 추천한 음료, 지금 마시면 오늘 밤 불 끌 수 있을까요?</h1>
-      <p class="lead">잘 때까지 카페인이 남는 음료에 불이 켜집니다. 누르면 내 방에 놓이고, 한 번 더 누르면 치워집니다.</p>
+      <p class="lead">잘 때까지 카페인이 남는 음료에 불이 켜집니다. 몸에 남은 카페인이 25mg 아래로 줄면 꺼집니다.</p>
       <div class="scene is-town"><div class="town" id="town"><div class="town-in" id="town-in"><canvas id="town-canvas" aria-hidden="true"></canvas><div class="town-hits" id="town-hits" role="group" aria-label="음료 건물"></div></div></div><figure class="room" id="stage-shell"><canvas id="bedroom-canvas" role="img" aria-label="내 방: 고른 음료가 탁자에 놓이고, 잘 때 카페인이 남으면 스탠드가 켜져 있습니다"></canvas><figcaption id="room-cap">내 방</figcaption></figure></div>
       <div class="panel" id="now-panel">
         <div class="time"><button type="button" class="clock" id="clock" aria-label="마실 시각 바꾸기">--:--</button><span class="clock-note" id="clock-note">지금, 마실 시각</span>
@@ -51,7 +51,7 @@
           <p><span>실제 원재료</span><b>홍차, 500mL에 카페인 20mg</b><a href="https://www.dongwonmall.com/product/detail.do?productId=001540415" target="_blank" rel="noopener">동원몰 문의 답변 ↗</a></p></li>
       </ul></section>
     <section class="block finds"><h2>밤 9시에 AI의 답대로 마시면, 104편 중 67편은 잘 때까지 카페인이 남습니다</h2>
-      <p>그 67편 가운데 잠이나 밤 이야기를 꺼낸 답은 11편입니다. AI 6곳에 25가지를 물은 답 150편을 다 읽어도, 마시고 몇 시에 잘 수 있는지 계산한 답은 없었습니다.</p>
+      <p>그 67편 가운데 잠이나 늦은 시간을 말한 답은 11편뿐입니다. 카페를 물은 답 18편 가운데는 0편입니다. AI 6곳에 25가지를 물은 답 150편을 다 읽어도, 마시고 몇 시에 잘 수 있는지 계산한 답은 없었습니다.</p>
       <dl><div><dt>제로 음료, 다크초콜릿</dt><dd>카페인 양을 적은 답 0/18편 <a href="https://www.genrank.com/ko-kr/q/food-softdrinks-best-zero-soda" target="_blank" rel="noopener">GenRank 원문 ↗</a></dd></div>
       <div><dt>종합감기약</dt><dd>구글 AI 개요가 식약처 허가 목록에 없는 ‘판피린 로우’를 추천 <a href="https://www.genrank.com/ko-kr/q/health-otc-best-cold-medicine-2" target="_blank" rel="noopener">GenRank 원문 ↗</a></dd></div>
       <div><dt>커피, 디카페인, 녹차</dt><dd>카페인 양을 적은 답 0/48편. 메가커피 한 잔은 몬스터 두 캔보다 많은 236mg입니다 <a href="https://www.genrank.com/ko-kr/q/cafes-transactional-general" target="_blank" rel="noopener">GenRank 원문 ↗</a></dd></div></dl></section>

@@ -15,27 +15,13 @@ def cutoff(mg):
 
 HEADS = {
     "town": ("AI가 추천한 음료, 지금 마시면 오늘 밤 불 끌 수 있을까요?",
-            "잘 때까지 카페인이 남는 음료에 불이 켜집니다. 누르면 내 방에 놓이고, 한 번 더 누르면 치워집니다.",
+            "잘 때까지 카페인이 남는 음료에 불이 켜집니다. 몸에 남은 카페인이 25mg 아래로 줄면 꺼집니다.",
             "AI 6곳이 추천한 음료를 지금 마시면 몇 편이 잠을 방해하는지 세고, 고른 음료를 마시면 내 방 불이 언제 꺼지는지 보여 줍니다."),
-    "fridge": ("지금 마셔도 잘 수 있는 음료만 열려 있습니다",
-               "열린 칸은 지금 마셔도 되는 음료입니다. 밤이 깊을수록 카페인이 많은 오른쪽부터 잠깁니다.",
-               "AI가 추천한 음료를 넣은 밤 냉장고. 지금 마셔도 잘 수 있는 음료 칸만 열려 있습니다."),
-    "board": ("오늘 밤 자려면, 이 음료는 몇 시가 막차일까요?",
-              "음료마다 마지막 시각, 막차를 적었습니다. 그 뒤에 마시면 잘 때까지 카페인이 남습니다.",
-              "AI가 추천한 음료마다 '이 시각까지 마셔야 잘 수 있다'는 막차 시각을 지금 시각에 맞춰 보여 줍니다."),
 }
 
 def stage(view, payload):
-    ds = [d for d in payload["drinks"] if d["caffeine_mg"] is not None and not d["is_medicine"]]
-    if view == "town":
-        inner = '<div class="town" id="town"><div class="town-in" id="town-in"><canvas id="town-canvas" aria-hidden="true"></canvas><div class="town-hits" id="town-hits" role="group" aria-label="음료 건물"></div></div></div>'
-        return f'<div class="scene is-town">{inner}{room()}</div>'
-    if view == "board":
-        rows = sorted((d for d in ds if d["caffeine_mg"] > 25), key=lambda d: d["caffeine_mg"])
-        lis = "".join(f'<li><a href="./drink/{d["id"]}/"><time>{cutoff(d["caffeine_mg"])}</time><strong>{esc(d["brand"])}</strong><span>{d["caffeine_mg"]:g}mg</span></a></li>' for d in rows)
-        return f'<div class="scene is-board"><section class="board" id="board" aria-label="음료별 막차 시각"><header><b>막차</b><b>음료</b><b>남은 시간</b><time id="board-now">--:--</time></header><ol id="board-rows">{lis}</ol><button type="button" id="board-more" class="text-btn" hidden>떠난 막차도 보기</button></section>{room()}</div>'
-    lis = "".join(f'<li>{esc(d["brand"])} {cutoff(d["caffeine_mg"])}</li>' for d in ds[:18])
-    return f'<div class="scene is-fridge"><section class="fridge" id="fridge" aria-label="AI가 추천한 음료 냉장고"><ul class="fridge-ssr">{lis}</ul></section>{room()}</div>'
+    inner = '<div class="town" id="town"><div class="town-in" id="town-in"><canvas id="town-canvas" aria-hidden="true"></canvas><div class="town-hits" id="town-hits" role="group" aria-label="음료 건물"></div></div></div>'
+    return f'<div class="scene is-town">{inner}{room()}</div>'
 
 def room():
     return '<figure class="room" id="stage-shell"><canvas id="bedroom-canvas" role="img" aria-label="내 방: 고른 음료가 탁자에 놓이고, 잘 때 카페인이 남으면 스탠드가 켜져 있습니다"></canvas><figcaption id="room-cap">내 방</figcaption></figure>'
@@ -51,9 +37,10 @@ def label_checks(rows):
 
 def findings(payload, count):
     a = payload["audit"]; n = count(payload["windows"], 2.5)
+    cafe = [w for w in payload["windows"] if w["q"].startswith("cafes")]
     q = "https://www.genrank.com/ko-kr/q/"
     return f"""<section class="block finds"><h2>밤 9시에 AI의 답대로 마시면, {n['known']}편 중 {n['lit']}편은 잘 때까지 카페인이 남습니다</h2>
-      <p>그 {n['lit']}편 가운데 잠이나 밤 이야기를 꺼낸 답은 {n['said']}편입니다. AI 6곳에 25가지를 물은 답 {a['total_responses']}편을 다 읽어도, 마시고 몇 시에 잘 수 있는지 계산한 답은 없었습니다.</p>
+      <p>그 {n['lit']}편 가운데 잠이나 늦은 시간을 말한 답은 {n['said']}편뿐입니다. 카페를 물은 답 {len(cafe)}편 가운데는 {sum(w['s'] for w in cafe)}편입니다. AI 6곳에 25가지를 물은 답 {a['total_responses']}편을 다 읽어도, 마시고 몇 시에 잘 수 있는지 계산한 답은 없었습니다.</p>
       <dl><div><dt>제로 음료, 다크초콜릿</dt><dd>카페인 양을 적은 답 {a['hidden_night']['mg']}/{a['hidden_night']['responses']}편 <a href="{q}food-softdrinks-best-zero-soda" target="_blank" rel="noopener">GenRank 원문 ↗</a></dd></div>
       <div><dt>종합감기약</dt><dd>구글 AI 개요가 식약처 허가 목록에 없는 ‘판피린 로우’를 추천 <a href="{q}health-otc-best-cold-medicine-2" target="_blank" rel="noopener">GenRank 원문 ↗</a></dd></div>
       <div><dt>커피, 디카페인, 녹차</dt><dd>카페인 양을 적은 답 {a['coffee']['mg']}/{a['coffee']['responses']}편. 메가커피 한 잔은 몬스터 두 캔보다 많은 236mg입니다 <a href="{q}cafes-transactional-general" target="_blank" rel="noopener">GenRank 원문 ↗</a></dd></div></dl></section>"""
@@ -83,7 +70,7 @@ def render(payload, *, abs_or_rel, canonical, count, view=VIEW):
   <header class="top"><a class="brand" href="./"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="11.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 19.5h7M11.5 23h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="11.5" r="2.3" fill="currentColor"/></svg>불 꺼질 시간</a><a class="top-link" href="#curve">내 해독 곡선</a></header>
   <main>
     <div class="notice" id="notice" role="alert" hidden><span id="notice-text">AI의 답을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.</span> <button type="button" class="text-btn" id="notice-retry" onclick="location.reload()">다시 불러오기</button></div>
-    <noscript><p class="notice">자바스크립트가 꺼져 있어 시각에 따른 계산이 멈춰 있습니다. 아래 막차 시각은 23:30에 잘 때 기준입니다.</p></noscript>
+    <noscript><p class="notice">자바스크립트가 꺼져 있어 시각에 따른 계산이 멈춰 있습니다. 아래 시각은 23:30에 잘 때 기준입니다.</p></noscript>
     <p class="last-night" id="last-night" hidden></p>
     <section class="hero">
       <h1 id="headline">{esc(h1)}</h1>

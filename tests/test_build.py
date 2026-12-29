@@ -220,7 +220,10 @@ class TestCaffeineBuild(unittest.TestCase):
         lit = [w for w in known if w["mg"] * 0.5 ** (2.5 / 5) >= 25]
         page = (SITE / "index.html").read_text(encoding="utf-8")
         self.assertIn(f"{len(known)}편 중 {len(lit)}편", page)
-        self.assertIn(f"꺼낸 답은 {sum(w['s'] for w in lit)}편입니다", page)
+        self.assertIn(f"잠이나 늦은 시간을 말한 답은 {sum(w['s'] for w in lit)}편뿐입니다", page)
+        cafe = [w for w in lit if w["q"].startswith("cafes")]
+        self.assertIn(f"카페를 물은 답 {len(cafe)}편 가운데는 {sum(w['s'] for w in cafe)}편입니다", page)
+        self.assertTrue(all(w["mg"] * 0.5 ** (2.5 / 5) >= 50 for w in cafe))  # README: 밤 9시에 모두 위험
 
     def test_ai_lines_are_word_for_word_and_name_the_drink(self):
         """결과 위에 붙는 AI의 말: 그 모델이 그 질문에 실제로 한 말이고, 그 음료를 말한 문장이어야 한다."""
