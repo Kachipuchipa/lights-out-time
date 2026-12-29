@@ -43,9 +43,11 @@
   }
 
   function createStage(canvas, opts = {}) {
+    let curShowClock = true;
     const ctx = canvas.getContext("2d");
     const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const onClockStep = opts.onClockStep || function () {};
+    const plainClock = !!opts.plainClock; // only tells the time: no arrows, no hint, cannot be pressed
 
     // Offscreen canvas for physical radial lamp-centered masking
     const maskCanvas = document.createElement("canvas");
@@ -53,7 +55,7 @@
 
     let width = 640;
     let height = 270;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth <= 520 ? 3 : 2);
 
     let targetIntensity = 0.55;
     let curIntensity = 0.55;
@@ -63,7 +65,7 @@
     let curClockStr = "23:30";
     let curDayNote = "오늘";
     let curOffsetMin = 0;
-    let curHudLabel = "GenRank 응답 확인 중…";
+    let curHudLabel = "";
     let curDawnLabel = "";
     let curNightstand = []; // [{ container, label }]
 
@@ -98,7 +100,7 @@
       if (!thumbCache[container]) {
         const im = new Image();
         im.onload = () => draw(performance.now());
-        im.src = `./img/${container}.webp`;
+        im.src = `./img/${container}-cut.webp`;
         thumbCache[container] = im;
       }
       const im = thumbCache[container];
@@ -127,7 +129,7 @@
       const scale = Math.max(boxW / imgW, boxH / imgH);
       const dw = imgW * scale;
       const dh = imgH * scale;
-      const dx = (boxW - dw) * 0.58;
+      const dx = (boxW - dw) * (boxW / boxH < 1.3 ? 0.9 : 0.58); // tall phone view: keep the lamp in frame
       const dy = (boxH - dh) * 0.48;
       return { dx, dy, dw, dh };
     }
@@ -136,7 +138,7 @@
       const isNarrow = w < 520;
       const cw = isNarrow ? Math.min(118, Math.max(104, w * 0.31)) : Math.min(168, Math.max(146, rect.dw * 0.17));
       const ch = isNarrow ? 48 : 68;
-      const centerX = rect.dx + rect.dw * (isNarrow ? 0.545 : 0.565);
+      const centerX = rect.dx + rect.dw * (isNarrow ? 0.47 : 0.5);
       const x = Math.round(Math.max(14, Math.min(w - cw - 14, centerX - cw * 0.5)));
       const tableBottomY = rect.dy + rect.dh * 0.805;
       const y = Math.round(Math.max(18, Math.min(h - ch - 34, tableBottomY - ch)));
@@ -153,7 +155,7 @@
       if (!rect.width) return;
       width = Math.round(rect.width);
       height = Math.round(rect.height || 268);
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth <= 520 ? 3 : 2);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       maskCanvas.width = canvas.width;
@@ -163,13 +165,19 @@
       draw(performance.now());
     }
 
+    let curDrink = null;
+    let curLineup = null;
+    let drinkSince = 0;
     function setState({
+      drinkItem,
+      lineup,
       status,
       remMg,
       peakMg,
       unknownMg,
       overLimit,
       clockStr,
+      showClock,
       dayNote,
       offsetMin,
       hudLabel,
@@ -182,10 +190,11 @@
       curRemMg = typeof remMg === "number" ? remMg : curRemMg;
       curUnknownMg = !!unknownMg;
       if (clockStr) curClockStr = clockStr;
+      curShowClock = showClock !== false;
       if (typeof dayNote === "string") curDayNote = dayNote;
       if (typeof offsetMin === "number") curOffsetMin = offsetMin;
       curHudLabel = typeof hudLabel === "string" ? hudLabel : "";
-      curDawnLabel = typeof dawnLabel === "string" ? dawnLabel : "";
+      curDawnLabel = typeof dawnLabel === "string" && width >= 520 ? dawnLabel : "";
 
       targetIntensity = caffeineToIntensity(curRemMg, {
         unknownMg: curUnknownMg,
@@ -196,6 +205,15 @@
       if (Array.isArray(nightstandItems)) {
         curNightstand = nightstandItems.slice(-4);
         curNightstand.forEach((it) => getThumbImg(it.container));
+      }
+      if (lineup !== undefined) {
+        curLineup = lineup && lineup.map((it, i) => ({ ...it, now: curLineup?.[i] && !snap && !reduced ? curLineup[i].now : it.level }));
+        curLineup?.forEach((it) => getThumbImg(it.container));
+      }
+      if (drinkItem !== undefined && drinkItem !== curDrink) {
+        curDrink = drinkItem;
+        drinkSince = performance.now();
+        getThumbImg(curDrink);
       }
       if (pulseClock) {
         clockPulse = 1.0;
@@ -208,6 +226,7 @@
     }
 
     function hitClockZone(px, py) {
+      if (!curShowClock || plainClock) return null;
       const pad = 8;
       if (
         px >= clockRect.x - pad &&
@@ -328,53 +347,84 @@
       return outerR;
     }
 
-    function drawNightstandItems(rect, w, h, b) {
-      if (!curNightstand || curNightstand.length === 0) return;
-      const isNarrow = w < 520;
-      const items = isNarrow ? curNightstand.slice(-3) : curNightstand;
-      const size = isNarrow ? 28 : 34;
-      const step = isNarrow ? 20 : 25; // slight overlap like stacked studio tokens
-      const totalW = size + (items.length - 1) * step;
-
-      // Rest neatly on the walnut tabletop just to the LEFT of the bedside clock (never colliding!)
-      const maxRight = clockRect.x - 12;
-      const startX = Math.max(12, maxRight - totalW);
-      if (startX + totalW > clockRect.x - 6) return;
-      const baseY = clockRect.y + clockRect.h - size;
+    // One drink standing on the table: shaded at night, warm on the lamp side, shadow falling away from the lamp
+    // A lit drink is painted once per size and light level, then reused every frame
+    const litCache = new Map();
+    function litDrink(container, im, iw, ih, b) {
+      const lv = Math.round(b * 25) / 25;
+      const key = `${container}|${Math.ceil(iw * dpr)}|${lv}`;
+      let cv = litCache.get(key);
+      if (cv) return cv;
+      if (litCache.size > 160) litCache.clear();
+      cv = document.createElement("canvas");
+      cv.width = Math.ceil(iw * dpr);
+      cv.height = Math.ceil(ih * dpr);
+      const ic = cv.getContext("2d");
+      ic.drawImage(im, 0, 0, cv.width, cv.height);
+      ic.globalCompositeOperation = "source-atop";
+      ic.fillStyle = `rgba(9, 14, 26, ${(0.5 * (1 - lv)).toFixed(3)})`;
+      ic.fillRect(0, 0, cv.width, cv.height);
+      const warm = ic.createLinearGradient(cv.width, 0, 0, 0);
+      warm.addColorStop(0, `rgba(255, 196, 112, ${(0.5 * lv).toFixed(3)})`);
+      warm.addColorStop(0.55, `rgba(255, 180, 90, ${(0.12 * lv).toFixed(3)})`);
+      warm.addColorStop(1, `rgba(12, 8, 4, ${(0.3 * lv).toFixed(3)})`);
+      ic.fillStyle = warm;
+      ic.fillRect(0, 0, cv.width, cv.height);
+      litCache.set(key, cv);
+      return cv;
+    }
+    function drawStanding(container, cx, baseY, maxW, maxH, b, alpha = 1) {
+      const im = getThumbImg(container);
+      if (!im) return;
+      // Bottles and tea cups are smaller than cans and takeout cups in real life
+      const real = { bottle: 0.8, "herbal-cup": 0.62, mug: 0.7, "dark-choc": 0.55, "soda-can": 0.86, can: 0.94, "can-tall": 1, "b-coffeemug": 0.7, "b-monster": 0.94, "b-theking": 0.94 }[container] || (container.startsWith("b-") ? 0.8 : 1);
+      const k = Math.min((maxH * real) / im.naturalHeight, maxW / im.naturalWidth);
+      const iw = im.naturalWidth * k;
+      const ih = im.naturalHeight * k;
+      const lit = litDrink(container, im, iw, ih, b);
 
       ctx.save();
-      items.forEach((it, idx) => {
-        const x = startX + idx * step;
-        const y = baseY;
-        ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
-        ctx.beginPath();
-        ctx.ellipse(x + size / 2, y + size + 1.5, size * 0.44, 3.2, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
-        ctx.closePath();
-        ctx.fillStyle = "#0d0d10";
-        ctx.fill();
-        ctx.clip();
-
-        const im = getThumbImg(it.container);
-        if (im) {
-          ctx.drawImage(im, x, y, size, size);
-        }
-        ctx.restore();
-
-        ctx.strokeStyle =
-          b < 0.05
-            ? "rgba(126, 184, 160, 0.55)"
-            : `rgba(223, 165, 84, ${(0.35 + b * 0.35).toFixed(2)})`;
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
-        ctx.stroke();
-      });
+      ctx.globalAlpha = alpha;
+      const reach = iw * (0.35 + b * 0.75);
+      const sh = ctx.createLinearGradient(cx + iw / 2, 0, cx - iw / 2 - reach, 0);
+      sh.addColorStop(0, "rgba(0, 0, 0, 0.72)");
+      sh.addColorStop(0.5, `rgba(0, 0, 0, ${(0.4 + b * 0.15).toFixed(2)})`);
+      sh.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = sh;
+      ctx.beginPath();
+      ctx.ellipse(cx - reach / 2, baseY - 1, iw / 2 + reach / 2, Math.max(3, iw * 0.075), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(lit, cx - iw / 2, baseY - ih, iw, ih);
       ctx.restore();
+    }
+
+    // Cups already drunk stand behind the clock; the one being looked at stands between the clock and the lamp
+    function drawNightstandItems(rect, w, b, now) {
+      const unit = clockRect.h;
+      const baseY = clockRect.y + clockRect.h;
+      const past = curNightstand.slice(-4);
+      if (past.length) {
+        const slot = clockRect.w / Math.max(past.length, 3);
+        past.forEach((it, i) => {
+          drawStanding(it.container, clockRect.x + slot * (i + 0.5), baseY - (curShowClock ? 5 : 0), slot * 0.95, unit * 1.5, b);
+        });
+      }
+      if (curLineup) {
+        const from = rect.dx + rect.dw * 0.4;
+        const slot = (rect.dx + rect.dw * 0.75 - from) / curLineup.length;
+        curLineup.forEach((it, i) => {
+          it.now += (it.level - it.now) * 0.14;
+          drawStanding(it.container, from + slot * (i + 0.5), baseY + 2, slot * 0.92, Math.max(unit * 1.25, slot * 2), it.now, 0.4 + 0.6 * Math.min(1, it.now * 2.4));
+        });
+      }
+      if (curDrink) {
+        // Narrow rooms: it steps partly behind the clock instead of shrinking away
+        const right = rect.dx + rect.dw * 0.745;
+        const left = Math.min(clockRect.x + clockRect.w + 8, right - unit * 0.95);
+        const p = reduced ? 1 : Math.min(1, (now - drinkSince) / 260);
+        const ease = 1 - Math.pow(1 - p, 3);
+        drawStanding(curDrink, (left + right) / 2, baseY + 7 - (1 - ease) * 14, right - left, unit * 1.75, b, ease);
+      }
     }
 
     function drawDeskClock(t, b) {
@@ -494,6 +544,11 @@
       ctx.fillText(curClockStr, x + cw * 0.5, digitY);
       ctx.restore();
 
+      if (plainClock) {
+        ctx.restore();
+        return;
+      }
+
       // 7. Subtle left/right interactive chevrons (< only appears once stepped past bedtime)
       const nextAlpha = hoverZone === "next" ? 0.95 : 0.44 + 0.16 * (0.5 + 0.5 * Math.sin(t * 2.4));
       ctx.font = `700 ${isCompact ? 12 : 14}px sans-serif`;
@@ -514,9 +569,9 @@
       ctx.fillStyle = hoverZone ? "rgba(242, 237, 228, 0.9)" : "rgba(202, 195, 184, 0.62)";
       const microHint =
         isOff && curOffsetMin > 0
-          ? "소등 · 눌러서 되돌리기"
+          ? isCompact ? "" : "소등 · 눌러서 되돌리기"
           : isCompact
-          ? "눌러서 +1시간"
+          ? ""
           : "시계를 눌러 +1시간";
       ctx.fillText(microHint, x + cw * 0.5, y + ch - 7);
       ctx.textAlign = "left";
@@ -543,6 +598,8 @@
 
       // 2. Lamp-centered radial lighting falloff (expands/contracts physically from bulb)
       const lampX = rect.dx + rect.dw * 0.808;
+      const lampAt = `${(lampX / w).toFixed(3)},${((rect.dy + rect.dh * 0.36) / h).toFixed(3)}`;
+      if (canvas.dataset.lamp !== lampAt) canvas.dataset.lamp = lampAt; // wall.js lights the page from here
       const lampY = rect.dy + rect.dh * 0.348;
       const activeOuterR = drawRadialLitRoom(rect, w, h, b, lampX, lampY) || 0;
 
@@ -577,10 +634,10 @@
       }
 
       // 5. Logged items resting beside the bedside clock on the walnut table
-      drawNightstandItems(rect, w, h, b);
+      drawNightstandItems(rect, w, b, now);
 
       // 6. Interactive Braun-style bedside desk clock physically grounded on the table
-      drawDeskClock(t, b);
+      if (curShowClock) drawDeskClock(t, b);
 
       // 7. Clean top-left hairline badge only when 25mg clear time crosses Seoul sunrise
       if (curDawnLabel) {
@@ -604,7 +661,7 @@
       // 8. Restrained cinema bottom vignette & crisp hairline readout
       const scrim = ctx.createLinearGradient(0, h - 54, 0, h);
       scrim.addColorStop(0, "rgba(7, 8, 11, 0)");
-      scrim.addColorStop(1, "rgba(7, 8, 11, 0.88)");
+      scrim.addColorStop(1, "rgba(7, 8, 11, 0.3)");
       ctx.fillStyle = scrim;
       ctx.fillRect(0, h - 54, w, 54);
 
@@ -612,17 +669,9 @@
       ctx.fillStyle =
         curStatus === "off" ? "#7eb8a0" : curStatus === "dim" ? "#dfa554" : "#d4694a";
       const tag =
-        curHudLabel ||
-        (curRemMg === null ? `${curClockStr} · 데이터 대기 중` : `${curClockStr} · 추정 잔량 ${Math.round(curRemMg)}mg`);
+        curHudLabel; // the caption right below already says how much is left
       ctx.fillText(tag, 16, h - 14);
 
-      if (w >= 460) {
-        ctx.font = "500 11px sans-serif";
-        ctx.fillStyle = "rgba(242, 237, 228, 0.72)";
-        ctx.textAlign = "right";
-        ctx.fillText("탁자 위 시계를 눌러 시간별 조명 밝기 확인", w - 16, h - 14);
-        ctx.textAlign = "left";
-      }
     }
 
     let rafId = 0;

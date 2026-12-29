@@ -205,3 +205,89 @@ test("clearTime says 오늘/내일 by the real calendar and matches the hand cal
   const d = Calc.clearTime([{ mg: 62.5, timeMin: 840, loggedAtMs: new Date(2026, 11, 28, 14, 0).getTime() }], 1410, 5, 25, later);
   assert.equal(Calc.formatTime24(d.clearMin), "20:37");
 });
+
+test("a bedtime set on the dial is always the next one after the drink", () => {
+  const at = new Date();
+  at.setHours(14, 0, 0, 0);
+  const day = 86400000;
+  try {
+    if (at.getTime() + 23 * 3600000 > Date.now()) {
+      Calc.pinBedAfterDrink(840, 780, at); // drink 14:00, dial turned to 13:00
+      assert.equal(Calc.hoursToBedtime(840, 780).hours, 23);
+      assert.equal(Calc.hoursToBedtime(840, 780).pastBedtime, false);
+      assert.equal(Calc.bedtimeEpochMs(780, at), at.getTime() + day - 3600000);
+      assert.equal(Calc.drinkEpochMs(840, 780, at), at.getTime());
+    }
+    Calc.pinBedAfterDrink(840, 1410, at); // the usual evening needs no date
+    assert.equal(Calc.getBedPin(), 0);
+  } finally {
+    Calc.setBedPin(0);
+  }
+  // Sliding the drink past bedtime is still drinking late
+  assert.equal(Calc.hoursToBedtime(30, 1410).pastBedtime, true);
+  assert.equal(Calc.formatGapKo(30, 1410), "잘 시각보다 1시간 늦게 마심");
+});
+
+test("room link: the hash round-trips and goes dark at the minute the app shows", () => {
+  const at = new Date(2026, 11, 28, 22, 30, 12, 345).getTime();
+  const now = at + 60000;
+  const hash = Calc.buildRoomHash([{ mg: 62.5, loggedAtMs: at }], 5, now);
+  assert.equal(hash, `#t=${at}&mg=62.5&hl=5`);
+  const room = Calc.parseRoomHash(hash);
+  const { offAt } = Calc.roomLight(room, now);
+  const clear = Calc.clearTime([{ mg: 62.5, timeMin: 1350, loggedAtMs: at }], 1410, 5, 25, new Date(now));
+  assert.equal(new Date(offAt).getHours() * 60 + new Date(offAt).getMinutes(), clear.clearMin);
+  assert.equal(Calc.roomLight(room, offAt - 1).phase, "on");
+  assert.ok(Calc.roomLight(room, offAt - 1).mg >= 25);
+  assert.equal(Calc.roomLight(room, offAt).phase, "off");
+  assert.equal(Calc.roomLight(room, at + 5 * 3600000).mg, 31.25);
+});
+
+test("room link: several cups decay as their sum, later cups are left out", () => {
+  const at = Date.UTC(2026, 11, 28, 1);
+  const h = 3600000;
+  const cups = [{ mg: 236, loggedAtMs: at }, { mg: 62.5, loggedAtMs: at + 5 * h }, { mg: 100, loggedAtMs: at + 9 * h }];
+  const room = Calc.parseRoomHash(Calc.buildRoomHash(cups, 5, at + 6 * h));
+  assert.equal(room.at, at + 5 * h);
+  assert.equal(room.mg, 180.5);
+  const want = Calc.remainingAtTime(cups.slice(0, 2), 0, 5, at + 8 * h);
+  assert.ok(Math.abs(Calc.roomLight(room, at + 8 * h).mg - want) < 0.001);
+  assert.equal(Calc.buildRoomHash([cups[2]], 5, at), null);
+  assert.equal(Calc.buildRoomHash([], 5, at), null);
+});
+
+test("room link: broken, huge and future values never light a room", () => {
+  const t = Date.UTC(2026, 11, 28);
+  for (const bad of [
+    "", "#", "#t=&mg=&hl=", `#t=${t}&mg=62.5`, `#t=${t}&mg=0&hl=5`, `#t=${t}&mg=-5&hl=5`, `#t=${t}&mg=2001&hl=5`,
+    `#t=${t}&mg=1e3&hl=5`, `#t=${t}&mg=NaN&hl=5`, `#t=${t}&mg=62.5&hl=0`, `#t=${t}&mg=62.5&hl=99`, `#t=1&mg=62.5&hl=5`,
+    `#t=99999999999999&mg=62.5&hl=5`, `#t=${t}&mg=<img src=x>&hl=5`, "#%E0%A4%A",
+  ]) assert.equal(Calc.parseRoomHash(bad), null, bad);
+  const room = Calc.parseRoomHash(`#t=${t}&mg=62.5&hl=5`);
+  assert.equal(Calc.roomLight(room, t - 11 * 60000).phase, "future");
+  // The friend's clock runs a few minutes behind: treat it as just drunk
+  assert.deepEqual([Calc.roomLight(room, t - 5 * 60000).phase, Calc.roomLight(room, t - 5 * 60000).mg], ["on", 62.5]);
+  assert.deepEqual(Calc.roomLight({ at: t, mg: 20, halfLife: 5 }, t).offAt, null);
+});
+
+test("formatMoment names the day as the viewer sees it", () => {
+  const now = new Date(2026, 11, 28, 23, 50);
+  const at = (d, h, m) => new Date(2026, 11, d, h, m).getTime();
+  assert.equal(Calc.formatMoment(at(29, 5, 7), now), "내일 05:07");
+  assert.equal(Calc.formatMoment(at(28, 5, 7), now), "05:07");
+  assert.equal(Calc.formatMoment(at(27, 5, 7), now), "어제 05:07");
+  assert.equal(Calc.formatMoment(at(20, 5, 7), now), "12월 20일 05:07");
+});
+
+test("until 05:00 the night still belongs to the bedtime just passed", () => {
+  for (const [h, m] of [[2, 20], [2, 40], [4, 59]]) {
+    const now = new Date(2026, 11, 30, h, m);
+    assert.equal(new Date(Calc.bedtimeEpochMs(1410, now)).getDate(), 29, `${h}:${m}`);
+    assert.equal(Calc.hoursToBedtime(h * 60 + m, 1410).pastBedtime, true);
+  }
+  assert.equal(Calc.hoursToBedtime(300, 1410).pastBedtime, false);
+  assert.equal(new Date(Calc.bedtimeEpochMs(1410, new Date(2026, 11, 30, 5, 0))).getDate(), 30);
+  // A daytime sleeper keeps the 3 hours
+  assert.equal(Calc.hoursToBedtime(660, 480).pastBedtime, true);
+  assert.equal(Calc.hoursToBedtime(661, 480).pastBedtime, false);
+});

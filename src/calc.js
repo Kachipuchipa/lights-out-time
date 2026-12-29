@@ -55,9 +55,15 @@
     return c < 300 ? c + 1440 : c;
   }
 
+  /** How long a time still belongs to the bedtime just passed: until 05:00 for night sleepers, 3 hours for daytime ones. */
+  function graceMinsFor(bedtimeMin) {
+    const c = normClockMin(bedtimeMin);
+    return c >= 1260 || c < 300 ? Math.max(180, 1739 - bedtimeAxisFor(c)) : 180;
+  }
+
   /**
    * Hours remaining from `drinkTimeMin` until ANY 24-hour `bedtimeMin` (00:00..23:59).
-   * Uses a universal 3-hour post-bedtime grace zone: if `drinkTimeMin` is 0..180 min
+   * Post-bedtime grace zone (see graceMinsFor): if `drinkTimeMin` falls inside it
    * AFTER `bedtimeMin`, returns { hours: 0, pastBedtime: true, diffMins <= 0 }.
    * Works identically for night sleepers (23:30), owls (02:00), shift workers (08:00), and naps (14:30).
    */
@@ -65,10 +71,14 @@
     const d = normClockMin(drinkTimeMin);
     const b = normClockMin(bedtimeMin);
     const forwardDiff = (b - d + 1440) % 1440;
+    if (pinnedBed(b)) {
+      const mins = forwardDiff || 1440;
+      return { hours: mins / 60, pastBedtime: false, diffMins: mins };
+    }
     if (forwardDiff === 0) {
       return { hours: 0, pastBedtime: true, diffMins: 0 };
     }
-    if (forwardDiff >= 1260) {
+    if (forwardDiff >= 1440 - graceMinsFor(b)) {
       return { hours: 0, pastBedtime: true, diffMins: forwardDiff - 1440 };
     }
     return { hours: forwardDiff / 60, pastBedtime: false, diffMins: forwardDiff };
@@ -147,15 +157,40 @@
   }
 
   /**
+   * A bedtime set on the dial always means the next one after the drink, never one that has already gone by.
+   * It is remembered as a real date only when the clock times alone would say otherwise, and lapses once reached.
+   */
+  let bedPin = 0;
+  function pinnedBed(bedClock, nowMs = Date.now()) {
+    if (!(bedPin > nowMs)) return 0;
+    const d = new Date(bedPin);
+    return d.getHours() * 60 + d.getMinutes() === bedClock ? bedPin : 0;
+  }
+  function pinBedAfterDrink(drinkTimeMin, bedtimeMin, nowDate = new Date()) {
+    bedPin = 0;
+    const d = normClockMin(drinkTimeMin);
+    const gap = (normClockMin(bedtimeMin) - d + 1440) % 1440 || 1440;
+    const next = itemEpochMs({ timeMin: d }, nowDate) + gap * 60000;
+    if (hoursToBedtime(d, bedtimeMin).pastBedtime || bedtimeEpochMs(bedtimeMin, nowDate) !== next) bedPin = next;
+    return bedPin;
+  }
+  function setBedPin(epochMs) {
+    bedPin = Number.isFinite(epochMs) ? epochMs : 0;
+  }
+  const getBedPin = () => bedPin;
+
+  /**
    * Target bedtime epoch ms relative to `nowDate` across all 24 hours.
    */
   function bedtimeEpochMs(bedtimeMin, nowDate = new Date()) {
     const b = normClockMin(bedtimeMin);
+    const pinned = pinnedBed(b, nowDate.getTime());
+    if (pinned) return pinned;
     const nowM = nowDate.getHours() * 60 + nowDate.getMinutes();
     const forwardDiff = (b - nowM + 1440) % 1440;
     const base = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate(), 0, 0, 0, 0);
-    if (forwardDiff === 0 || forwardDiff >= 1260) {
-      // Bedtime is right now or passed within the last 3 hours
+    if (forwardDiff === 0 || forwardDiff >= 1440 - graceMinsFor(b)) {
+      // Bedtime is right now or has just passed (graceMinsFor)
       const pastMins = forwardDiff === 0 ? 0 : 1440 - forwardDiff;
       return base.getTime() + (nowM - pastMins) * 60000;
     }
@@ -208,12 +243,12 @@
   }
 
   /**
-   * Prune tray items older than 24 hours (or invalid entries) so yesterday's coffee
+   * Prune tray items older than 36 hours (or invalid entries) so yesterday's coffee
    * never lingers forever or corrupts state.
    */
   function sanitizeAndPruneTray(rawTray, nowMs = Date.now()) {
     if (!Array.isArray(rawTray)) return [];
-    const maxAgeMs = 24 * 3600 * 1000;
+    const maxAgeMs = 36 * 3600 * 1000;
     const out = [];
     for (const it of rawTray) {
       if (!it || typeof it !== "object") continue;
@@ -441,8 +476,8 @@
     const h = Math.floor(absM / 60);
     const m = absM % 60;
     const span = h === 0 ? `${m}분` : m === 0 ? `${h}시간` : `${h}시간 ${m}분`;
-    if (absM === 0) return "취침 시각과 동일";
-    return pastBedtime ? `취침 시각 ${span} 지남` : `취침까지 ${span}`;
+    if (absM === 0) return "잘 시각에 바로 마심";
+    return pastBedtime ? `잘 시각보다 ${span} 늦게 마심` : `마시고 ${span} 뒤에 잠`;
   }
 
   function familiarEquivalent(mg) {
@@ -539,7 +574,7 @@
    * Build downloadable .ics calendar reminder scheduled for the next upcoming occurrence of `cutoffMin`.
    * Fixes B2 (prev-day pregnant cutoff) and B10 (after-midnight 00:30 scheduling for today morning, not +1 day).
    */
-  function buildCutoffICS(drinkName, cutoffInfo, bedtimeMin, baseDate = new Date()) {
+  function buildCutoffICS(drinkName, cutoffInfo, bedtimeMin, baseDate = new Date(), pageUrl = "") {
     const cutoffMin = typeof cutoffInfo === "object" ? cutoffInfo.cutoffMin : cutoffInfo;
     const daysBefore = typeof cutoffInfo === "object" ? cutoffInfo.daysBefore || 0 : 0;
     const nowMin = baseDate.getHours() * 60 + baseDate.getMinutes();
@@ -571,6 +606,7 @@
       `DTEND:${end}`,
       `SUMMARY:[불 꺼질 시간] ${drinkName} 25mg 참고선 마감${prevNote}`,
       `DESCRIPTION:${formatTimeKo(bedtimeMin)} 취침 기준${prevNote}, ${drinkName}의 체내 추정 잔량을 25mg 아래로 두기 위한 참고 마감 시각입니다. 출처: GenRank.com`,
+      ...(pageUrl ? [`URL:${pageUrl}`] : []),
       "BEGIN:VALARM",
       "TRIGGER:-PT10M",
       "ACTION:DISPLAY",
@@ -669,7 +705,62 @@
     };
   }
 
+  /**
+   * "내 방 불빛 보내기": a link carries only when, how many mg were in the body then, and the half-life.
+   * Several cups become one amount at the last cup, which decays exactly the same from there on.
+   * Cups planned for later are left out. Returns null when nothing has been drunk yet.
+   */
+  const ROOM_MAX_MG = 2000;
+  const ROOM_HALF_LIVES = [3.5, 5, 6.5, PREGNANT_HALF_LIFE];
+  const ROOM_CLOCK_SLACK_MS = 10 * 60000;
+  const ROOM_OLDEST_MS = Date.UTC(2020, 0, 1);
+
+  function buildRoomHash(items, halfLifeHours = 5.0, nowMs = Date.now()) {
+    const drunk = (items || []).filter((it) => it && it.mg > 0 && Number.isFinite(it.loggedAtMs) && it.loggedAtMs <= nowMs);
+    if (!drunk.length) return null;
+    const at = Math.round(Math.max(...drunk.map((it) => it.loggedAtMs)));
+    const mg = drunk.reduce((sum, it) => sum + remainingMg(it.mg, (at - it.loggedAtMs) / 3600000, halfLifeHours), 0);
+    const hash = `#t=${at}&mg=${Number(Math.min(ROOM_MAX_MG, mg).toFixed(4))}&hl=${halfLifeHours}`;
+    return parseRoomHash(hash) ? hash : null;
+  }
+
+  /** Strict: anything that is not a plain number in range gives null, never a guess. */
+  function parseRoomHash(hash) {
+    const sp = new URLSearchParams(String(hash || "").replace(/^#/, ""));
+    const num = (key, pattern) => (pattern.test(sp.get(key) || "") ? Number(sp.get(key)) : NaN);
+    const at = num("t", /^\d{13}$/);
+    const mg = num("mg", /^\d{1,4}(\.\d{1,4})?$/);
+    const halfLife = num("hl", /^\d{1,2}(\.\d)?$/);
+    if (!(at >= ROOM_OLDEST_MS) || !(mg > 0 && mg <= ROOM_MAX_MG) || !ROOM_HALF_LIVES.includes(halfLife)) return null;
+    return { at, mg, halfLife };
+  }
+
+  /**
+   * The sender's lamp at `nowMs`. `offAt` is the whole minute shown on screen, and the lamp goes out exactly then.
+   * phase: "on" | "off" (offAt is null when it was never lit) | "future" (beyond a small clock difference)
+   */
+  function roomLight(room, nowMs = Date.now()) {
+    if (room.at - nowMs > ROOM_CLOCK_SLACK_MS) return { phase: "future", mg: 0, offAt: null };
+    const mg = remainingMg(room.mg, (nowMs - room.at) / 3600000, room.halfLife);
+    if (room.mg < SAFE_MG) return { phase: "off", mg, offAt: null };
+    const offMs = room.at + room.halfLife * Math.log2(room.mg / SAFE_MG) * 3600000;
+    const offAt = Math.ceil(offMs / 60000 - 1e-6) * 60000;
+    return nowMs < offAt ? { phase: "on", mg: Math.max(SAFE_MG, mg), offAt } : { phase: "off", mg, offAt };
+  }
+
+  /** "05:07", "내일 05:07", "어제 23:40", "12월 20일 05:07" in the time zone of whoever is looking. */
+  function formatMoment(epochMs, nowDate = new Date()) {
+    const d = new Date(epochMs);
+    const days = dayDiff(epochMs, nowDate);
+    const day = { 0: "", 1: "내일 ", 2: "모레 ", "-1": "어제 " }[days] ?? `${d.getMonth() + 1}월 ${d.getDate()}일 `;
+    return day + formatTime24(d.getHours() * 60 + d.getMinutes());
+  }
+
   return {
+    buildRoomHash,
+    parseRoomHash,
+    roomLight,
+    formatMoment,
     SAFE_MG,
     CAUTION_MG,
     PREGNANT_HALF_LIFE,
@@ -688,6 +779,9 @@
     remainingMg,
     itemEpochMs,
     bedtimeEpochMs,
+    pinBedAfterDrink,
+    setBedPin,
+    getBedPin,
     sanitizeAndPruneTray,
     totalRemainingAtBedtime,
     remainingAtBedtimeOffset,

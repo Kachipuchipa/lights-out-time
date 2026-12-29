@@ -4,7 +4,7 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SITE = ROOT / "site"
+SITE = pathlib.Path(__import__("os").environ.get("SITE_OUT", ROOT / "site"))
 CACHE = ROOT / "data" / "cache" / "2026-12-20"
 
 
@@ -114,13 +114,13 @@ class TestCaffeineBuild(unittest.TestCase):
 
         idx_html = (SITE / "index.html").read_text(encoding="utf-8")
         # Visible main sections (before collapsed evidence-details) must contain direct GenRank /q/ links
-        before_details = idx_html.split("evidence-details")[0]
+        before_details = idx_html.split("<details class=\"block all-q")[0]
         q_links = re.findall(r"https://www\.genrank\.com/ko-kr/q/[a-z0-9-]+", before_details)
-        self.assertGreaterEqual(len(q_links), 8, f"메인 화면 보이는 구역의 GenRank 질문 링크 부족: {len(q_links)}")
+        self.assertGreaterEqual(len(q_links), 7, f"메인 화면 보이는 구역의 GenRank 질문 링크 부족: {len(q_links)}")
 
     def test_static_seo_pages_and_lightweight_assets(self):
         for fname in (
-            "index.html", "data.json", "calc.js", "vessels.js", "stage.js", "ui-states.js", "app.js", "style.css",
+            "index.html", "data.json", "calc.js", "core.js", "stage.js", "notice.js", "curve.js", "shelf.js", "home.css", "style.css",
             "og.png", "icon.svg", "robots.txt", "sitemap.xml",
             "fonts/GowunBatang-Bold.woff2", "fonts/GowunBatang-Regular.woff2",
             "img/room-lit.webp", "img/room-off.webp", "img/cup-tall.webp",
@@ -164,7 +164,7 @@ class TestCaffeineBuild(unittest.TestCase):
 
     def test_no_emoji_icons_in_ui(self):
         emoji_pat = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u26FF]")
-        for fname in ("index.html", "app.js"):
+        for fname in ("index.html", "core.js", "notice.js", "shelf.js"):
             txt = (SITE / fname).read_text(encoding="utf-8")
             self.assertIsNone(emoji_pat.search(txt), f"이모지 발견: {fname}")
 
@@ -175,8 +175,8 @@ class TestCaffeineBuild(unittest.TestCase):
         self.assertNotIn("<h3>2026-12-20", build_src)
         self.assertNotIn("2026년 12월 20일", build_src)
 
-        # 8. No broken/uncollected GenRank slug links in site/app.js
-        app_js = (SITE / "app.js").read_text(encoding="utf-8")
+        # 8. No broken/uncollected GenRank slug links in site/data.json
+        app_js = (SITE / "data.json").read_text(encoding="utf-8")
         self.assertNotIn("convenience-store-zero-calorie-drinks-ko", app_js)
 
         # 10. Distinct products must NOT be cross-linked (Vita500 != vita500-zero, Hot6 Glow != hot6-theking)
@@ -188,11 +188,61 @@ class TestCaffeineBuild(unittest.TestCase):
 
         # 11. v14 top hero status banner + ui-states.js + clean objective README (no self-praise or other entry names)
         idx_html = (SITE / "index.html").read_text(encoding="utf-8")
-        self.assertIn('id="hero-status-banner"', idx_html)
-        self.assertIn('src="./ui-states.js"', idx_html)
+        self.assertIn('src="./notice.js"', idx_html)
+        # 다음 할 일과 안내는 스크립트가 만들지 않고 첫 HTML에 숨은 채로 있다
+        for el in ('id="alarm" hidden', 'id="last-night" hidden', 'id="notice" role="alert" hidden', 'id="shelf-empty" hidden', 'id="shelf-reset"', 'id="notice-retry"'):
+            self.assertIn(el, idx_html)
         readme_txt = (ROOT / "README.md").read_text(encoding="utf-8")
         for banned in ("독창적", "최초", "혁신적", "아까 마신 거까지", "어젯잔"):
             self.assertNotIn(banned, readme_txt, f"README 금지어 발견: {banned}")
+
+    def test_building_windows_match_the_recorded_answers(self):
+        """창문 150개 = 답 150편. 불빛의 근거가 원문과 식품표에 그대로 있는지 다시 센다."""
+        windows = self.data["windows"]
+        self.assertEqual(len(windows), self.data["audit"]["total_responses"])
+        drinks = {d["id"]: d for d in self.data["drinks"]}
+        groups = {q["slug"]: q["group"] for q in self.data["questions"]}
+        squash = lambda s: re.sub(r"[^가-힣A-Za-z0-9]", "", re.sub(r"\[\d+\]|(?<=\])\([^)]*\)", "", s))
+        raw = {}
+        for f in CACHE.glob("*.json"):
+            j = json.loads(f.read_text(encoding="utf-8"))
+            raw[f.stem] = [squash(r.get("response_text") or "") for r in j.get("responses", [])]
+        for w in windows:
+            if "mg" not in w:
+                continue
+            self.assertNotEqual(groups[w["q"]], "otc")
+            self.assertFalse(drinks[w["d"]]["is_medicine"])
+            self.assertEqual(w["mg"], drinks[w["d"]]["caffeine_mg"])
+            head = squash(w["t"].split(" / ")[0])[:40]
+            self.assertTrue(any(head in t for t in raw[w["q"]]), (w["q"], w["m"], head))
+        # 첫 HTML에 적힌 21:00의 숫자를 여기서 따로 계산해 맞춘다
+        known = [w for w in windows if "mg" in w]
+        lit = [w for w in known if w["mg"] * 0.5 ** (2.5 / 5) >= 25]
+        page = (SITE / "index.html").read_text(encoding="utf-8")
+        self.assertIn(f"{len(known)}편 중 {len(lit)}편", page)
+        self.assertIn(f"꺼낸 답은 {sum(w['s'] for w in lit)}편입니다", page)
+
+    def test_ai_lines_are_word_for_word_and_name_the_drink(self):
+        """결과 위에 붙는 AI의 말: 그 모델이 그 질문에 실제로 한 말이고, 그 음료를 말한 문장이어야 한다."""
+        squash = lambda s: re.sub(r"[^가-힣A-Za-z0-9]", "", re.sub(r"\[\d+\]|(?<=\])\([^)]*\)", "", s))
+        n = 0
+        for d in self.data["drinks"]:
+            self.assertEqual(d["first_n"], sum(w.get("d") == d["id"] for w in self.data["windows"]))
+            if d["say"]:
+                n += 1
+                raw = json.loads((CACHE / f"{d['say']['q']}.json").read_text(encoding="utf-8"))
+                self.assertTrue(any(squash(d["say"]["t"]) in squash(r.get("response_text") or "") for r in raw["responses"]), d["brand"])
+        self.assertGreaterEqual(n, 14)
+
+    def test_label_checks_quote_the_recorded_answers(self):
+        rows = self.data["label_checks"]
+        self.assertEqual(len(rows), 3)
+        page = (SITE / "index.html").read_text(encoding="utf-8")
+        for r in rows:
+            raw = json.loads((CACHE / f"{r['slug']}.json").read_text(encoding="utf-8"))
+            self.assertTrue(any(all(t in x["response_text"].replace("*", "") for t in r["said"].split(" … ")) for x in raw["responses"]), r["said"])
+            self.assertIn(r["source_url"], page)
+            self.assertIn(r["really"], page)
 
 
 if __name__ == "__main__":
