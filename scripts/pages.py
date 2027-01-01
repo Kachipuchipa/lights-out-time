@@ -86,10 +86,10 @@ def render(payload, *, abs_or_rel, canonical, count, view=VIEW):
           <div class="acts"><button type="button" class="text-btn" id="amount">양 355mL</button><button type="button" class="main-btn" id="drink">마시기</button><button type="button" class="text-btn" id="alarm" hidden>마감 알림</button></div></div>
       </div>
     </section>
+    {label_checks(payload["label_checks"])}
     <section class="block" id="curve"><h2 id="curve-title">내 해독 곡선</h2><p class="quiet" id="curve-sub">마시기를 누르면 이 자리가 내 해독 곡선이 됩니다. 내일 아침에 열면 어젯밤 불 꺼진 시각이 맨 위에 나옵니다.</p><h3 class="cups-title" id="cups-title" hidden></h3><ul class="cups" id="cups"></ul><div id="curve-host" class="curve-host"></div><button type="button" class="text-btn" id="share" hidden>내 방 불빛 보내기</button>
       <details class="body-set"><summary>내 몸에 맞추기</summary><p>카페인이 절반 빠지는 시간 <button type="button" data-hl="3.5">빠름 3.5시간</button><button type="button" data-hl="5">보통 5시간</button><button type="button" data-hl="6.5">느림 6.5시간</button></p><p>하루 권고량 <button type="button" data-prof="adult">성인 400mg</button><button type="button" data-prof="pregnant">임산부 300mg</button><button type="button" data-prof="teen">청소년 150mg (60kg)</button></p></details></section>
     {find}
-    {label_checks(payload["label_checks"])}
     {findings(payload, count)}
     <details class="block all-q"><summary>GenRank 질문 {len(payload['questions'])}개와 원문</summary><ul>{qs}</ul></details>
     <footer><p>출처: <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com</a> ({week} 주, 방법론 {a['methodology_version']}) · <a href="https://nedrug.mfds.go.kr/searchDrug" target="_blank" rel="noopener">식약처 의약품안전나라</a> · 브랜드 공식 영양성분표</p>
